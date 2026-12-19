@@ -113,18 +113,45 @@ html[data-reading-size="large"] .topbar-inner, html[data-reading-size="extra"] .
   .topbar .brand-text { display: none; }
 }
 
-/* Retain the main navigation on laptop screens when it fits. */
-@media (min-width: 1201px) and (max-width: 1420px) {
-  html[data-reading-size="normal"] .topbar .topbar-nav { display: flex; gap: 2px; }
-  html[data-reading-size="normal"] .topbar .nav-link { padding-inline: 8px; font-size: var(--text-sm); }
-  html[data-reading-size="normal"] .topbar .topbar-actions .btn-future-desktop { display: none; }
-  html[data-reading-size="normal"] .topbar .reading-size-label { display: none; }
-  html[data-reading-size="normal"] .topbar .global-search-wrap {
-    display: block; flex: 0 1 170px; min-width: 130px; width: auto; padding-bottom: 0;
+/* Give desktop navigation room for the larger reading scale. */
+@media (min-width: 1025px) {
+  html[data-reading-size="normal"] .topbar .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 320px) auto;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 2px;
+    padding-block: 8px 4px;
   }
+  html[data-reading-size="normal"] .topbar .brand-link { grid-column: 1; grid-row: 1; }
+  html[data-reading-size="normal"] .topbar .topbar-nav {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  html[data-reading-size="normal"] .topbar .nav-link { padding-inline: 12px; }
+  html[data-reading-size="normal"] .topbar .global-search-wrap {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+  }
+  html[data-reading-size="normal"] .topbar .topbar-actions { grid-column: 3; grid-row: 1; }
   html[data-reading-size="normal"] .topbar .menu-toggle-btn,
   html[data-reading-size="normal"] .topbar .global-search-toggle { display: none; }
 }
+@media (min-width: 1025px) and (max-width: 1400px) {
+  html[data-reading-size="normal"] .topbar .btn-future-desktop { display: none; }
+}
+@media (min-width: 1025px) and (max-width: 1200px) {
+  html[data-reading-size="normal"] .topbar .reading-size-label,
+  html[data-reading-size="normal"] .topbar .theme-toggle-text { display: none; }
+}
+.slide-cli-body { font-size: var(--text-sm); }
 
 .nl-diagram-figure { container-type: inline-size; }
 .nl-diagram-scroll-hint { display: none; }
@@ -143,8 +170,8 @@ html[data-reading-size="large"] .topbar-inner, html[data-reading-size="extra"] .
     overscroll-behavior-x: contain;
   }
   .nl-diagram-canvas > svg {
-    width: 1080px;
-    min-width: 1080px;
+    width: 1200px;
+    min-width: 1200px;
     max-width: none;
   }
 }

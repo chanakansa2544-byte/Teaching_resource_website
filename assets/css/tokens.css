@@ -80,21 +80,21 @@
   --font-mono: 'JetBrains Mono', 'Consolas', monospace;
 
   /* Thai reading scale */
-  --text-xs: 0.9375rem;
+  --text-xs: 1.125rem;
   --lh-xs: 1.5;
-  --text-sm: 1rem;
+  --text-sm: 1.25rem;
   --lh-sm: 1.55;
-  --text-base: 1.125rem;
+  --text-base: 1.5rem;
   --lh-base: 1.65;
-  --text-lg: 1.3125rem;
+  --text-lg: 1.625rem;
   --lh-lg: 1.55;
-  --text-xl: 1.5rem;
+  --text-xl: 1.875rem;
   --lh-xl: 1.5;
-  --text-2xl: 1.75rem;
+  --text-2xl: 2.125rem;
   --lh-2xl: 1.4;
-  --text-3xl: 2.125rem;
+  --text-3xl: 2.5rem;
   --lh-3xl: 1.3;
-  --text-4xl: 2.5rem;
+  --text-4xl: 3rem;
   --lh-4xl: 1.25;
 
   /* Spacing Scale */

@@ -83,7 +83,7 @@
       var viewBox = svg && svg.viewBox && svg.viewBox.baseVal;
       var ratio = viewBox && viewBox.height ? viewBox.width / viewBox.height : 1.8;
       var availableHeight = Math.max(320, global.innerHeight * 0.60 - 24);
-      return Math.max(1080, Math.min(canvas.clientWidth - 24, availableHeight * ratio));
+      return Math.max(1200, Math.min(canvas.clientWidth - 24, availableHeight * ratio));
     }
 
     function updateZoom() {
