@@ -1,0 +1,181 @@
+/* Reading and navigation refinements for v2.7.2. */
+html { font-size: 100%; }
+html[data-reading-size="large"] { font-size: 112.5%; }
+html[data-reading-size="extra"] { font-size: 125%; }
+.container { max-width: 1360px; }
+.topbar .topbar-inner { max-width: 1600px; gap: 10px; }
+.topbar-actions { gap: 8px; }
+.topbar .btn, .topbar .nav-link, .reading-size-control > summary { min-height: 44px; }
+.topbar .nav-link { font-size: var(--text-sm); padding-inline: 10px; }
+.global-search-input { min-height: 44px; font-size: var(--text-sm); }
+.reading-size-control { position: relative; flex: 0 0 auto; }
+.reading-size-control > summary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 10px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+  font-size: var(--text-sm); font-weight: 600; cursor: pointer; list-style: none; white-space: nowrap;
+}
+.reading-size-control > summary::-webkit-details-marker { display: none; }
+.reading-size-control[open] > summary { background: var(--primary-soft); color: var(--primary-ink); }
+.reading-size-mark { font-size: 1.2em; font-weight: 700; line-height: 1; }
+.reading-size-panel {
+  position: absolute; z-index: 120; top: calc(100% + 8px); right: 0; width: min(260px, 75vw);
+  margin: 0; padding: 12px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg);
+}
+.reading-size-panel legend { padding: 0 4px; color: var(--ink-muted); font-size: var(--text-sm); }
+.reading-size-panel label {
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+  padding: 4px 8px; border-radius: var(--radius-md); cursor: pointer;
+}
+.reading-size-panel label:has(input:checked) { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
+.reading-size-panel input { width: 18px; height: 18px; accent-color: var(--primary); }
+.slide-layout { grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); }
+.slide-sidebar { max-height: min(72vh, 760px); }
+.slide-outline-btn { font-size: var(--text-sm); line-height: 1.5; padding: 10px; }
+.slide-stage { gap: 20px; }
+.slide-stage-title { font-size: var(--text-3xl); line-height: 1.35; }
+.slide-stage-lead, .slide-bullets { font-size: var(--text-base); line-height: 1.65; }
+.slide-bullets { gap: 10px; }
+.slide-split-grid:has(.nl-diagram-figure) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.slide-visual-card-title { font-size: var(--text-lg); line-height: 1.45; }
+.slide-visual-card-desc, .nl-diagram-caption, .diagram-lightbox-caption { font-size: var(--text-base); line-height: 1.6; }
+.nl-diagram-figure { width: 100%; }
+.nl-diagram-zoom-btn { min-height: 44px; padding: 8px 16px; font-size: var(--text-sm); }
+.diagram-lightbox-card { width: min(1440px, 100%); }
+.diagram-lightbox-title { font-size: var(--text-xl); line-height: 1.4; }
+.diagram-zoom-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.diagram-zoom-tools button { min-width: 44px; min-height: 44px; }
+.diagram-zoom-level { min-width: 5em; text-align: center; font-size: var(--text-sm); font-weight: 600; }
+.diagram-zoom-help { color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.5; }
+.diagram-lightbox-canvas { overflow: auto; max-height: 60vh; overscroll-behavior: contain; }
+.diagram-lightbox-canvas svg { max-width: none !important; }
+.study-content p, .study-section > p { line-height: 1.7; }
+
+@media (max-width: 1250px) {
+  .topbar .topbar-inner { flex-wrap: wrap; }
+  .topbar-nav, .topbar-actions .btn-future-desktop { display: none; }
+  .topbar .menu-toggle-btn, .topbar .global-search-toggle { display: inline-flex; }
+  .topbar .global-search-wrap {
+    display: none; order: 10; flex: 1 0 100%; width: 100%; min-width: 0; padding-bottom: 10px;
+  }
+  .topbar .global-search-wrap.is-open { display: block; }
+  .global-search-results { left: 0; right: 0; width: 100%; }
+}
+html[data-reading-size="large"] .topbar-nav, html[data-reading-size="extra"] .topbar-nav,
+html[data-reading-size="large"] .btn-future-desktop, html[data-reading-size="extra"] .btn-future-desktop { display: none; }
+html[data-reading-size="large"] .topbar .menu-toggle-btn, html[data-reading-size="extra"] .topbar .menu-toggle-btn,
+html[data-reading-size="large"] .topbar .global-search-toggle, html[data-reading-size="extra"] .topbar .global-search-toggle { display: inline-flex; }
+html[data-reading-size="large"] .topbar .global-search-wrap, html[data-reading-size="extra"] .topbar .global-search-wrap {
+  display: none; order: 10; flex: 1 0 100%; width: 100%; min-width: 0;
+}
+html[data-reading-size="large"] .topbar .global-search-wrap.is-open,
+html[data-reading-size="extra"] .topbar .global-search-wrap.is-open { display: block; }
+html[data-reading-size="large"] .topbar-inner, html[data-reading-size="extra"] .topbar-inner { flex-wrap: wrap; }
+@media (max-width: 1024px) {
+  .slide-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .reading-size-label { display: none; }
+  .topbar .topbar-inner { gap: 6px; }
+  .topbar-actions { gap: 4px; }
+  .reading-size-control > summary { padding-inline: 8px; }
+  .slide-stage-title { font-size: var(--text-2xl); }
+  .diagram-lightbox-canvas { max-height: 52vh; }
+}
+
+/* Keep navigation on one row at phone widths. */
+@media (max-width: 640px) {
+  .topbar .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 64px;
+    column-gap: 6px;
+    row-gap: 0;
+  }
+  .topbar .brand-link { min-width: 0; gap: 6px; }
+  .topbar .brand-mark { width: 34px; height: 34px; }
+  .topbar .brand-text { min-width: 0; white-space: normal; }
+  .topbar .brand-code { display: none; }
+  .topbar .brand-title {
+    max-width: none; overflow: visible; text-overflow: clip;
+    white-space: normal; font-size: var(--text-sm); line-height: 1.35;
+  }
+  .topbar .topbar-actions { gap: 4px; }
+  .topbar .topbar-actions .btn,
+  .topbar .reading-size-control > summary {
+    width: 44px; min-width: 44px; height: 44px; padding: 0;
+  }
+  .topbar .global-search-wrap { grid-column: 1 / -1; }
+}
+@media (max-width: 360px) {
+  .topbar .brand-text { display: none; }
+}
+
+/* Give desktop navigation room for the larger reading scale. */
+@media (min-width: 1025px) {
+  html[data-reading-size="normal"] .topbar .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 320px) auto;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 2px;
+    padding-block: 8px 4px;
+  }
+  html[data-reading-size="normal"] .topbar .brand-link { grid-column: 1; grid-row: 1; }
+  html[data-reading-size="normal"] .topbar .topbar-nav {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  html[data-reading-size="normal"] .topbar .nav-link { padding-inline: 12px; }
+  html[data-reading-size="normal"] .topbar .global-search-wrap {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+  }
+  html[data-reading-size="normal"] .topbar .topbar-actions { grid-column: 3; grid-row: 1; }
+  html[data-reading-size="normal"] .topbar .menu-toggle-btn,
+  html[data-reading-size="normal"] .topbar .global-search-toggle { display: none; }
+}
+@media (min-width: 1025px) and (max-width: 1400px) {
+  html[data-reading-size="normal"] .topbar .btn-future-desktop { display: none; }
+}
+@media (min-width: 1025px) and (max-width: 1200px) {
+  html[data-reading-size="normal"] .topbar .reading-size-label,
+  html[data-reading-size="normal"] .topbar .theme-toggle-text { display: none; }
+}
+.slide-cli-body { font-size: var(--text-sm); }
+
+.nl-diagram-figure { container-type: inline-size; }
+.nl-diagram-scroll-hint { display: none; }
+@container (max-width: 760px) {
+  .nl-diagram-toolbar { justify-content: space-between; flex-wrap: wrap; }
+  .nl-diagram-scroll-hint {
+    display: inline;
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+  .nl-diagram-canvas {
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+  .nl-diagram-canvas > svg {
+    width: 1200px;
+    min-width: 1200px;
+    max-width: none;
+  }
+}
+
+@container (max-width: 760px) {
+  .nl-diagram-canvas > svg { max-width: none !important; }
+}

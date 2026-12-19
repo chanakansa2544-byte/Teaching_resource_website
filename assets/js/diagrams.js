@@ -1499,12 +1499,13 @@
     return (
       '<figure class="' + cls + '" data-testid="diagram-' + safeId + '">' +
       '  <div class="nl-diagram-toolbar">' +
+      '    <span class="nl-diagram-scroll-hint">เลื่อนดูภาพซ้าย–ขวา</span>' +
       '    <button type="button" class="nl-diagram-zoom-btn" data-diagram-zoom="' + safeId + '" aria-label="ขยายดูแผนภาพ: ' + esc(entry.title) + '">' +
       '      <span class="nl-diagram-zoom-glyph" aria-hidden="true">⤢</span>' +
       '      <span>ขยายภาพ</span>' +
       '    </button>' +
       '  </div>' +
-      '  <div class="nl-diagram-canvas" data-diagram-canvas-id="' + safeId + '" title="คลิกเพื่อขยายดูแผนภาพ">' + entry.renderSvg() + '</div>' +
+      '  <div class="nl-diagram-canvas" tabindex="0" role="region" aria-label="แผนภาพ: ' + esc(entry.title) + '" data-diagram-canvas-id="' + safeId + '" title="คลิกเพื่อขยายดูแผนภาพ">' + entry.renderSvg() + '</div>' +
       '  <figcaption class="nl-diagram-caption">' +
       '    <strong>' + esc(entry.title) + '</strong>' +
       (entry.caption ? '<span>' + esc(entry.caption) + '</span>' : '') +
