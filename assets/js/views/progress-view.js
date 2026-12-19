@@ -95,7 +95,7 @@
       '    <div class="teacher-summary-head">' +
       '      <div>' +
       '        <h2 class="section-title">สรุปความก้าวหน้าบนเครื่องนี้</h2>' +
-      '        <p class="section-subtitle">บทเรียนจะขึ้นเครื่องหมาย ✓ เรียนแล้ว เมื่อตรวจใบงานผ่าน &ge; 70% หรือติ๊ก Checklist ปฏิบัติการครบ 100% หรืออ่านครบทั้งสไลด์และใบเนื้อหา</p>' +
+      '        <p class="section-subtitle">บทเรียนจะขึ้นเครื่องหมาย ✓ เรียนแล้ว เมื่อตรวจใบงานผ่าน &ge; 70% หรือผ่านการตรวจสอบ Checklist ปฏิบัติการครบ 100%</p>' +
       '      </div>' +
       '      <div class="teacher-meter-box">' +
       '        <div class="teacher-meter-value mono" data-testid="course-completion-meter">' + summary.completedWeeks + ' / ' + summary.totalWeeks + ' สัปดาห์ (' + summary.pct + '%)</div>' +

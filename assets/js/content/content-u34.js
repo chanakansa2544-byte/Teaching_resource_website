@@ -296,63 +296,79 @@
       items: [
         {
           id: 'w07-q1',
-          type: 'choice',
+          type: 'matching',
           points: 2,
-          prompt: 'ในกระบวนการห่อหุ้มข้อมูล (Data Encapsulation) จากชั้นบนสุดลงชั้นล่างสุดของแบบจำลอง TCP/IP ลำดับชื่อหน่วยข้อมูล (PDU) ข้อใดถูกต้องที่สุด?',
-          options: [
-            'Data → Segment → Packet → Frame → Bits',
-            'Data → Packet → Segment → Frame → Bits',
-            'Bits → Frame → Packet → Segment → Data',
-            'Segment → Data → Frame → Packet → Bits'
+          prompt: 'ภารกิจเปิดพอร์ต Firewall: จับคู่หมายเลขพอร์ตมาตรฐาน (Well-Known Port) ให้ตรงกับบริการเครือข่ายที่ใช้งานจริง',
+          pairs: [
+            { left: 'TCP Port 22', right: 'SSH — รีโมตควบคุม CLI แบบเข้ารหัสปลอดภัย' },
+            { left: 'UDP / TCP Port 53', right: 'DNS — แปลงชื่อโดเมนเว็บไซต์เป็นหมายเลข IP' },
+            { left: 'TCP Port 80', right: 'HTTP — รับ-ส่งหน้าเว็บไซต์แบบไม่เข้ารหัส' },
+            { left: 'TCP Port 443', right: 'HTTPS — รับ-ส่งหน้าเว็บไซต์แบบเข้ารหัส TLS/SSL' }
           ],
-          answer: 'Data → Segment → Packet → Frame → Bits',
-          explanation: 'ตามใบเนื้อหาและเฉลยใบงานที่ 7 กิจกรรมที่ 2: ฝั่งผู้ส่งจะห่อหุ้มข้อมูลจากบนลงล่างเป็นลำดับ Data (Application) → Segment (Transport) → Packet (Internet) → Frame (Network Access L2) → Bits (L1)'
+          explanation: 'ตามใบเนื้อหาและเฉลยใบงานที่ 7: SSH ใช้ TCP 22, DNS ใช้ UDP/TCP 53, HTTP ใช้ TCP 80 และ HTTPS ใช้ TCP 443 เพื่อรับ-ส่งหน้าเว็บแบบเข้ารหัสด้วย TLS/SSL'
         },
         {
           id: 'w07-q2',
-          type: 'choice',
+          type: 'ordering',
           points: 2,
-          prompt: 'เหตุใดการประชุมวิดีโอคอล (Video Call) และเกมออนไลน์จึงนิยมใช้โพรโทคอล UDP มากกว่า TCP ในชั้น Transport?',
-          options: [
-            'UDP ส่งข้อมูลทันทีแบบ Connectionless ไม่ต้องจับมือ 3 ขั้นและไม่รอส่งซ้ำ ทำให้ความหน่วงต่ำมาก',
-            'UDP มีการจับมือ 3 ขั้นตอน (3-Way Handshake) และตรวจสอบส่งซ้ำทุกแพ็กเก็ต',
-            'UDP เข้ารหัสข้อมูลด้วย TLS ให้อัตโนมัติทุกการเชื่อมต่อ',
-            'UDP ทำงานในชั้น Internet เพื่อแปลงชื่อโดเมนเป็น IP'
+          prompt: 'ภารกิจติดตามพัสดุข้อมูล: เรียงลำดับหน่วยข้อมูล (PDU) ในกระบวนการห่อหุ้มข้อมูล (Data Encapsulation) จากชั้นบนสุดลงสู่สายสัญญาณให้ถูกต้อง',
+          correctOrder: [
+            'Data (ชั้น Application — คำขอเปิดเว็บหรือข้อความจากแอป)',
+            'Segment (ชั้น Transport — เติม TCP/UDP Header และหมายเลข Port)',
+            'Packet (ชั้น Internet — เติม IP Header ระบุ Source/Dest IP)',
+            'Frame (ชั้น Network Access L2 — เติม MAC Address และ FCS)',
+            'Bits (ชั้น Network Access L1 — แปลงเป็นสัญญาณไฟฟ้า/แสง 0 และ 1)'
           ],
-          answer: 'UDP ส่งข้อมูลทันทีแบบ Connectionless ไม่ต้องจับมือ 3 ขั้นและไม่รอส่งซ้ำ ทำให้ความหน่วงต่ำมาก',
-          explanation: 'ตามใบเนื้อหาสัปดาห์ที่ 7: UDP เป็นโพรโทคอลแบบ Connectionless น้ำหนักเบา ไม่รอการตอบรับและไม่ส่งซ้ำ จึงเหมาะกับงานเรียลไทม์ที่ต้องการความเร็วและค่าหน่วงต่ำ (Low Latency)'
+          explanation: 'ตามใบเนื้อหาและเฉลยใบงานที่ 7 กิจกรรมที่ 2: ฝั่งผู้ส่งจะห่อหุ้มข้อมูลจากบนลงล่างตามลำดับ D-S-P-F-B คือ Data → Segment → Packet → Frame → Bits'
         },
         {
           id: 'w07-q3',
-          type: 'input',
+          type: 'classify',
           points: 2,
-          prompt: 'การเปิดเว็บไซต์แบบเข้ารหัสปลอดภัย HTTPS ใช้หมายเลขพอร์ตมาตรฐาน (Well-Known Port) หมายเลขใด? (ตอบเป็นตัวเลข)',
-          answer: '443',
-          acceptedAnswers: ['443', 'port 443', 'tcp 443', ':443'],
-          explanation: 'ตามเฉลยใบงานที่ 7 กิจกรรมที่ 3 ข้อ 6: โพรโทคอล HTTPS ใช้ TCP Port 443 เพื่อรับ-ส่งหน้าเว็บแบบเข้ารหัสด้วย TLS/SSL (ส่วน HTTP ไม่เข้ารหัสใช้พอร์ต 80)'
+          prompt: 'ภารกิจเลือกโพรโทคอลชั้น Transport: จำแนกงานเครือข่ายต่อไปนี้ว่าควรใช้ TCP (ครบถ้วน 100%) หรือ UDP (เร็ว หน่วงต่ำ)',
+          categories: ['TCP (Connection-oriented)', 'UDP (Connectionless)'],
+          cases: [
+            { text: 'เปิดหน้าเว็บไซต์ธนาคารและรับ-ส่งข้อมูล HTTPS (:443) ที่ห้ามบิตตกหล่น', category: 'TCP (Connection-oriented)' },
+            { text: 'ประชุมวิดีโอคอล (Video Call) และการถ่ายทอดสดที่ต้องการความหน่วงต่ำ', category: 'UDP (Connectionless)' },
+            { text: 'อัปโหลด/ดาวน์โหลดไฟล์ขนาดใหญ่ผ่านโพรโทคอล FTP (:20/21)', category: 'TCP (Connection-oriented)' },
+            { text: 'เล่นเกมออนไลน์แบบเรียลไทม์และส่งคำขอ DHCP/DNS แบบสั้นและรวดเร็ว', category: 'UDP (Connectionless)' }
+          ],
+          explanation: 'TCP จับมือ 3 ขั้น (SYN → SYN-ACK → ACK) ตรวจความครบถ้วนและส่งซ้ำจึงเหมาะกับ HTTPS/FTP ส่วน UDP ไม่รอตอบรับและไม่ส่งซ้ำ มีค่าหน่วงต่ำ จึงเหมาะกับวิดีโอคอล เกมออนไลน์ และคำขอสั้นอย่าง DNS/DHCP'
         },
         {
           id: 'w07-q4',
-          type: 'choice',
+          type: 'input',
           points: 2,
-          prompt: 'โพรโทคอลใดทำหน้าที่แปลงหมายเลข IP Address ให้เป็นหมายเลข MAC Address ภายในวง LAN เดียวกัน และตรวจสอบตารางด้วยคำสั่งใดบน Windows?',
-          options: [
-            'ARP — ตรวจสอบด้วยคำสั่ง arp -a',
-            'ICMP — ตรวจสอบด้วยคำสั่ง ping',
-            'DNS — ตรวจสอบด้วยคำสั่ง nslookup',
-            'DHCP — ตรวจสอบด้วยคำสั่ง netstat -an'
-          ],
-          answer: 'ARP — ตรวจสอบด้วยคำสั่ง arp -a',
-          explanation: 'ตามเฉลยใบงานที่ 7 กิจกรรมที่ 1 และ 3: ARP (Address Resolution Protocol) ทำหน้าที่จับคู่ IP Address กับ MAC Address ภายในวง LAN และดูตารางได้ด้วยคำสั่ง arp -a'
+          prompt: 'ภารกิจช่างหน้างาน CLI: โพรโทคอล ARP ทำหน้าที่แปลงหมายเลข IP Address เป็น MAC Address ในวง LAN เดียวกัน หากต้องการตรวจสอบตารางจับคู่ IP ↔ MAC บน Windows Command Prompt ต้องพิมพ์คำสั่งใด?',
+          placeholder: 'พิมพ์คำสั่ง CLI เช่น cmd -x',
+          answer: 'arp -a',
+          acceptedAnswers: ['arp -a', 'arp /a'],
+          explanation: 'ตามเฉลยใบงานที่ 7 กิจกรรมที่ 1 และ 3: ARP (Address Resolution Protocol) ทำหน้าที่จับคู่ IP กับ MAC ภายในวง LAN และตรวจสอบตารางบน Windows ได้ด้วยคำสั่ง arp -a (ส่วนเช็กพอร์ตที่เปิดอยู่ใช้ netstat -an)'
         },
         {
           id: 'w07-q5',
-          type: 'input',
+          type: 'analysis',
           points: 2,
-          prompt: 'บริการ DNS (Domain Name System) สำหรับแปลงชื่อเว็บไซต์เป็นหมายเลข IP ใช้หมายเลขพอร์ตมาตรฐานหมายเลขใด? (ตอบเป็นตัวเลข)',
-          answer: '53',
-          acceptedAnswers: ['53', 'port 53', 'udp 53', 'tcp 53', ':53'],
-          explanation: 'ตามเฉลยใบงานที่ 7 กิจกรรมที่ 3 ข้อ 7: โพรโทคอล DNS ใช้ Port 53 (UDP สำหรับคำขอทั่วไป และ TCP สำหรับการถ่ายโอนโซนหรือข้อมูลขนาดใหญ่)'
+          prompt: 'ภารกิจวิเคราะห์ปัญหา Packet Loss: สัญญาณ Wi-Fi ในห้องเรียนเกิดแพ็กเก็ตตกหล่น (Packet Loss) 10% พร้อมกันระหว่างที่นักเรียน A กำลังดาวน์โหลดไฟล์ PDF (TCP) และนักเรียน B กำลังวิดีโอคอลสด (UDP) จงวิเคราะห์ว่าอาการของทั้งสองคนจะต่างกันอย่างไรเพราะกลไกใดของ TCP และ UDP?',
+          placeholder: 'วิเคราะห์เปรียบเทียบกลไกส่งซ้ำของ TCP กับการส่งทันทีไม่รอของ UDP (อย่างน้อย 20 ตัวอักษร)...',
+          minLength: 20,
+          requiredConcepts: 2,
+          rubricConcepts: [
+            {
+              label: 'กลไก TCP: ตรวจจับและส่งซ้ำ (Retransmission) ทำให้ดาวน์โหลดช้าลงแต่ได้ไฟล์ครบสมบูรณ์',
+              keywords: ['tcp', 'ส่งซ้ำ', 'retransmi', 'ครบ', 'ช้า', 'ตรวจสอบ', 'รอ', 'ไม่เสีย', 'สมบูรณ์']
+            },
+            {
+              label: 'กลไก UDP: ไม่ส่งซ้ำ (Connectionless) ทำให้ภาพ/เสียงกระตุกหรือขาดหายชั่วขณะแต่ยังคุยสดต่อเนื่องได้',
+              keywords: ['udp', 'ไม่ส่งซ้ำ', 'กระตุก', 'ขาดหาย', 'หน่วง', 'เรียลไทม์', 'ข้าม', 'ทันที', 'ภาพแตก', 'เสียงขาด']
+            },
+            {
+              label: 'เชื่อมโยงจุดเด่นของงาน (ไฟล์เน้นถูกต้อง 100% ส่วนสตรีมสดเน้นความต่อเนื่อง)',
+              keywords: ['ถูกต้อง', 'ไฟล์', 'วิดีโอ', 'สด', 'ต่อเนื่อง', 'latency', 'realtime', 'real-time']
+            }
+          ],
+          sampleAnswer: 'นักเรียน A ที่ดาวน์โหลดไฟล์ผ่าน TCP จะดาวน์โหลดช้าลงเพราะ TCP ตรวจสอบความครบถ้วนและสั่งส่งซ้ำแพ็กเก็ตที่หาย ทำให้ได้ไฟล์สมบูรณ์ไม่เสีย ส่วนนักเรียน B ที่วิดีโอคอลผ่าน UDP จะเกิดอาการภาพกระตุกหรือเสียงขาดหายชั่วขณะ เพราะ UDP ไม่รอตอบรับและไม่ส่งซ้ำเพื่อรักษาความต่อเนื่องแบบเรียลไทม์',
+          explanation: 'TCP ยอมสละความเร็วเพื่อส่งซ้ำให้ข้อมูลครบ 100% ไฟล์จึงไม่เสียหาย ส่วน UDP ยอมปล่อยแพ็กเก็ตที่หล่นผ่านไปโดยไม่ส่งซ้ำ (ภาพ/เสียงจึงสะดุดสั้นๆ) เพื่อไม่ให้การสนทนาสดดีเลย์ค้าง'
         }
       ]
     }
@@ -577,63 +593,79 @@
       items: [
         {
           id: 'w10-q1',
-          type: 'input',
+          type: 'classify',
           points: 2,
-          prompt: 'องค์กรแบ่งเครือข่าย 192.168.50.0/24 ออกเป็น 4 แผนกด้วย /26 (Mask 255.255.255.192, Block Size = 64) เครื่องฝ่ายบัญชีได้ IP 192.168.50.70/26 จงระบุหมายเลข Network ID ของวงนี้ (เช่น 192.168.50.0)',
-          answer: '192.168.50.64',
-          acceptedAnswers: ['192.168.50.64', '192.168.50.64/26'],
-          explanation: 'ตามเฉลยใบงานที่ 10 กิจกรรมที่ 1: /26 มี Block Size = 256 - 192 = 64 แบ่งช่วงเป็น .0–.63, .64–.127, .128–.191, .192–.255 ดังนั้น .70 อยู่ในวงที่ 2 ซึ่งมี Network ID = 192.168.50.64 และ Broadcast ID = 192.168.50.127'
+          prompt: 'ภารกิจคัดแยกใบแจ้งซ่อม Helpdesk: จำแนกอาการเสียต่อไปนี้ว่าเกิดความผิดปกติที่ระดับชั้น OSI ใด',
+          categories: ['Layer 1 (Physical)', 'Layer 2 (Data Link)', 'Layer 3 (Network)', 'Layer 7 (Application)'],
+          cases: [
+            { text: 'สาย UTP ขาดใน ไฟ Link LED ที่การ์ดแลนดับสนิท และขึ้นไอคอนกากบาทแดง', category: 'Layer 1 (Physical)' },
+            { text: 'อยู่ LAN เดียวกันแต่ปิงหากันไม่ได้ ตรวจพบเสียบผิดพอร์ต VLAN บน Switch และ arp -a ไม่พบ MAC', category: 'Layer 2 (Data Link)' },
+            { text: 'ตั้ง Subnet Mask ผิดวง (/24 ชน /26) และไม่ได้ใส่ Default Gateway ทำให้ส่งข้อมูลข้ามวงไม่ได้', category: 'Layer 3 (Network)' },
+            { text: 'ping 8.8.8.8 ผ่าน 100% แต่เปิดเว็บ www.lannapoly.ac.th ไม่ได้ และ nslookup ขึ้น timed out', category: 'Layer 7 (Application)' }
+          ],
+          explanation: 'ตามตารางวินิจฉัย OSI สัปดาห์ที่ 10: สาย/ไฟ LED = L1 Physical, Switch/VLAN/MAC/ARP = L2 Data Link, IP/Mask/Gateway = L3 Network และ DNS/ชื่อโดเมน = L7 Application'
         },
         {
           id: 'w10-q2',
-          type: 'input',
+          type: 'ordering',
           points: 2,
-          prompt: 'ห้องปฏิบัติการมีคอมพิวเตอร์ 25 เครื่อง ต้องการเลือก CIDR (/25–/28) ที่รองรับเครื่องได้พอดีและได้จำนวนวงย่อยมากที่สุด ควรใช้ค่า CIDR ใด? (ตอบเช่น /27)',
-          answer: '/27',
-          acceptedAnswers: ['/27', '27'],
-          explanation: 'ตามใบเนื้อหาสัปดาห์ที่ 10: /27 (Mask 255.255.255.224) มีบิตโฮสต์ h = 5 รองรับเครื่องใช้งานจริง 2⁵ - 2 = 30 เครื่องต่อวง ซึ่งเพียงพอสำหรับ 25 เครื่อง (ส่วน /28 รองรับได้เพียง 14 เครื่องไม่พอ)'
+          prompt: 'ภารกิจจัดลำดับขั้นตอนช่างเครือข่าย: เรียงลำดับการตรวจสอบปัญหาแบบ Bottom-Up (จากชั้นกายภาพขึ้นสู่ชั้นแอปพลิเคชัน) ให้ถูกต้อง',
+          correctOrder: [
+            'ตรวจสาย UTP, หัว RJ-45 และไฟ Link LED บนการ์ดแลน',
+            'ตรวจพอร์ต Switch, การตั้งค่า VLAN และตาราง arp -a ในวง LAN',
+            'ตรวจ IP, Subnet Mask, Default Gateway และสั่ง ping Gateway',
+            'ตรวจกฎ Firewall ว่าบล็อกพอร์ตบริการ TCP/UDP เช่น 80/443 หรือไม่',
+            'ตรวจการแปลงชื่อโดเมนด้วย nslookup และทดสอบเปิดเว็บปลายทาง'
+          ],
+          explanation: 'แนวทาง Bottom-Up ไล่จาก L1 (สาย/ไฟ) → L2 (Switch/VLAN/ARP) → L3 (IP/Mask/Gateway) → L4 (Port/Firewall) → L7 (DNS/แอป) เพราะชั้นบนต้องพึ่งพาการทำงานของชั้นล่างเสมอ'
         },
         {
           id: 'w10-q3',
-          type: 'choice',
+          type: 'input',
           points: 2,
-          prompt: 'เครื่องคอมพิวเตอร์แผนกต้อนรับออกเน็ตไม่ได้ เมื่อรัน ipconfig /all พบ Autoconfiguration IPv4 Address = 169.254.44.19 และ Default Gateway ว่างเปล่า สาเหตุที่แท้จริงคือข้อใด?',
-          options: [
-            'เครื่องตั้งรับ IP อัตโนมัติแต่ติดต่อ DHCP Server ไม่สำเร็จ จึงสร้างเลข APIPA ขึ้นมาชั่วคราว',
-            'บริการ DNS Server ล่มแต่เชื่อมต่ออินเทอร์เน็ตได้ปกติ',
-            'Firewall บล็อกเฉพาะพอร์ต HTTPS 443',
-            'สาย WAN ที่ออกจากเราเตอร์ไปหา ISP ขาด'
-          ],
-          answer: 'เครื่องตั้งรับ IP อัตโนมัติแต่ติดต่อ DHCP Server ไม่สำเร็จ จึงสร้างเลข APIPA ขึ้นมาชั่วคราว',
-          explanation: 'ตามเฉลยใบงานที่ 10 กิจกรรมที่ 3 ข้อ 1 และกิจกรรมที่ 4: ช่วง 169.254.x.x คือเลข APIPA ที่ระบบสร้างขึ้นเมื่อขอ IP จาก DHCP Server ไม่ได้ ต้องตรวจสาย/Switch/VLAN และรัน ipconfig /release ตามด้วย /renew'
+          prompt: 'ภารกิจคำนวณซับเน็ต /26: องค์กรแบ่งเครือข่าย 192.168.50.0/24 ออกเป็น 4 แผนกด้วย /26 (Mask 255.255.255.192, Block Size = 64) เครื่องฝ่ายบัญชีได้ IP 192.168.50.70/26 จงระบุหมายเลข Broadcast ID ของวงนี้ (เช่น 192.168.50.63)',
+          placeholder: 'เช่น 192.168.50.xxx',
+          answer: '192.168.50.127',
+          acceptedAnswers: ['192.168.50.127', '.127', '192.168.50.127/26'],
+          explanation: 'ตามเฉลยใบงานที่ 10 กิจกรรมที่ 1: /26 มี Block Size = 256 - 192 = 64 แบ่งเป็น .0–.63, .64–.127, .128–.191, .192–.255 เครื่อง .70 อยู่ในวงที่ 2 (Network ID = .64, ใช้งาน .65–.126) ดังนั้น Broadcast ID คือ 192.168.50.127'
         },
         {
           id: 'w10-q4',
-          type: 'choice',
+          type: 'matching',
           points: 2,
-          prompt: 'ผลการทดสอบพบว่า ping 8.8.8.8 ได้รับ Reply 100% แต่เปิดเว็บไซต์ www.lannapoly.ac.th ไม่ได้ และ nslookup ขึ้น DNS request timed out ปัญหานี้อยู่ที่ OSI ชั้นใดและควรแก้อย่างไร?',
-          options: [
-            'Layer 7 (Application / DNS) — เปลี่ยนค่า DNS เป็น 8.8.8.8 หรือ 1.1.1.1 แล้วรัน ipconfig /flushdns',
-            'Layer 1 (Physical) — เปลี่ยนสาย UTP เส้นใหม่เพราะสายขาดใน',
-            'Layer 2 (Data Link) — ล้างตาราง ARP ด้วย arp -d',
-            'Layer 3 (Network) — เปลี่ยน Default Gateway เพราะออกเน็ตไม่ได้'
+          prompt: 'ภารกิจเลือก CIDR ให้พอดีจำนวนเครื่อง: จับคู่ค่า CIDR (/25 ถึง /28) ให้ตรงกับจำนวนวงย่อยและจำนวนเครื่องใช้งานจริงต่อวง',
+          pairs: [
+            { left: '/25 (255.255.255.128)', right: '2 วงย่อย · ใช้งาน 126 เครื่อง/วง (Block Size 128)' },
+            { left: '/26 (255.255.255.192)', right: '4 วงย่อย · ใช้งาน 62 เครื่อง/วง (Block Size 64)' },
+            { left: '/27 (255.255.255.224)', right: '8 วงย่อย · ใช้งาน 30 เครื่อง/วง (เหมาะกับห้องแล็บ 25 เครื่อง)' },
+            { left: '/28 (255.255.255.240)', right: '16 วงย่อย · ใช้งาน 14 เครื่อง/วง (เหมาะกับกลุ่ม Server/CCTV)' }
           ],
-          answer: 'Layer 7 (Application / DNS) — เปลี่ยนค่า DNS เป็น 8.8.8.8 หรือ 1.1.1.1 แล้วรัน ipconfig /flushdns',
-          explanation: 'ตามเฉลยใบงานที่ 10 กิจกรรมที่ 2 ข้อ 5 และกิจกรรมที่ 3 ข้อ 4: เมื่อ ping 8.8.8.8 ผ่านแสดงว่า L1–L3 ออกอินเทอร์เน็ตได้ปกติ แต่ DNS (Layer 7) แปลงชื่อโดเมนไม่ได้'
+          explanation: 'ใช้ 3 สูตรหลัก วงย่อย = 2^n, โฮสต์ใช้จริง = 2^h - 2 และ Block Size = 256 - Mask₄: /25 ได้ 126 เครื่อง, /26 ได้ 62 เครื่อง, /27 ได้ 30 เครื่อง และ /28 ได้ 14 เครื่อง'
         },
         {
           id: 'w10-q5',
-          type: 'choice',
+          type: 'analysis',
           points: 2,
-          prompt: 'ผลการทดสอบพบว่า ping 192.168.50.1 (Gateway) ผ่าน (1ms) แต่ tracert -d 8.8.8.8 ผ่านเฉพาะ Hop 1 แล้ว Hop 2–5 ขึ้น Request timed out ทั้งหมด ข้อใดวิเคราะห์ได้ถูกต้องที่สุด?',
-          options: [
-            'เครือข่าย LAN ภายในถึง Router ปกติ แต่การเชื่อมต่อขาดที่ฝั่ง WAN หรือผู้ให้บริการอินเทอร์เน็ต (ISP)',
-            'สายแลนจากเครื่อง PC ไปยัง Switch หลวมหรือขาดใน',
-            'การ์ดแลนของเครื่อง PC เสียไม่สามารถส่งสัญญาณได้',
-            'เครื่อง PC ไม่ได้ตั้งค่า Subnet Mask'
+          prompt: 'ภารกิจปิดใบงานแจ้งซ่อมเครื่อง #26: เครื่อง #26 ออกเน็ตไม่ได้ ผล ipconfig /all แสดง Autoconfiguration IPv4 = 169.254.44.19 และ Default Gateway ว่างเปล่า แต่เครื่อง #16 ข้างๆ บน Switch เดียวกันออกเน็ตได้ปกติ จงวิเคราะห์สาเหตุและระบุขั้นตอน/คำสั่ง CLI ที่ใช้แก้ไข',
+          placeholder: 'ระบุความหมายของ 169.254.x.x (APIPA), จุดที่ควรตรวจ และคำสั่ง ipconfig ที่ใช้แก้ไข...',
+          minLength: 20,
+          requiredConcepts: 2,
+          rubricConcepts: [
+            {
+              label: 'ระบุว่า 169.254.x.x คือ APIPA เพราะติดต่อขอรับ IP จาก DHCP Server ไม่สำเร็จ',
+              keywords: ['apipa', 'dhcp', 'ขอ ip ไม่ได้', 'ไม่ได้รับ ip', 'จ่าย ip', 'แจก ip', '169.254']
+            },
+            {
+              label: 'จำกัดขอบเขตปัญหาเฉพาะจุดของเครื่อง #26 (สาย/พอร์ต Switch/VLAN) เพราะเครื่อง #16 ใช้งานได้ปกติ',
+              keywords: ['สาย', 'switch', 'พอร์ต', 'vlan', 'เฉพาะเครื่อง', 'เครื่อง #26', 'หัว rj', 'การ์ดแลน', 'nic']
+            },
+            {
+              label: 'ใช้คำสั่ง CLI ipconfig /release และ ipconfig /renew เพื่อขอรับ IP ใหม่จาก DHCP',
+              keywords: ['release', 'renew', 'ipconfig', 'ขอรับ ip ใหม่', 'คืน ip', 'รีนิว']
+            }
           ],
-          answer: 'เครือข่าย LAN ภายในถึง Router ปกติ แต่การเชื่อมต่อขาดที่ฝั่ง WAN หรือผู้ให้บริการอินเทอร์เน็ต (ISP)',
-          explanation: 'ตามเฉลยใบงานที่ 10 กิจกรรมที่ 3 ข้อ 2: การที่ ping และ tracert ไปถึง Hop 1 (Gateway) ได้ปกติแสดงว่าเครือข่ายภายในสมบูรณ์ แต่จุดขาดอยู่ที่ขา WAN ของ Router หรือฝั่ง ISP'
+          sampleAnswer: 'เลข 169.254.44.19 คือ IP แบบ APIPA ที่ Windows สร้างขึ้นเมื่อติดต่อขอรับ IP จาก DHCP Server ไม่สำเร็จ เนื่องจากเครื่อง #16 บน Switch เดียวกันออกเน็ตได้ปกติ แสดงว่า WAN/Router กลางไม่ล่ม จึงต้องตรวจสายแลน พอร์ต Switch และ VLAN เฉพาะของเครื่อง #26 แล้วรันคำสั่ง ipconfig /release ตามด้วย ipconfig /renew เพื่อขอรับ IP ใหม่',
+          explanation: 'ตามกรณีศึกษาใบงานที่ 10: APIPA (169.254.x.x) ยืนยันว่าเครื่องรับ IP จาก DHCP ไม่ได้ เมื่อเครื่องข้างๆ ปกติให้ตรวจ L1/L2 เฉพาะพอร์ตเครื่อง #26 (สาย, พอร์ต Switch, VLAN) แล้วขอ IP ใหม่ด้วย ipconfig /release และ ipconfig /renew'
         }
       ]
     }
@@ -869,63 +901,79 @@
       items: [
         {
           id: 'w11-q1',
-          type: 'choice',
+          type: 'classify',
           points: 2,
-          prompt: 'โรงเรียนมีคอมพิวเตอร์ลูกข่าย Windows 120 เครื่อง ต้องการรวมศูนย์บัญชีล็อกอิน (Active Directory) บังคับใช้นโยบายเครื่อง (GPO) และแชร์ไฟล์ SMB ควรเลือก NOS ใด?',
-          options: [
-            'Windows Server เพราะมีบริการ Active Directory (AD DS) และ Group Policy (GPO) จัดการเครื่อง Windows ได้สมบูรณ์ที่สุด',
-            'Windows 11 Home เพราะหน้าตาคุ้นเคยและราคาถูก',
-            'Ubuntu Desktop เพราะมีโปรแกรมสำนักงานติดตั้งมาให้',
-            'Android OS เพราะประหยัดพลังงานไฟฟ้า'
+          prompt: 'ภารกิจตั้งค่าการ์ดแลนเสมือน (VM Network Modes): จำแนกสถานการณ์ห้องปฏิบัติการต่อไปนี้ว่าควรเลือกโหมดเครือข่าย VM แบบใด',
+          categories: ['Bridged Adapter', 'NAT', 'Host-Only', 'Internal Network'],
+          cases: [
+            { text: 'ติดตั้ง Web Server ใน VM แล้วให้เครื่องคอมพิวเตอร์จริงเครื่องอื่นในห้องแล็บเปิดเว็บเข้ามาทดสอบได้โดยตรง', category: 'Bridged Adapter' },
+            { text: 'ต้องการให้ VM ออกอินเทอร์เน็ตเพื่อดาวน์โหลดอัปเดตแพ็กเกจ (apt update) โดยไม่ให้ภายนอกเชื่อมเข้ามาหา VM ตรงๆ', category: 'NAT' },
+            { text: 'ทดสอบพฤติกรรมมัลแวร์บน VM โดยส่งไฟล์ทดลองจากเครื่อง Host เข้า VM ได้ แต่ต้องตัดขาดจากอินเทอร์เน็ต 100%', category: 'Host-Only' },
+            { text: 'จำลองวงแล็บปิดที่มี VM Server แจก DHCP กับ VM Client คุยกันเองเท่านั้น ห้ามเชื่อมต่อถึง Host หรือเครือข่ายจริงเด็ดขาด', category: 'Internal Network' }
           ],
-          answer: 'Windows Server เพราะมีบริการ Active Directory (AD DS) และ Group Policy (GPO) จัดการเครื่อง Windows ได้สมบูรณ์ที่สุด',
-          explanation: 'ตามใบเนื้อหาและสไลด์สัปดาห์ที่ 11: องค์กรหรือโรงเรียนที่มี PC Windows จำนวนมากและต้องการรวมศูนย์บัญชีผู้ใช้กับนโยบายด้วย AD DS และ GPO เหมาะกับ Windows Server ที่สุด'
+          explanation: 'ตามตาราง VM Network Modes สัปดาห์ที่ 11: Bridged ต่อตรงเข้า LAN จริง, NAT แชร์เน็ตออกผ่านโฮสต์ขาเดียว, Host-Only คุยเฉพาะ Host↔VM ตัดขาดเน็ต และ Internal คุยเฉพาะ VM↔VM ปลอดภัยสุดสำหรับแล็บ DHCP'
         },
         {
           id: 'w11-q2',
-          type: 'choice',
+          type: 'matching',
           points: 2,
-          prompt: 'ข้อใดกล่าวถูกต้องเกี่ยวกับความแตกต่างระหว่าง Hypervisor Type 1 และ Type 2?',
-          options: [
-            'Type 1 (เช่น VMware ESXi, Proxmox) ติดตั้งตรงบนฮาร์ดแวร์ไม่มี Host OS คั่น ส่วน Type 2 (เช่น VirtualBox) ติดตั้งบน Host OS',
-            'Type 1 ติดตั้งบน Windows 11 ส่วน Type 2 ติดตั้งตรงบนฮาร์ดแวร์ Server',
-            'Type 2 ให้ประสิทธิภาพและความหน่วงต่ำกว่า Type 1 เสมอ',
-            'Type 1 ใช้ได้เฉพาะในห้องเรียน ห้ามใช้ใน Data Center'
+          prompt: 'ภารกิจสถาปนิกเซิร์ฟเวอร์: จับคู่เทคโนโลยี NOS และ Hypervisor ให้ตรงกับลักษณะเด่นและตัวอย่างการใช้งานจริง',
+          pairs: [
+            { left: 'Hypervisor Type 1 (Bare-Metal)', right: 'ติดตั้งตรงบนฮาร์ดแวร์ไม่มี Host OS คั่น เช่น VMware ESXi, Proxmox VE' },
+            { left: 'Hypervisor Type 2 (Hosted)', right: 'ติดตั้งเป็นโปรแกรมบน Windows/macOS เหมาะกับห้องเรียน เช่น VirtualBox' },
+            { left: 'Windows Server (2022/2025)', right: 'เด่นด้าน Active Directory (AD DS), GPO และคุมเครื่องลูกข่าย Windows ผ่าน GUI' },
+            { left: 'Linux Server (Ubuntu / RHEL)', right: 'Open Source บริหารผ่าน CLI/SSH กิน RAM ต่ำ เด่นงาน Web, Docker และ Cloud' }
           ],
-          answer: 'Type 1 (เช่น VMware ESXi, Proxmox) ติดตั้งตรงบนฮาร์ดแวร์ไม่มี Host OS คั่น ส่วน Type 2 (เช่น VirtualBox) ติดตั้งบน Host OS',
-          explanation: 'ตามสไลด์และใบเนื้อหาสัปดาห์ที่ 11: Hypervisor Type 1 (Bare-Metal) ติดตั้งลงบนฮาร์ดแวร์โดยตรงสำหรับ Data Center ส่วน Type 2 (Hosted) ติดตั้งเป็นซอฟต์แวร์บน Host OS เช่น VirtualBox ในห้องแล็บ'
+          explanation: 'Type 1 (ESXi/Proxmox) เหมาะกับ Data Center, Type 2 (VirtualBox/VMware Workstation) เหมาะกับพีซีห้องเรียน, Windows Server เด่น AD DS/GPO และ Linux Server เด่น Open Source เบาและเสถียรสำหรับ Web/Cloud'
         },
         {
           id: 'w11-q3',
-          type: 'input',
+          type: 'ordering',
           points: 2,
-          prompt: 'หากต้องการติดตั้ง Web Server ใน VM แล้วให้เครื่องคอมพิวเตอร์จริงเครื่องอื่นในห้องแล็บสามารถเปิดเบราว์เซอร์เข้ามาทดสอบได้โดยตรง ต้องตั้งค่าการ์ดแลนเสมือนของ VM เป็นโหมดใด? (ตอบเป็นภาษาอังกฤษ เช่น Bridged)',
-          answer: 'Bridged',
-          acceptedAnswers: ['bridged', 'bridged adapter', 'bridge'],
-          explanation: 'ตามเฉลยใบงานที่ 11 กิจกรรมที่ 1 และ 3: โหมด Bridged Adapter ทำให้ VM เสมือนต่อตรงเข้าสวิตช์เดียวกับโฮสต์ ได้รับ IP วงเดียวกับห้องแล็บ และสื่อสารสองทางกับเครื่องลูกข่ายจริงได้อิสระ'
+          prompt: 'ภารกิจติดตั้ง NOS จากไฟล์ ISO: เรียงลำดับขั้นตอนการเตรียมและติดตั้งระบบปฏิบัติการเครือข่ายบน Virtual Machine จากเริ่มจนพร้อมใช้งาน',
+          correctOrder: [
+            'เปิด Intel VT-x / AMD-V ใน BIOS และสร้างเครื่อง VM กำหนด vCPU, vRAM, Virtual Disk',
+            'เลือกไฟล์ ISO ติดตั้ง ตั้งค่าภาษา English และคีย์บอร์ด US',
+            'เลือก Edition ที่ต้องการ (เช่น Windows Server Desktop Experience หรือ Ubuntu Server)',
+            'เลือก Custom Install (Clean Install) และแบ่งพาร์ติชันบน Drive 0 Unallocated',
+            'ตั้งรหัสผ่าน Administrator / Root ที่ซับซ้อนและจดบันทึกเพื่อเข้าสู่ระบบ'
+          ],
+          explanation: 'ตามเช็กลิสต์ปฏิบัติการใบงานที่ 11: ต้องเปิด VT-x/AMD-V และสร้าง VM → บูต ISO ตั้งภาษา/คีย์บอร์ด → เลือก Edition → Custom Clean Install แบ่งดิสก์ → ตั้งรหัสผ่าน Admin ที่ปลอดภัย'
         },
         {
           id: 'w11-q4',
-          type: 'choice',
+          type: 'input',
           points: 2,
-          prompt: 'นักศึกษาต้องการทดสอบพฤติกรรมมัลแวร์บน VM โดยต้องติดต่อรับ-ส่งไฟล์ทดสอบกับเครื่องโฮสต์ได้ แต่ห้ามออกสู่อินเทอร์เน็ตภายนอกเด็ดขาด ควรเลือกโหมดเครือข่ายใด?',
-          options: [
-            'Host-Only Adapter',
-            'Bridged Adapter',
-            'NAT',
-            'Public Wi-Fi Bridge'
-          ],
-          answer: 'Host-Only Adapter',
-          explanation: 'ตามเฉลยใบงานที่ 11 กิจกรรมที่ 3: โหมด Host-Only สร้างเครือข่ายจำลองปิดที่สื่อสารได้เฉพาะระหว่าง Host กับ VM เท่านั้น ตัดขาดจากอินเทอร์เน็ตภายนอก 100%'
+          prompt: 'ภารกิจแก้ Error ห้องแล็บ: เมื่อเปิด VirtualBox แล้วพบข้อผิดพลาด "VT-x/AMD-V hardware acceleration is not available" ต้องรีสตาร์ตเครื่องจริงแล้วกด Del/F2 เข้าสู่ระบบตั้งค่าใดเพื่อเปิดฟีเจอร์ Virtualization Technology? (ตอบชื่อย่อระบบเฟิร์มแวร์ภาษาอังกฤษ)',
+          placeholder: 'พิมพ์ชื่อย่อเฟิร์มแวร์ 4 ตัวอักษร',
+          answer: 'BIOS',
+          acceptedAnswers: ['bios', 'uefi', 'bios/uefi', 'bios setup', 'uefi/bios'],
+          explanation: 'ตามเฉลยใบงานที่ 11 กิจกรรมที่ 4: ต้องรีสตาร์ตเครื่องจริงแล้วกด Del หรือ F2 เพื่อเข้าหน้า BIOS/UEFI Setup ไปเปิดใช้งาน Intel Virtualization Technology (VT-x) หรือ AMD SVM ให้เป็น Enabled แล้วกด F10'
         },
         {
           id: 'w11-q5',
-          type: 'input',
+          type: 'analysis',
           points: 2,
-          prompt: 'เมื่อเปิด VirtualBox แล้วพบข้อผิดพลาด "VT-x/AMD-V hardware acceleration is not available" ต้องรีสตาร์ตเครื่องเข้าสู่ระบบใดเพื่อเปิดฟีเจอร์ Virtualization Technology? (ตอบตัวย่อ เช่น BIOS)',
-          answer: 'BIOS',
-          acceptedAnswers: ['bios', 'uefi', 'bios/uefi', 'bios setup'],
-          explanation: 'ตามเฉลยใบงานที่ 11 กิจกรรมที่ 4: ต้องรีสตาร์ตเครื่องจริงแล้วกด Del หรือ F2 เพื่อเข้าหน้า BIOS/UEFI Setup ไปเปิดใช้งาน Intel Virtualization Technology (VT-x) หรือ AMD SVM ให้เป็น Enabled'
+          prompt: 'ภารกิจวิเคราะห์ความปลอดภัยห้องแล็บ: นักศึกษากำลังฝึกตั้งค่า DHCP Server บน VM เพื่อแจก IP จำลองให้เครื่องลูกข่าย แต่เผลอตั้งการ์ดแลนเสมือนของ VM เป็นโหมด Bridged Adapter จงวิเคราะห์ผลกระทบที่จะเกิดขึ้นกับเครือข่ายวิทยาลัย และระบุโหมดที่ปลอดภัยกว่าพร้อมเหตุผล',
+          placeholder: 'วิเคราะห์ผลกระทบเมื่อ DHCP จำลองหลุดเข้า LAN จริง และระบุโหมด VM ที่ควรใช้แทน...',
+          minLength: 20,
+          requiredConcepts: 2,
+          rubricConcepts: [
+            {
+              label: 'ผลกระทบ: VM จะปล่อยแจก IP ชนกับเราเตอร์/DHCP จริงของวิทยาลัย (Rogue DHCP) ทำให้เครื่องจริงออกเน็ตไม่ได้',
+              keywords: ['ชน', 'แจก ip', 'rogue', 'กวน', 'ล่ม', 'เครือข่ายจริง', 'วิทยาลัย', 'เราเตอร์จริง', 'ออกเน็ตไม่ได้', 'ip ผิด']
+            },
+            {
+              label: 'ทางแก้: เปลี่ยนไปใช้โหมด Internal Network (หรือ Host-Only) เพื่อแยกวงแล็บปิด',
+              keywords: ['internal', 'host-only', 'host only', 'วงปิด', 'แยกวง']
+            },
+            {
+              label: 'เหตุผล: โหมด Internal/Host-Only ตัดขาดจาก LAN จริง ทำให้แพ็กเก็ต DHCP ไม่หลุดออกไปรบกวนผู้อื่น',
+              keywords: ['ตัดขาด', 'ไม่หลุด', 'เฉพาะ vm', 'ไม่รบกวน', 'ปลอดภัย', 'isolation']
+            }
+          ],
+          sampleAnswer: 'หากตั้ง VM ที่รัน DHCP Server เป็นโหมด Bridged จะทำให้เกิด Rogue DHCP แจก IP ปลอมชนกับเราเตอร์จริงของวิทยาลัย ส่งผลให้เครื่องคอมพิวเตอร์จริงในห้องแล็บได้ IP ผิดและออกอินเทอร์เน็ตไม่ได้ วิธีที่ปลอดภัยคือเปลี่ยนเป็นโหมด Internal Network (หรือ Host-Only) ซึ่งเป็นวงปิดตัดขาดจากเครือข่ายจริง เพื่อให้แพ็กเก็ต DHCP วิ่งเฉพาะระหว่าง VM ในแล็บเท่านั้น',
+          explanation: 'ตามข้อควรระวังสำคัญในสไลด์ที่ 6 สัปดาห์ที่ 11: การฝึกตั้ง DHCP Server ใน VM ห้ามใช้ Bridged เด็ดขาดเพราะจะปล่อย IP ชนเราเตอร์จริงในวิทยาลัย ต้องใช้ Internal Network หรือ Host-Only เสมอ'
         }
       ]
     }
@@ -1165,63 +1213,78 @@
       items: [
         {
           id: 'w12-q1',
-          type: 'choice',
+          type: 'matching',
           points: 2,
-          prompt: 'นายสมชายเป็นสมาชิก 3 กลุ่มพร้อมกันบนโฟลเดอร์แชร์ ได้แก่ Staff_All (Allow Read), Project_Team (Allow Modify) และ Intern_Temp (Explicit Deny Write) สิทธิ์สุทธิฝั่ง NTFS ของนายสมชายจะเป็นอย่างไร?',
-          options: [
-            'เปิดอ่านได้เท่านั้น แต่เขียน/แก้ไข/ลบไฟล์ไม่ได้ เพราะกฎ Explicit Deny Always Wins ชนะสิทธิ์ Allow ทุกกลุ่ม',
-            'ได้สิทธิ์ Modify เต็มรูปแบบเพราะ Project_Team ให้สิทธิ์สูงกว่า',
-            'ได้สิทธิ์ Full Control เพราะรวมสิทธิ์จากทั้ง 3 กลุ่ม',
-            'เข้าอ่านไฟล์ไม่ได้เลยเพราะมีมากกว่า 2 กลุ่ม'
+          prompt: 'ภารกิจตั้งสิทธิ์ Linux chmod: จับคู่รหัสสิทธิ์ฐานแปด 3 หลัก (r=4, w=2, x=1) ให้ตรงกับสัญลักษณ์และประเภทไฟล์ที่เหมาะสม',
+          pairs: [
+            { left: 'chmod 755 (-rwxr-xr-x)', right: 'สคริปต์/โปรแกรม: เจ้าของทำได้ครบ กลุ่มและผู้อื่นอ่านและสั่งรันได้' },
+            { left: 'chmod 644 (-rw-r--r--)', right: 'หน้าเว็บ/เอกสารทั่วไป: เจ้าของอ่าน-เขียนได้ กลุ่มและผู้อื่นอ่านได้อย่างเดียว' },
+            { left: 'chmod 640 (-rw-r-----)', right: 'ไฟล์ความลับแผนก: เจ้าของอ่าน-เขียน กลุ่มอ่านได้ คนนอกไม่มีสิทธิ์เลย' },
+            { left: 'chmod 700 (-rwx------)', right: 'สคริปต์ส่วนตัว Admin: เจ้าของทำได้ครบเพียงคนเดียว กลุ่มและคนนอกเข้าไม่ได้' }
           ],
-          answer: 'เปิดอ่านได้เท่านั้น แต่เขียน/แก้ไข/ลบไฟล์ไม่ได้ เพราะกฎ Explicit Deny Always Wins ชนะสิทธิ์ Allow ทุกกลุ่ม',
-          explanation: 'ตามสไลด์สัปดาห์ที่ 12 (Slide 7–8) และใบเนื้อหา: กฎ NTFS รวม Allow เป็น Modify ก่อน แต่เมื่อมี Explicit Deny Write จากกลุ่ม Intern_Temp คำสั่ง Deny จะชนะ Allow ทันที ทำให้เหลือเพียงสิทธิ์อ่าน'
+          explanation: 'คิดจากค่าน้ำหนัก r=4, w=2, x=1: 755 = rwx/r-x/r-x (สคริปต์), 644 = rw-/r--/r-- (เอกสาร/เว็บ), 640 = rw-/r--/--- (ความลับแผนก) และ 700 = rwx/---/--- (ส่วนตัว Admin เท่านั้น)'
         },
         {
           id: 'w12-q2',
-          type: 'input',
+          type: 'ordering',
           points: 2,
-          prompt: 'บน Linux Server ต้องการกำหนดสิทธิ์ให้ไฟล์ secret.txt โดยให้ Owner อ่านและเขียนได้ (rw-), Group อ่านได้อย่างเดียว (r--) และ Others ไม่มีสิทธิ์เลย (---) ต้องใช้รหัสเลขฐานแปด 3 หลักใดกับคำสั่ง chmod? (ตอบเป็นเลข 3 หลัก เช่น 755)',
-          answer: '640',
-          acceptedAnswers: ['640', 'chmod 640'],
-          explanation: 'ตามใบเนื้อหาสัปดาห์ที่ 12: ค่าน้ำหนัก r=4, w=2, x=1 ดังนั้น Owner (rw-) = 4+2 = 6, Group (r--) = 4, Others (---) = 0 รวมเป็นรหัส 640 (chmod 640 secret.txt)'
+          prompt: 'ภารกิจออกแบบสิทธิ์องค์กร 200 คน: เรียงลำดับสายโซ่การกำหนดสิทธิ์ตามหลักการ AGDLP (RBAC) จากบัญชีผู้ใช้ไปจนถึงการผูกสิทธิ์บนโฟลเดอร์',
+          correctOrder: [
+            'A — Accounts: สร้างบัญชีผู้ใช้รายบุคคล (เช่น u_account01, u_sales01)',
+            'G — Global Groups: จัดบัญชีผู้ใช้เข้ากลุ่มตามแผนกหรือหน้าที่ (เช่น GRP_Accounting)',
+            'DL — Domain Local Groups: นำ Global Group เข้ากลุ่มแทนสิทธิ์ทรัพยากร (เช่น DL_AccountData_Modify)',
+            'P — Permissions: ผูกสิทธิ์ Read หรือ Modify บนโฟลเดอร์จริงเข้ากับกลุ่ม Domain Local'
+          ],
+          explanation: 'ตามหลักการ AGDLP (Accounts → Global Groups → Domain Local Groups → Permissions): เมื่อพนักงานย้ายแผนกเพียงย้าย Global Group สิทธิ์ทุกโฟลเดอร์จะอัปเดตตามทันทีโดยไม่ทิ้งสิทธิ์ตกค้าง'
         },
         {
           id: 'w12-q3',
-          type: 'choice',
+          type: 'input',
           points: 2,
-          prompt: 'โฟลเดอร์ Data_Public ตั้งค่า Share Permissions ให้ Everyone: Read และตั้งค่า NTFS Permissions ให้ Users: Modify เมื่อพนักงานเข้าถึงผ่านเครือข่าย (\\\\Server01\\Data_Public) จะได้สิทธิ์สุทธิ (Effective Permission) ระดับใด?',
-          options: [
-            'อ่านได้อย่างเดียว (Read Only) เพราะ Share เข้มงวดกว่าตามกฎ Most Restrictive',
-            'แก้ไขและลบไฟล์ได้ (Modify) เพราะ NTFS มีสิทธิ์สูงกว่า',
-            'Full Control เพราะเป็นโฟลเดอร์สาธารณะ',
-            'เข้าถึงไม่ได้เลย (Access Denied)'
-          ],
-          answer: 'อ่านได้อย่างเดียว (Read Only) เพราะ Share เข้มงวดกว่าตามกฎ Most Restrictive',
-          explanation: 'ตามเฉลยใบงานที่ 12 กิจกรรมที่ 2: เมื่อเข้าผ่านเครือข่าย ระบบจะเทียบ Share กับ NTFS แล้วยึดฝั่งที่เข้มงวดที่สุด (Most Restrictive) ในที่นี้ Share = Read เข้มงวดกว่า NTFS = Modify จึงได้สิทธิ์สุทธิ Read Only'
+          prompt: 'ภารกิจคำนวณรหัสฐานแปด Linux: ต้องการกำหนดสิทธิ์ให้ไฟล์ secret.txt โดยให้ Owner อ่านและเขียนได้ (rw-), Group อ่านได้อย่างเดียว (r--) และ Others ไม่มีสิทธิ์เลย (---) ต้องใช้เลขฐานแปด 3 หลักใดกับคำสั่ง chmod?',
+          placeholder: 'เช่น 755',
+          answer: '640',
+          acceptedAnswers: ['640', 'chmod 640', '0640'],
+          explanation: 'ตามใบเนื้อหาสัปดาห์ที่ 12: ค่าน้ำหนัก r=4, w=2, x=1 ดังนั้น Owner (rw-) = 4+2 = 6, Group (r--) = 4, Others (---) = 0 รวมเป็นรหัส 640 (chmod 640 secret.txt)'
         },
         {
           id: 'w12-q4',
-          type: 'choice',
+          type: 'classify',
           points: 2,
-          prompt: 'เหตุใดหลักการ AGDLP (Accounts → Global Groups → Domain Local Groups → Permissions) จึงเป็นมาตรฐานการจัดการสิทธิ์ในองค์กรที่มีผู้ใช้จำนวนมาก?',
-          options: [
-            'จัดการสิทธิ์ผ่านกลุ่มตามบทบาท (RBAC) เมื่อพนักงานย้ายแผนกเพียงย้าย Global Group สิทธิ์ทุกโฟลเดอร์ก็เปลี่ยนตามทันทีไม่ตกค้าง',
-            'ช่วยเพิ่มความเร็วอินเทอร์เน็ตของโฟลเดอร์แชร์เป็น 10 เท่า',
-            'ไม่ต้องตั้งรหัสผ่านให้บัญชีผู้ใช้แต่ละคนอีกต่อไป',
-            'อนุญาตให้ทุกคนในองค์กรได้สิทธิ์ Full Control เท่ากันหมด'
+          prompt: 'ภารกิจคำนวณ Effective Permission: จำแนกว่าผู้ใช้ในแต่ละกรณีจะได้รับสิทธิ์สุทธิระดับใด (ยึดกฎ Cumulative Allow, Explicit Deny Wins และ Most Restrictive)',
+          categories: ['อ่านได้อย่างเดียว (Read Only)', 'แก้ไขและลบได้ (Modify)', 'ถูกปฏิเสธ (Access Denied)'],
+          cases: [
+            { text: 'โฟลเดอร์ Data_Public: ตั้ง Share ให้ Everyone = Read และ NTFS ให้ Users = Modify (เข้าผ่านเครือข่าย)', category: 'อ่านได้อย่างเดียว (Read Only)' },
+            { text: 'โฟลเดอร์ Data_Sales: ตั้ง Share ให้ GRP_Sales = Change และ NTFS ให้ GRP_Sales = Modify (เข้าผ่านเครือข่าย)', category: 'แก้ไขและลบได้ (Modify)' },
+            { text: 'โฟลเดอร์ Data_Confidential: ตั้ง Share = Full Control แต่ NTFS มีกลุ่ม GRP_Sales ถูกตั้ง Explicit Deny', category: 'ถูกปฏิเสธ (Access Denied)' },
+            { text: 'นายสมชายอยู่กลุ่ม Staff_All (Allow Read), Project_Team (Allow Modify) และ Intern_Temp (Explicit Deny Write) บนโฟลเดอร์เดียวกัน', category: 'อ่านได้อย่างเดียว (Read Only)' }
           ],
-          answer: 'จัดการสิทธิ์ผ่านกลุ่มตามบทบาท (RBAC) เมื่อพนักงานย้ายแผนกเพียงย้าย Global Group สิทธิ์ทุกโฟลเดอร์ก็เปลี่ยนตามทันทีไม่ตกค้าง',
-          explanation: 'ตามสไลด์และใบเนื้อหาสัปดาห์ที่ 12: AGDLP ช่วยลดภาระการผูกสิทธิ์รายบุคคล เมื่อมีคนเข้าใหม่หรือย้ายแผนกเพียงปรับสมาชิกใน Global Group สิทธิ์ทั้งหมดจะปรับอัตโนมัติอย่างปลอดภัย'
+          explanation: 'Data_Public ได้ Read Only (Share เข้มงวดกว่าตามกฎ Most Restrictive), Data_Sales ได้ Modify (สอดคล้องทั้ง 2 ชั้น), Data_Confidential ถูก Access Denied (Explicit Deny Wins) และเคสนายสมชายถูก Deny Write ชนะ Allow Modify จึงเหลือเพียง Read Only'
         },
         {
           id: 'w12-q5',
-          type: 'input',
+          type: 'analysis',
           points: 2,
-          prompt: 'บน Linux Server ต้องการกำหนดสิทธิ์มาตรฐานให้ไฟล์สคริปต์ script.sh มีสัญลักษณ์ -rwxr-xr-x คิดเป็นรหัสฐานแปด 3 หลักของคำสั่ง chmod คือเลขใด? (ตอบเป็นตัวเลข 3 หลัก)',
-          answer: '755',
-          acceptedAnswers: ['755', 'chmod 755'],
-          explanation: 'ตามใบเนื้อหาสัปดาห์ที่ 12: rwx = 4+2+1 = 7, r-x = 4+0+1 = 5, r-x = 4+0+1 = 5 ดังนั้น -rwxr-xr-x จึงเท่ากับรหัสฐานแปด 755 (chmod 755 script.sh)'
+          prompt: 'ภารกิจแก้ปัญหา Helpdesk แชร์โฟลเดอร์: พนักงานแผนก HR แจ้งว่าเปิดโฟลเดอร์ \\\\Server01\\HR_Doc ผ่านเครือข่ายไม่ได้ (ขึ้น Access Denied) ทั้งที่ผู้ดูแลตั้ง Share Permissions ให้ Everyone = Full Control แล้ว แต่ตรวจแท็บ Security (NTFS) พบว่ามีสิทธิ์เฉพาะ Administrators เท่านั้น จงวิเคราะห์สาเหตุตามกฎ Share vs NTFS และเสนอวิธีแก้ไขที่ถูกต้องตามหลัก Least Privilege',
+          placeholder: 'อธิบายกฎ Most Restrictive ระหว่าง Share กับ NTFS และวิธีเพิ่มสิทธิ์ให้กลุ่ม GRP_HR อย่างปลอดภัย...',
+          minLength: 20,
+          requiredConcepts: 2,
+          rubricConcepts: [
+            {
+              label: 'ระบุกฎ Most Restrictive: ระบบเทียบ Share กับ NTFS แล้วยึดฝั่งที่เข้มงวดกว่า (NTFS ไม่มีชื่อกลุ่ม HR จึงถูกปฏิเสธ)',
+              keywords: ['most restrictive', 'เข้มงวดกว่า', 'เข้มงวดที่สุด', 'ntfs', 'แท็บ security', 'ไม่มีสิทธิ์', 'access denied']
+            },
+            {
+              label: 'วิธีแก้ที่ถูกต้อง: เพิ่มกลุ่ม GRP_HR ในแท็บ Security (NTFS) ให้สิทธิ์ระดับ Modify',
+              keywords: ['grp_hr', 'กลุ่ม hr', 'กลุ่ม', 'modify', 'เพิ่มสิทธิ์', 'security', 'ntfs']
+            },
+            {
+              label: 'ยึดหลัก Least Privilege: ให้สิทธิ์เท่าที่จำเป็นต่องาน ไม่ให้ Full Control หรือเปิดให้ทุกคน',
+              keywords: ['least privilege', 'น้อยที่สุด', 'เท่าที่จำเป็น', 'ไม่ให้ทุกคน', 'full control', 'ปลอดภัย']
+            }
+          ],
+          sampleAnswer: 'เมื่อเข้าถึงผ่านเครือข่าย ระบบจะคำนวณ Effective Permission ระหว่าง Share กับ NTFS โดยยึดฝั่งที่เข้มงวดกว่า (Most Restrictive) แม้ Share จะเปิด Everyone: Full Control แต่ฝั่ง NTFS (แท็บ Security) มีเฉพาะ Administrators ไม่มีกลุ่มพนักงาน HR สิทธิ์สุทธิจึงเป็น Access Denied วิธีแก้ตามหลัก Least Privilege คือเพิ่มกลุ่ม GRP_HR ในแท็บ Security (NTFS) และกำหนดสิทธิ์ระดับ Modify',
+          explanation: 'ตามกรณีศึกษาใบงานที่ 12: แม้ Share = Full Control แต่หาก NTFS ยังไม่ได้เพิ่มกลุ่ม GRP_HR ผลสุทธิตามกฎ Most Restrictive จะเป็น Access Denied ต้องเพิ่มกลุ่ม GRP_HR ในแท็บ Security (NTFS) ด้วยสิทธิ์ Modify ตามหลัก Least Privilege'
         }
       ]
     }

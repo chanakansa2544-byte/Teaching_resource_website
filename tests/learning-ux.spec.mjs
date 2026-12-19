@@ -84,11 +84,29 @@ test('study shortcuts move focus and opening activities does not complete a less
   const state = await page.evaluate(() => window.NetLab.progress.isLessonComplete('w01'));
   expect(state).toBe(false);
   await page.getByTestId('pillar-tab-practice').click();
-  const checks = page.locator('[data-practice-step]');
-  await expect(checks.first()).toBeVisible();
-  const count = await checks.count();
-  expect(count).toBeGreaterThan(0);
-  for (let i = 0; i < count; i++) await checks.nth(i).check();
+  const checklist = page.getByTestId('practice-checklist');
+  await expect(checklist.locator('input[type="checkbox"]')).toHaveCount(0);
+  const cards = checklist.locator('[data-practice-step]');
+  await expect(cards.first()).toBeVisible();
+  const w01Steps = await page.evaluate(() => window.NetLab.LAB_PRACTICES.w01.steps);
+  expect(w01Steps.length).toBeGreaterThan(0);
+  for (const step of w01Steps) {
+    const v = step.verify;
+    if (v.type === 'answer') {
+      await checklist.locator(`[data-verify-input="${step.id}"]`).fill(v.answers[0]);
+    } else if (v.type === 'choice') {
+      for (const r of await checklist.locator(`[data-verify-choice="${step.id}"]`).all()) {
+        if (await r.inputValue() === v.answer) {
+          await r.check();
+          break;
+        }
+      }
+    } else {
+      const kw = (v.keywords && v.keywords[0]) || 'sender';
+      await checklist.locator(`[data-verify-evidence="${step.id}"]`).fill(`บันทึกหลักฐานปฏิบัติจริงครบถ้วน: ${kw} และทิศทางสื่อสาร`);
+    }
+    await checklist.locator(`[data-verify-submit="${step.id}"]`).click();
+  }
   expect(await page.evaluate(() => window.NetLab.progress.isLessonComplete('w01'))).toBe(true);
   await page.getByTestId('practice-reset-btn').click();
   expect(await page.evaluate(() => window.NetLab.progress.isLessonComplete('w01'))).toBe(false);
@@ -99,15 +117,23 @@ test('a worksheet records completion only after reaching the pass threshold', as
   await page.getByTestId('check-worksheet-btn').click();
   await expect(page.getByTestId('worksheet-score-banner')).toContainText('0 /');
   expect(await page.evaluate(() => window.NetLab.progress.isLessonComplete('w01'))).toBe(false);
-  const items = await page.evaluate(() => window.NetLab.DEMO_UNITS.w01.worksheet.items.map(
-    ({ id, type, answer }) => ({ id, type, answer })
-  ));
+  const items = await page.evaluate(() => window.NetLab.DEMO_UNITS.w01.worksheet.items);
   for (const item of items) {
     if (item.type === 'choice') {
       const choices = page.locator('[data-quiz-choice="' + item.id + '"]');
       for (const choice of await choices.all()) {
         if (await choice.inputValue() === item.answer) await choice.check();
       }
+    } else if (item.type === 'matching') {
+      for (let i = 0; i < item.pairs.length; i++) {
+        await page.locator(`select[data-quiz-match="${item.id}"][data-match-idx="${i}"]`).selectOption(item.pairs[i].right);
+      }
+    } else if (item.type === 'classify') {
+      for (let i = 0; i < item.cases.length; i++) {
+        await page.locator(`[data-quiz-classify="${item.id}"][data-case-idx="${i}"][data-cat="${item.cases[i].category}"]`).click();
+      }
+    } else if (item.type === 'analysis') {
+      await page.locator('[data-quiz-analysis="' + item.id + '"]').fill(item.sampleAnswer);
     } else {
       await page.locator('[data-quiz-input="' + item.id + '"]').fill(item.answer);
     }

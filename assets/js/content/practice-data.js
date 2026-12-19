@@ -33,35 +33,79 @@
           num: 1,
           title: 'รัน ipconfig /all ตรวจสอบค่าเครือข่ายเครื่องจริง',
           detail: 'เปิด Command Prompt พิมพ์ ipconfig /all แล้วบันทึก Host Name, Network Adapter, Physical/MAC Address, IPv4 Address, Subnet Mask, Default Gateway, DHCP Server และ DNS Servers ครบทั้ง 8 ค่า',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่ง Command Prompt ที่ใช้แสดงค่าเครือข่ายครบทั้ง 8 รายการ (รวม Physical/MAC Address, DHCP และ DNS)',
+            placeholder: 'เช่น command /flag',
+            answers: ['ipconfig /all', 'ipconfig/all', 'ipconfig -all'],
+            hint: 'ใช้คำสั่งตระกูล ipconfig ต่อท้ายด้วยพารามิเตอร์ /all เพื่อแสดงรายละเอียดทั้งหมด'
+          }
         },
         {
           id: 'w01-s2',
           num: 2,
           title: 'ทดสอบส่งข้อมูลจริงด้วย ping ไป Gateway และ Google',
           detail: 'พิมพ์คำสั่ง ping 192.168.1.1 (Default Gateway) และ ping www.google.com เพื่อบันทึกขนาดแพ็กเก็ต (Bytes), เวลาตอบสนอง (RTT ms), ค่า TTL และอัตราการสูญหาย (% Loss)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'เมื่อรัน ping 192.168.1.1 แล้วได้ผลลัพธ์ "Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)" แสดงว่าอย่างไร?',
+            options: [
+              'สาย LAN ขาดหรือการ์ดเครือข่ายถูกปิดใช้งานอยู่',
+              'เชื่อมต่อถึง Default Gateway สำเร็จ 100% ไม่มีแพ็กเก็ตสูญหาย',
+              'DNS Server ล่มไม่สามารถแปลงชื่อโดเมนเป็น IP ได้'
+            ],
+            answer: 'เชื่อมต่อถึง Default Gateway สำเร็จ 100% ไม่มีแพ็กเก็ตสูญหาย',
+            hint: 'สังเกตค่า Received = 4 จาก Sent = 4 และ 0% loss ซึ่งเป็นสถานะการสื่อสารปกติ'
+          }
         },
         {
           id: 'w01-s3',
           num: 3,
           title: 'จำแนกทิศทางการสื่อสาร Simplex / Half-Duplex / Full-Duplex',
           detail: 'วิเคราะห์อุปกรณ์และสถานการณ์จริง (โปรเจกเตอร์, Walkie-Talkie, Gigabit Switch LAN, คีย์บอร์ด/เมาส์, วิดีโอคอล, เสียงตามสาย) พร้อมอธิบายเหตุผลทางเทคนิคประกอบ',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'เหตุใดการสื่อสารบน Gigabit Switch LAN (1000BASE-T) จึงทำงานแบบ Full-Duplex ต่างจาก Walkie-Talkie (Half-Duplex)?',
+            options: [
+              '1000BASE-T ส่งข้อมูลได้เพียงทิศทางเดียว (Simplex) เหมือนโปรเจกเตอร์',
+              '1000BASE-T ใช้สายเพียง 1 คู่เพื่อสลับกันส่งทีละเครื่องแบบ Walkie-Talkie',
+              '1000BASE-T ใช้สายทั้ง 4 คู่รับ-ส่งสองทางพร้อมกันได้ (ต่างจาก 100BASE-TX ที่แยกคู่ Tx/Rx) ส่วน Walkie-Talkie ต้องสลับกันพูดทีละฝั่ง'
+            ],
+            answer: '1000BASE-T ใช้สายทั้ง 4 คู่รับ-ส่งสองทางพร้อมกันได้ (ต่างจาก 100BASE-TX ที่แยกคู่ Tx/Rx) ส่วน Walkie-Talkie ต้องสลับกันพูดทีละฝั่ง',
+            hint: 'Full-Duplex รับ-ส่งพร้อมกันได้ โดย Gigabit Ethernet (1000BASE-T) ใช้ครบทั้ง 4 คู่แบบสองทางพร้อมกัน'
+          }
         },
         {
           id: 'w01-s4',
           num: 4,
           title: 'วิเคราะห์องค์ประกอบ 5 ประการจากกรณีศึกษา 2 กรณี',
           detail: 'แยกผู้ส่ง (Sender), ผู้รับ (Receiver), ข่าวสาร (Message), สื่อกลาง (Medium), โพรโทคอล (Protocol) และทิศทางสื่อสารของกรณีศึกษาส่งภาพทาง LINE และส่งรายงานสาขา',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ในองค์ประกอบการสื่อสารข้อมูล 5 ประการ กฎกติกาหรือข้อตกลงร่วมกันระหว่างผู้ส่งกับผู้รับ (เช่น TCP/IP, HTTPS) เรียกว่าอะไร?',
+            placeholder: 'พิมพ์ชื่อองค์ประกอบภาษาอังกฤษหรือไทย',
+            answers: ['protocol', 'protocols', 'โพรโทคอล', 'โปรโตคอล'],
+            hint: 'องค์ประกอบที่ 5 ที่กำหนดรูปแบบและลำดับการรับ-ส่งข้อมูล ขึ้นต้นด้วย P... (ภาษาไทย: โพรโทคอล)'
+          }
         },
         {
           id: 'w01-s5',
           num: 5,
           title: 'วาดแผนผังระบบสื่อสารข้อมูล 5 องค์ประกอบ',
           detail: 'เขียนแผนภาพแสดงความสัมพันธ์ระหว่าง Sender → Message/Medium → Receiver ภายใต้กติกา Protocol พร้อมลูกศรระบุทิศทางการไหลของข้อมูลอย่างชัดเจน',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปสาระสำคัญของแผนผังระบบสื่อสารข้อมูล 5 องค์ประกอบที่คุณวาดในสมุด (ระบุผู้ส่ง ผู้รับ ข่าวสาร สื่อกลาง โพรโทคอล และทิศทางลูกศร)',
+            placeholder: 'เช่น วาดผัง Sender (PC) ส่ง Message ผ่าน Medium (สาย UTP) ไป Receiver ภายใต้ Protocol TCP/IP แบบ Full-Duplex',
+            minLength: 18,
+            keywords: ['ผู้ส่ง', 'ผู้รับ', 'สื่อกลาง', 'โพรโทคอล', 'ข่าวสาร', 'sender', 'receiver', 'protocol', 'medium', 'duplex'],
+            hint: 'ระบุองค์ประกอบสำคัญ เช่น ผู้ส่ง (Sender), ผู้รับ (Receiver), ข่าวสาร, สื่อกลาง, โพรโทคอล และทิศทาง'
+          }
         }
       ],
       rubrics: [
@@ -112,35 +156,79 @@
           num: 1,
           title: 'สำรวจเครือข่ายใกล้ตัว PAN และ LAN บนอุปกรณ์จริง',
           detail: 'ตรวจจับอุปกรณ์ Bluetooth รอบตัว (PAN), เปิด ncpa.cpl ดูสถานะและความเร็วสาย Ethernet (1.0 Gbps), รัน ipconfig อ่าน IPv4/Gateway และรัน arp -a นับเครื่องในวง LAN เดียวกัน',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่ง Command Prompt ที่ใช้แสดงตารางจับคู่ IP Address กับ MAC Address ของอุปกรณ์อื่นในวง LAN เดียวกัน',
+            placeholder: 'เช่น cmd -x',
+            answers: ['arp -a', 'arp /a', 'arp -g'],
+            hint: 'คำสั่งดูตาราง ARP Cache บน Windows คือ arp ตามด้วยแฟล็ก -a'
+          }
         },
         {
           id: 'w02-s2',
           num: 2,
           title: 'วัดค่า RTT และเส้นทางเปรียบเทียบ LAN vs WAN',
           detail: 'รันคำสั่ง ping 192.168.1.1 (LAN), ping 8.8.8.8 (WAN) และ tracert -d -h 5 8.8.8.8 เพื่อบันทึกเวลาตอบสนองเฉลี่ย (ms) และจำนวนด่านเราเตอร์ (Hops)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'เมื่อเปรียบเทียบผล ping 192.168.1.1 (LAN) กับ ping 8.8.8.8 (WAN) ข้อใดเป็นผลลัพธ์ปกติที่ถูกต้อง?',
+            options: [
+              'LAN มีค่า RTT ต่ำกว่ามาก (มัก <1–2 ms, 1 Hop) ส่วน WAN มีค่า RTT สูงกว่า (หลักสิบ ms) และผ่านหลาย Hops',
+              'WAN มีค่า RTT ต่ำกว่า LAN เสมอเพราะเซิร์ฟเวอร์ Google อยู่ใกล้กว่าเราเตอร์ห้องแล็บ',
+              'ทั้ง LAN และ WAN มีจำนวน Hops เท่ากันคือ 0 Hops'
+            ],
+            answer: 'LAN มีค่า RTT ต่ำกว่ามาก (มัก <1–2 ms, 1 Hop) ส่วน WAN มีค่า RTT สูงกว่า (หลักสิบ ms) และผ่านหลาย Hops',
+            hint: 'แพ็กเก็ตใน LAN เดินทางภายในห้องเดียวกัน ส่วน WAN ต้องผ่านเราเตอร์หลายด่าน (Hops) ของ ISP'
+          }
         },
         {
           id: 'w02-s3',
           num: 3,
           title: 'สรุปตารางเปรียบเทียบ PAN, LAN, MAN และ WAN',
           detail: 'บันทึกขอบเขตระยะทางครอบคลุม สื่อกลาง/เทคโนโลยีหลัก (Bluetooth, UTP/Wi-Fi, Fiber/Microwave, ISP/Satellite) และตัวอย่างการใช้งานจริงครบทั้ง 4 ประเภท',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์ชื่อย่อประเภทเครือข่าย 3 ตัวอักษร ที่ครอบคลุมพื้นที่ระดับเมืองหรือเขตเทศบาล (เช่น เชื่อมกล้อง CCTV ทั่วเมืองเชียงใหม่)',
+            placeholder: 'พิมพ์ชื่อย่อ 3 ตัวอักษรภาษาอังกฤษ',
+            answers: ['man', 'metropolitan area network'],
+            hint: 'เรียงจากเล็กไปใหญ่: PAN (ส่วนบุคคล) → LAN (อาคาร) → ? (ระดับเมือง) → WAN (ข้ามประเทศ)'
+          }
         },
         {
           id: 'w02-s4',
           num: 4,
           title: 'วิเคราะห์สถานการณ์จำแนกขอบเขตเครือข่าย 4 กรณี',
           detail: 'ระบุประเภทเครือข่ายพร้อมเหตุผลจากกรณีศึกษา: หูฟัง/Smartwatch, ห้องแล็บ 40 เครื่อง, CCTV เทศบาลเชียงใหม่, เครือข่าย ATM ธนาคารทั่วประเทศ และตอบคำถาม RTT ของ LAN vs WAN',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'การเชื่อมต่อหูฟังไร้สายและ Smartwatch กับสมาร์ตโฟนผ่าน Bluetooth ในระยะไม่เกิน 10 เมตร จัดเป็นเครือข่ายประเภทใด?',
+            options: [
+              'MAN (Metropolitan Area Network)',
+              'PAN (Personal Area Network)',
+              'WAN (Wide Area Network)'
+            ],
+            answer: 'PAN (Personal Area Network)',
+            hint: 'เครือข่ายส่วนบุคคลระยะใกล้รอบตัวผู้ใช้ (1–10 เมตร) ใช้ Bluetooth หรือ Hotspot'
+          }
         },
         {
           id: 'w02-s5',
           num: 5,
           title: 'วาดแผนภาพวงกลมซ้อน PAN → LAN → MAN → WAN',
           detail: 'วาดแผนภาพขอบเขตเครือข่ายซ้อนกันจากเล็กสุดไปใหญ่สุด (PAN ⊂ LAN ⊂ MAN ⊂ WAN) พร้อมระบุระยะทางและอุปกรณ์ตัวอย่างประจำแต่ละชั้น',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'อธิบายแผนภาพวงกลมซ้อน PAN → LAN → MAN → WAN ที่คุณวาดในสมุด พร้อมยกตัวอย่างอุปกรณ์หรือระยะทางอย่างน้อย 2 ชั้น',
+            placeholder: 'เช่น วาดวง PAN (Bluetooth 10ม.) ซ้อนใน LAN (ห้องแล็บ) ซ้อนใน MAN (เทศบาล) และ WAN (อินเทอร์เน็ต)',
+            minLength: 18,
+            keywords: ['pan', 'lan', 'man', 'wan', 'bluetooth', 'ระยะ', 'อาคาร', 'เมือง', 'อินเทอร์เน็ต', 'วงกลม'],
+            hint: 'เขียนสรุปลำดับวงซ้อน PAN, LAN, MAN, WAN พร้อมระบุระยะทางหรือตัวอย่างอุปกรณ์ประกอบ'
+          }
         }
       ],
       rubrics: [
@@ -191,35 +279,79 @@
           num: 1,
           title: 'สำรวจ Workgroup (P2P) ผ่าน sysdm.cpl และ net share',
           detail: 'เปิด sysdm.cpl อ่าน Computer Name และ WORKGROUP, รัน cmd พิมพ์ net share ดูโฟลเดอร์ที่แชร์ และตรวจสอบสถานะ Network Discovery / File and Printer Sharing',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่ง Command Prompt ที่ใช้แสดงรายชื่อโฟลเดอร์และทรัพยากรที่เปิดแชร์อยู่ในเครื่อง Windows',
+            placeholder: 'พิมพ์คำสั่ง CLI บน Windows',
+            answers: ['net share', 'net view'],
+            hint: 'ดูรายละเอียดขั้นตอนที่ 1: คำสั่งขึ้นต้นด้วย net ตามด้วยคำว่า share'
+          }
         },
         {
           id: 'w03-s2',
           num: 2,
           title: 'ทดสอบ Client-Server ผ่านบริการ DNS และ Web Server จริง',
           detail: 'รัน nslookup classroom.google.com ตรวจสอบ DNS Server ตอบกลับ, เปิดเว็บผ่าน Browser และรัน netstat -n | findstr :443 เพื่อบันทึก Local vs Foreign Address',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์หมายเลขพอร์ตมาตรฐานของโพรโทคอล HTTPS ที่ใช้กรองในคำสั่ง netstat -n | findstr เพื่อตรวจการเชื่อมต่อ Web Server',
+            placeholder: 'พิมพ์ตัวเลขพอร์ต เช่น 8080',
+            answers: ['443', ':443', 'port 443', 'tcp 443'],
+            hint: 'HTTP ใช้พอร์ต 80 ส่วน HTTPS ที่เข้ารหัส TLS/SSL ใช้พอร์ตใด? (ดูในคำสั่ง findstr ขั้นตอนที่ 2)'
+          }
         },
         {
           id: 'w03-s3',
           num: 3,
           title: 'เปรียบเทียบ P2P vs Client-Server ครบ 5 ประเด็น',
           detail: 'สรุปความต่างด้านบทบาทเครื่อง จำนวนเครื่องที่เหมาะสม ความปลอดภัย/การกำหนดสิทธิ์ การสำรองข้อมูล (Backup) และงบประมาณ/การดูแลรักษา',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'องค์กรขนาด 50 คน ที่ต้องการระบบจัดการสิทธิ์ผู้ใช้แบบรวมศูนย์และสำรองข้อมูลอัตโนมัติ ควรเลือกสถาปัตยกรรมใด?',
+            options: [
+              'Peer-to-Peer (Workgroup) เพราะไม่ต้องตั้งรหัสผ่านให้ยุ่งยาก',
+              'Simplex Broadcast เพราะไม่ต้องให้เครื่องลูกข่ายส่งข้อมูลกลับ',
+              'Client-Server เพราะควบคุมสิทธิ์ ความปลอดภัย และการสำรองข้อมูลจากศูนย์กลางได้'
+            ],
+            answer: 'Client-Server เพราะควบคุมสิทธิ์ ความปลอดภัย และการสำรองข้อมูลจากศูนย์กลางได้',
+            hint: 'Peer-to-Peer เหมาะกับเครื่องไม่เกิน 10 เครื่อง ส่วนองค์กร 50 คนต้องใช้การบริหารแบบรวมศูนย์'
+          }
         },
         {
           id: 'w03-s4',
           num: 4,
           title: 'วิเคราะห์กรณีศึกษาร้านกาแฟ 3 เครื่อง vs บริษัท 50 คน & SPOF',
           detail: 'เลือกสถาปัตยกรรมที่เหมาะสมให้กรณีศึกษา 2 องค์กร พร้อมอธิบายจุดอ่อน Single Point of Failure (SPOF) และแนวทางป้องกัน (Redundancy / RAID / Backup)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'จุดอ่อนที่เรียกว่า Single Point of Failure (SPOF) ในระบบ Client-Server หมายถึงอะไร และป้องกันอย่างไร?',
+            options: [
+              'หาก Server หลักล่มจะกระทบทั้งองค์กร แก้ได้ด้วย Redundancy (Server สำรอง), RAID และ Backup',
+              'หากเครื่องลูกข่าย 1 เครื่องดับจะทำให้ Server ล่มตาม แก้ได้ด้วยปิด Firewall',
+              'เกิดจากสาย LAN ยาวเกินไป แก้ได้ด้วยเปลี่ยนเป็นระบบ Peer-to-Peer'
+            ],
+            answer: 'หาก Server หลักล่มจะกระทบทั้งองค์กร แก้ได้ด้วย Redundancy (Server สำรอง), RAID และ Backup',
+            hint: 'SPOF คือจุดล้มเหลวเพียงจุดเดียวที่ทำให้ระบบหยุดทำงาน ต้องมีระบบสำรอง (Redundancy/RAID/Backup)'
+          }
         },
         {
           id: 'w03-s5',
           num: 5,
           title: 'วาดแผนผังเปรียบเทียบโครงสร้าง P2P และ Client-Server',
           detail: 'วาดผังการเชื่อมต่อทั้ง 2 สถาปัตยกรรมเคียงข้างกัน พร้อมระบุบทบาท Client, Server, Switch และ Printer ให้ครบถ้วน',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปความแตกต่างที่แสดงในแผนผังเปรียบเทียบโครงสร้าง P2P และ Client-Server ที่คุณวาดลงสมุด (ระบุอุปกรณ์หลักและบทบาท)',
+            placeholder: 'เช่น ฝั่ง P2P ต่อ PC เท่าเทียมกันผ่าน Switch ส่วนฝั่ง Client-Server มี Server กลางให้บริการไฟล์และ Printer แก่ Client',
+            minLength: 18,
+            keywords: ['p2p', 'peer', 'client', 'server', 'switch', 'printer', 'เท่าเทียม', 'ศูนย์กลาง', 'แม่ข่าย', 'ลูกข่าย'],
+            hint: 'ระบุความต่างระหว่างผัง P2P กับ Client-Server เช่น บทบาท Server กลาง, Client, Switch หรือ Printer'
+          }
         }
       ],
       rubrics: [
@@ -270,35 +402,79 @@
           num: 1,
           title: 'สำรวจผังเดินสายจริงในห้องแล็บถึงตู้ Switch กลาง',
           detail: 'ตรวจดูพอร์ต RJ-45 หลังเครื่อง PC และไฟ Link LED อ่านรหัส Cat5e/Cat6 บนเปลือกสาย เดินตามรางสายไปยัง Switch กลางห้องเพื่อระบุ Topology ของห้องเรียน',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'จากการสำรวจผังเดินสายจริงในห้องแล็บ ที่เครื่อง PC ทุกเครื่องลากสาย UTP ไปรวมกันที่ตู้ Switch กลางห้อง จัดเป็น Topology แบบใด?',
+            options: [
+              'Bus Topology (แบบบัสใช้สายแกนร่วมเส้นเดียว)',
+              'Star Topology (แบบดาว)',
+              'Ring Topology (แบบวงแหวนต่อพ่วงทีละเครื่อง)'
+            ],
+            answer: 'Star Topology (แบบดาว)',
+            hint: 'เครือข่ายที่มีอุปกรณ์ศูนย์กลาง (Switch) แล้วแยกสายไปยังแต่ละเครื่องคือโทโพโลยีแบบดาว'
+          }
         },
         {
           id: 'w04-s2',
           num: 2,
           title: 'ตรวจสอบสายสัญญาณจริง 3 ชนิดและหัวเชื่อมต่อมาตรฐาน',
           detail: 'สังเกตโครงสร้างภายใน หัวเชื่อมต่อ และระยะทางสูงสุดของสาย UTP (RJ-45, ≤ 100 ม.), Coaxial RG-6 (BNC/F-Type, 185–500 ม.) และ Fiber Optic (SC/LC, หลาย กม.)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'สายสัญญาณคู่บิดเกลียวมาตรฐาน UTP (Cat5e/Cat6) มีระยะทางเดินสายสูงสุดไม่เกินกี่เมตรต่อหนึ่งช่วง?',
+            placeholder: 'เช่น 50 เมตร',
+            answers: ['100', '100m', '100 m', '100 เมตร', '100 ม.', '100ม.', '100เมตร'],
+            hint: 'มาตรฐาน Ethernet กำหนดระยะสายทองแดง UTP สูงสุดเท่ากับเลขกลมๆ หนึ่งร้อยเมตร'
+          }
         },
         {
           id: 'w04-s3',
           num: 3,
           title: 'วิเคราะห์ข้อดี-ข้อเสียและผลกระทบสายขาด 4 Topology',
           detail: 'เปรียบเทียบ Bus, Star, Ring และ Mesh โดยระบุว่าหากสายเครื่องที่ 1 ขาด (หรือสายแกนขาด) จะส่งผลต่อเครือข่ายอย่างไร',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในเครือข่าย Star Topology หากสาย LAN ของเครื่อง PC-01 ขาด 1 เส้น จะเกิดผลกระทบอย่างไร?',
+            options: [
+              'ทั้งห้องปฏิบัติการจะล่มพร้อมกันทันทีเหมือนสายแกน Bus ขาด',
+              'เครื่อง PC-02 ถึง PC-40 จะส่งข้อมูลช้าลงครึ่งหนึ่งแล้วหยุดทำงาน',
+              'เฉพาะเครื่อง PC-01 เท่านั้นที่หลุดจากเครือข่าย เครื่องอื่นยังใช้งานได้ตามปกติ'
+            ],
+            answer: 'เฉพาะเครื่อง PC-01 เท่านั้นที่หลุดจากเครือข่าย เครื่องอื่นยังใช้งานได้ตามปกติ',
+            hint: 'จุดเด่นของ Star Topology คือแต่ละเครื่องมีสายแยกเข้า Switch จึงไม่ลากเครื่องอื่นล่มตาม'
+          }
         },
         {
           id: 'w04-s4',
           num: 4,
           title: 'แก้โจทย์ออกแบบอาคาร 2 ชั้น + โกดัง 500 ม. และ STP กัน EMI',
           detail: 'เลือก Star + UTP Cat6 สำหรับภายในชั้น (40 ม.), Fiber Optic สำหรับเชื่อมโกดัง 500 ม. (เกิน 100 ม.) และ STP สำหรับห้องเครื่องจักรที่มี EMI สูง',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'การเดินสายเชื่อมอาคารสำนักงานไปยังโกดังระยะทาง 500 เมตร (เกินระยะ UTP 100 ม.) ควรเลือกใช้สายสัญญาณชนิดใด?',
+            placeholder: 'พิมพ์ชื่อชนิดสายภาษาอังกฤษหรือไทย',
+            answers: ['fiber', 'fiber optic', 'fiber-optic', 'optical fiber', 'สายใยแก้วนำแสง', 'ใยแก้วนำแสง', 'ไฟเบอร์', 'ไฟเบอร์ออปติก', 'สายไฟเบอร์', 'สายไฟเบอร์ออปติก'],
+            hint: 'สายที่ส่งสัญญาณด้วยแสง เดินระยะได้หลายกิโลเมตร และทนทานต่อสัญญาณรบกวนแม่เหล็กไฟฟ้า (EMI)'
+          }
         },
         {
           id: 'w04-s5',
           num: 5,
           title: 'วาดผัง Star Topology (UTP) เชื่อมโยง Fiber 500 ม.',
           detail: 'วาดแผนผังเครือข่ายอาคารสำนักงาน 2 ชั้น (Star + UTP) เชื่อมผ่านสาย Fiber Optic ไปยังอาคารโกดังระยะ 500 เมตรพร้อมระบุชนิดสายและอุปกรณ์',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'อธิบายแผนผังเครือข่ายอาคาร 2 ชั้น + โกดัง 500 ม. ที่คุณวาด (ระบุ Topology ภายในอาคาร, สาย UTP/STP และลิงก์ข้ามอาคาร)',
+            placeholder: 'เช่น อาคาร 2 ชั้นใช้ Star + Switch + สาย UTP Cat6 เชื่อม Switch ข้ามไปโกดัง 500 ม. ด้วยสาย Fiber Optic',
+            minLength: 18,
+            keywords: ['star', 'switch', 'utp', 'stp', 'fiber', 'ใยแก้ว', '500', 'โกดัง', 'emi', 'cat6'],
+            hint: 'ระบุรูปแบบ Star ภายในชั้น, สาย UTP/STP และสาย Fiber Optic ระยะ 500 ม. ไปยังโกดัง'
+          }
         }
       ],
       rubrics: [
@@ -349,35 +525,79 @@
           num: 1,
           title: 'บันทึกรหัสสี 8 พิน มาตรฐาน T568A และ T568B',
           detail: 'เขียนลำดับสีสายทั้ง 8 พินของมาตรฐาน T568A และ T568B พร้อมระบุหน้าที่สัญญาณ Fast Ethernet (Tx+/Tx-/Rx+/Rx-) และตำแหน่งพินที่สลับกัน (1–2, 3–6)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ในมาตรฐานการเข้าหัวสาย RJ-45 แบบ T568B พินที่ 1 (ซ้ายสุด) คือสายสีใด?',
+            placeholder: 'เช่น ขาว-เขียว หรือ White-Green',
+            answers: ['ขาว-ส้ม', 'ขาวส้ม', 'ส้ม-ขาว', 'ส้มขาว', 'white-orange', 'white/orange', 'white orange', 'orange-white', 'wo', 'w-o'],
+            hint: 'T568A เริ่มต้นด้วยคู่สีเขียว (ขาว-เขียว) ส่วน T568B เริ่มต้นด้วยคู่สีส้ม'
+          }
         },
         {
           id: 'w05-s2',
           num: 2,
           title: 'เข้าหัว RJ-45 (T568B) ทั้ง 2 ด้านและทดสอบ Cable Tester 1–8',
           detail: 'ปอกเปลือก 1.5–2 ซม. → คลายเกลียวเรียงสี T568B → ตัดปลายเรียบ 1.2 ซม. → สอดให้เปลือกสายอยู่ใต้เขี้ยวล็อกและทองแดงชนสุด → ย้ำหัวสายด้วยคีม → ทดสอบ Cable Tester ให้ไฟติด 1–8 ครบทั้ง Master/Remote และเสียบ PC ใช้งานจริง',
-          points: '3.0 คะแนน'
+          points: '3.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกผลการปฏิบัติเข้าหัวสาย RJ-45 (T568B) ทั้ง 2 ด้านและผลทดสอบจริง (ระบุการยึดเปลือกสาย, ไฟ Cable Tester 1–8 และความเร็วตอนเสียบ PC)',
+            placeholder: 'เช่น เข้าหัว T568B เปลือกสายเข้าเขี้ยวล็อกแน่น ทดสอบ Cable Tester ไฟติดเรียง 1-8 ครบ Master/Remote เสียบ PC ได้ 1 Gbps',
+            minLength: 18,
+            keywords: ['t568b', 'rj-45', 'rj45', '1-8', '1–8', 'tester', 'master', 'remote', 'เปลือก', 'gbps', 'mbps', 'ผ่าน', 'pass'],
+            hint: 'บันทึกผลจริงจากการเข้าหัว เช่น เปลือกสายเข้าเขี้ยวล็อก, ไฟ Cable Tester 1–8 และผลเสียบเครื่อง PC'
+          }
         },
         {
           id: 'w05-s3',
           num: 3,
           title: 'สำรวจตู้แร็ค 19 นิ้ว หน่วย U, Patch Panel และ Cable Management',
           detail: 'ตรวจสอบขนาดความกว้าง (19 นิ้ว) และความสูง (หน่วย U) ของตู้ Rack ห้องแล็บ ตรวจป้ายกำกับ Patch Panel และการจัดระเบียบสาย Patch Cord',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ตู้จัดเก็บอุปกรณ์เครือข่ายมาตรฐาน (Standard Network Rack) ในห้องแล็บมีความกว้างมาตรฐานกี่นิ้ว?',
+            placeholder: 'เช่น 12 นิ้ว',
+            answers: ['19', '19 นิ้ว', '19"', '19 inch', '19 inches', '19นิ้ว'],
+            hint: 'ขนาดความกว้างมาตรฐานสากลของตู้ Rack ที่ติดตั้ง Switch และ Patch Panel คือ 19 นิ้ว'
+          }
         },
         {
           id: 'w05-s4',
           num: 4,
           title: 'วิเคราะห์อาการเสียไฟ LED สลับ (1-2-6-4-5-3-7) และพิน 8 ดับ',
           detail: 'ตอบคำถามกรณีศึกษา: สายตรง PC↔Switch ใช้ T568B–T568B, เหตุผลที่ต้องหนีบเปลือกสายในหัว RJ-45 และวิเคราะห์วิธีแก้เมื่อไฟพิน 3–6 สลับหรือพิน 8 ไม่ติด',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'เมื่อทดสอบสายตรง T568B ด้วย Cable Tester แล้วพบว่าไฟฝั่ง Remote กระโดดเป็น 1-2-6-4-5-3-7 และพิน 8 ดับ หมายถึงอาการเสียใด?',
+            options: [
+              'พิน 3 กับ 6 เรียงสีสลับกัน (Miswire) และพิน 8 สายขาดหรือย้ำไม่ถึงทองแดง (Open) ต้องตัดเข้าหัวใหม่',
+              'สายผ่านมาตรฐาน 1000BASE-T ปกติ ใช้งานได้ทันทีโดยไม่ต้องแก้ไข',
+              'แบตเตอรี่ Cable Tester ใกล้หมด ให้เปลี่ยนไปใช้สาย Coaxial แทน'
+            ],
+            answer: 'พิน 3 กับ 6 เรียงสีสลับกัน (Miswire) และพิน 8 สายขาดหรือย้ำไม่ถึงทองแดง (Open) ต้องตัดเข้าหัวใหม่',
+            hint: 'ไฟกระโดด 3↔6 คือเข้าสายสลับตำแหน่ง (Miswire) และไฟดวงที่ 8 ไม่ติดคือวงจรเปิด (Open)'
+          }
         },
         {
           id: 'w05-s5',
           num: 5,
           title: 'วาดแผนภาพหัว RJ-45 ระบุรหัสสีพิน 1–8 มาตรฐาน T568B',
           detail: 'วาดหัว RJ-45 (หันกิ๊บล็อกลงด้านล่าง นับพิน 1 จากซ้ายไปขวา) พร้อมเขียนสีสาย T568B ครบทั้ง 8 พินอย่างถูกต้อง',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในการจับและวาดหัว RJ-45 เพื่อนับพิน 1 ถึง 8 จากซ้ายไปขวา ต้องหันหัว RJ-45 ในทิศทางใด?',
+            options: [
+              'หันด้านกิ๊บล็อกพลาสติกหงายขึ้นด้านบน แล้วนับพิน 1 จากขวาไปซ้าย',
+              'หันด้านเขี้ยวทองแดงเข้าหาตัว (กิ๊บล็อกพลาสติกอยู่ด้านล่าง) แล้วนับพิน 1 จากซ้ายไปขวา',
+              'หันด้านใดก็ได้เพราะหัว RJ-45 สลับพินอัตโนมัติทั้ง 2 ด้าน'
+            ],
+            answer: 'หันด้านเขี้ยวทองแดงเข้าหาตัว (กิ๊บล็อกพลาสติกอยู่ด้านล่าง) แล้วนับพิน 1 จากซ้ายไปขวา',
+            hint: 'มาตรฐานสากลให้นับพิน 1 จากซ้ายไปขวาเมื่อคว่ำกิ๊บล็อกลง (เห็นแถบทองแดงหันขึ้นหาเรา)'
+          }
         }
       ],
       rubrics: [
@@ -435,35 +655,79 @@
           num: 1,
           title: 'ตรวจสอบการติดต่อ Switch (MAC) และ Router (Gateway) บน PC',
           detail: 'รัน ipconfig /all อ่าน MAC และ Default Gateway, รัน ping <Gateway> แล้วพิมพ์ arp -a เพื่อบันทึก MAC Address ของ Router และเช็กสถานะ Wi-Fi ด้วย netsh wlan show interfaces',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่ง Windows CLI ที่ใช้ตรวจสอบข้อมูลการเชื่อมต่อ Wi-Fi ปัจจุบัน (SSID, Channel, Signal Strength และมาตรฐาน Wi-Fi)',
+            placeholder: 'พิมพ์คำสั่ง netsh ...',
+            answers: ['netsh wlan show interfaces', 'netsh wlan show interface'],
+            hint: 'ดูรายละเอียดขั้นตอนที่ 1: คำสั่งขึ้นต้นด้วย netsh wlan show ...'
+          }
         },
         {
           id: 'w06-s2',
           num: 2,
           title: 'ตั้งค่า Access Point ผ่าน Web UI และทดสอบเชื่อมสมาร์ตโฟน',
           detail: 'เชื่อมต่อสาย LAN เข้า AP เปิด Web Browser เข้า Management IP ตั้งชื่อ SSID ประจำกลุ่ม เลือกย่านความถี่/Channel (2.4 GHz Ch 1/6/11 หรือ 5 GHz) เปิด WPA2-AES/WPA3 และนำสมาร์ตโฟนเชื่อมต่อทดสอบ Ping',
-          points: '3.0 คะแนน'
+          points: '3.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในการตั้งค่า Access Point ย่าน 2.4 GHz ควรเลือก Channel ชุดใดเพื่อไม่ให้สัญญาณทับซ้อนกัน พร้อมการเข้ารหัสที่ปลอดภัย?',
+            options: [
+              'Channel 2, 3 หรือ 4 และใช้การเข้ารหัส WEP หรือ Open',
+              'Channel 14 เท่านั้น และปิดรหัสผ่านเพื่อให้มือถือเชื่อมได้เร็วขึ้น',
+              'Channel 1, 6 หรือ 11 และใช้การเข้ารหัส WPA2-AES หรือ WPA3'
+            ],
+            answer: 'Channel 1, 6 หรือ 11 และใช้การเข้ารหัส WPA2-AES หรือ WPA3',
+            hint: 'ย่าน 2.4 GHz มีช่องสัญญาณที่ไม่ซ้อนทับกันเพียง 3 ช่องคือ 1, 6, 11 และต้องใช้ WPA2-AES/WPA3'
+          }
         },
         {
           id: 'w06-s3',
           num: 3,
           title: 'เปรียบเทียบหน้าที่ Hub, Switch, Router และ Access Point',
           detail: 'สรุปสิ่งที่ใช้อ้างอิง (MAC/IP/Radio) ลักษณะการส่งข้อมูล (Broadcast/Unicast/Routing) และหน้าที่หลักของอุปกรณ์เครือข่ายทั้ง 4 ชนิดลงในตาราง',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'อุปกรณ์เครือข่ายใดทำงานที่ Layer 2 และส่งเฟรมข้อมูลเจาะจงพอร์ตปลายทาง (Unicast) โดยอ้างอิงจากตาราง MAC Address?',
+            placeholder: 'เช่น Hub / Router / ...',
+            answers: ['switch', 'switches', 'สวิตช์', 'สวิทช์'],
+            hint: 'อุปกรณ์ที่เข้ามาแทนที่ Hub โดยเรียนรู้ MAC Address ของแต่ละพอร์ตเพื่อลด Collision'
+          }
         },
         {
           id: 'w06-s4',
           num: 4,
           title: 'วิเคราะห์ Switch vs Hub, ย่าน 2.4 vs 5 GHz และปัญหาออกเน็ตไม่ได้',
           detail: 'อธิบายเหตุผลที่เลิกใช้ Hub เปลี่ยนเป็น Switch, เปรียบเทียบข้อดีของ 2.4 GHz กับ 5 GHz และวิเคราะห์สาเหตุเมื่อใน LAN ส่งไฟล์ได้แต่ไม่มีเครื่องใดออกเน็ตได้',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากคอมพิวเตอร์ในห้องแล็บส่งไฟล์หากันในวง LAN ได้ปกติ แต่ไม่มีเครื่องใดออกอินเทอร์เน็ตได้เลย จุดที่น่าจะเกิดปัญหาคืออุปกรณ์ใด?',
+            options: [
+              'Router (Default Gateway) หรือสายเชื่อมต่อไปยัง ISP มีปัญหา',
+              'Switch ภายในห้องแล็บเสียทั้งหมด',
+              'สายไฟของเครื่องพิมพ์ในห้องแล็บหลุด'
+            ],
+            answer: 'Router (Default Gateway) หรือสายเชื่อมต่อไปยัง ISP มีปัญหา',
+            hint: 'สื่อสารใน LAN ได้แปลว่า Switch และสาย LAN ทำงานปกติ แต่ทางออกนอกวงคือ Router/ISP'
+          }
         },
         {
           id: 'w06-s5',
           num: 5,
           title: 'วาดผังเชื่อมต่อ ISP → Router → Switch → AP → Client',
           detail: 'วาดแผนผังแสดงลำดับการเชื่อมต่อตั้งแต่สาย ISP เข้า Router, Switch, Access Point ไปจนถึงเครื่อง PC และสมาร์ตโฟนไร้สาย',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกสรุปผลการตั้งค่า AP (SSID, ย่านความถี่, ผล Ping จากมือถือ) และลำดับอุปกรณ์ในแผนผัง ISP → Router → Switch → AP → Client ที่คุณวาด',
+            placeholder: 'เช่น ตั้งชื่อ SSID กลุ่มเป็น Lab01 ย่าน 5GHz WPA2 มือถือ Ping ผ่าน และวาดผัง ISP → Router → Switch → AP → PC/Phone',
+            minLength: 18,
+            keywords: ['isp', 'router', 'switch', 'ap', 'access point', 'ssid', 'wpa2', 'wpa3', 'wifi', 'wi-fi', 'ping', 'client'],
+            hint: 'ระบุชื่อ SSID/ย่านความถี่ที่ตั้งค่า และลำดับอุปกรณ์ ISP → Router → Switch → AP → Client ในผังที่วาด'
+          }
         }
       ],
       rubrics: [
@@ -513,35 +777,75 @@
           num: 1,
           title: 'รัน CLI ipconfig /all, arp -a และ netstat -an บันทึกค่าจริง',
           detail: 'ตรวจสอบ MAC/IPv4/Mask/Gateway, อ่านตารางจับคู่ IP ↔ MAC (dynamic/static) และเปิดเว็บ HTTPS แล้วดูพอร์ตสถานะ ESTABLISHED กับ LISTENING ใน netstat -an',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'จากผลคำสั่ง netstat -an เมื่อเปิดเว็บไซต์ HTTPS สถานะ ESTABLISHED แตกต่างจากสถานะ LISTENING อย่างไร?',
+            options: [
+              'ESTABLISHED คือพอร์ตถูก Firewall บล็อก ส่วน LISTENING คือกำลังดาวน์โหลดไฟล์',
+              'ESTABLISHED คือเชื่อมต่อรับ-ส่งข้อมูลสำเร็จแล้ว ส่วน LISTENING คือพอร์ตที่เปิดรอรับการเชื่อมต่อเข้ามา',
+              'ทั้งสองสถานะมีความหมายเหมือนกันคือสาย LAN หลุดจากการ์ดเครือข่าย'
+            ],
+            answer: 'ESTABLISHED คือเชื่อมต่อรับ-ส่งข้อมูลสำเร็จแล้ว ส่วน LISTENING คือพอร์ตที่เปิดรอรับการเชื่อมต่อเข้ามา',
+            hint: 'LISTENING = รอรับการเชื่อมต่อ (ฝั่งบริการ), ESTABLISHED = เชื่อมต่อรับ-ส่งข้อมูลเรียบร้อยแล้ว'
+          }
         },
         {
           id: 'w07-s2',
           num: 2,
           title: 'เชื่อมโยงแบบจำลอง TCP/IP 4 Layers ↔ OSI ↔ PDU',
           detail: 'เติมตารางเทียบ 4 ชั้น (Application, Transport, Internet, Network Access) กับ OSI 7 ชั้น ชื่อ PDU (Data → Segment → Packet → Frame → Bits) และส่วนหัว Header ที่แนบเพิ่ม',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'เรียงลำดับชื่อหน่วยข้อมูล (PDU) จากชั้นบนลงล่าง: Data → ? → Packet → Frame → Bits (เติมชื่อ PDU ของชั้น Transport)',
+            placeholder: 'พิมพ์ชื่อ PDU ภาษาอังกฤษ 1 คำ',
+            answers: ['segment', 'segments', 'segment/datagram', 'datagram'],
+            hint: 'ชั้น Transport (TCP) แบ่งข้อมูลออกเป็นท่อนๆ เรียกว่า S......'
+          }
         },
         {
           id: 'w07-s3',
           num: 3,
           title: 'จับคู่ 10 โพรโทคอลสำคัญกับ Port Number และ TCP/UDP',
           detail: 'ระบุชั้นการทำงาน Transport (TCP/UDP), พอร์ตมาตรฐาน (20/21 FTP, 22 SSH, 53 DNS, 67/68 DHCP, 80 HTTP, 443 HTTPS) และหน้าที่ของ ARP/ICMP',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'โพรโทคอล DNS (แปลงชื่อโดเมนเป็นหมายเลข IP) ใช้หมายเลขพอร์ตมาตรฐานใด?',
+            placeholder: 'พิมพ์ตัวเลขพอร์ต เช่น 80',
+            answers: ['53', 'port 53', 'udp 53', 'tcp/udp 53', '53/udp'],
+            hint: 'พอร์ต Well-Known (0–1023) ของ DNS คือเลขสองหลักที่ขึ้นต้นด้วย 5'
+          }
         },
         {
           id: 'w07-s4',
           num: 4,
           title: 'แปลงเลขฐานสอง 8 บิต ↔ ฐานสิบ และแยก Net/Host ใน /24',
           detail: 'ใช้ตารางค่าน้ำหนัก 128–1 แปลง 11000000 (192), 10101000 (168), 10 (00001010), 255 (11111111) และแยก Network ID/Host ID/Broadcast ของ 192.168.1.45/24',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'แปลงเลขฐานสอง 8 บิต 11000000 ให้เป็นเลขฐานสิบ (ใช้ค่าน้ำหนัก 128 + 64 + ... + 1)',
+            placeholder: 'พิมพ์ตัวเลขฐานสิบ',
+            answers: ['192'],
+            hint: 'บิตซ้ายสุด 2 บิตเป็น 1 คือ 128 + 64 ได้เท่าไร?'
+          }
         },
         {
           id: 'w07-s5',
           num: 5,
           title: 'วาดผัง Data Encapsulation เมื่อเปิดเว็บ HTTPS Client → Router → Server',
           detail: 'วาดขั้นตอนฝั่งส่ง (Data → Segment :443 → Packet IP → Frame MAC → Bits) ผ่าน Router ไปยัง Web Server แกะซอง De-encapsulation ขึ้นชั้นบน',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปขั้นตอน Data Encapsulation จากแผนผัง Client → Router → Server ที่คุณวาด (ระบุลำดับ PDU และ Header ที่แนบในแต่ละชั้น)',
+            placeholder: 'เช่น Client ห่อ Data → Segment (:443) → Packet (IP) → Frame (MAC) → Bits ผ่าน Router ไป Server แกะซองขึ้นชั้นบน',
+            minLength: 18,
+            keywords: ['data', 'segment', 'packet', 'frame', 'bits', '443', 'ip', 'mac', 'encapsulation', 'router', 'แกะ'],
+            hint: 'ระบุลำดับ PDU (Data → Segment → Packet → Frame → Bits) และการส่งผ่าน Router ไปยัง Server'
+          }
         }
       ],
       rubrics: [
@@ -592,49 +896,108 @@
           num: 1,
           title: 'จำแนกคลาส IPv4 (Class A–E) และ Public/Private/Special IP 8 ข้อ',
           detail: 'ระบุคลาส (A–E), ประเภท (Public / Private RFC 1918 / Loopback 127.0.0.1 / APIPA 169.254.x.x / Multicast 224.0.0.5) และ Default Mask (/8, /16, /24) พร้อมหมายเหตุ NAT',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หมายเลข IP 169.254.104.25 จัดเป็นหมายเลข IP พิเศษประเภทใด และเกิดขึ้นเมื่อใด?',
+            options: [
+              'Loopback Address ใช้ทดสอบการ์ดเครือข่ายภายในเครื่องตัวเอง',
+              'Public IP Class B สำหรับเซิร์ฟเวอร์อินเทอร์เน็ตสาธารณะ',
+              'APIPA (Automatic Private IP Addressing) เกิดเมื่อรับ IP อัตโนมัติแต่ติดต่อ DHCP Server ไม่ได้'
+            ],
+            answer: 'APIPA (Automatic Private IP Addressing) เกิดเมื่อรับ IP อัตโนมัติแต่ติดต่อ DHCP Server ไม่ได้',
+            hint: 'ช่วง 169.254.0.0/16 ระบบปฏิบัติการจะจ่ายให้ตัวเองชั่วคราวเมื่อหา DHCP Server ไม่พบ'
+          }
         },
         {
           id: 'w08-s2',
           num: 2,
           title: 'แปลงค่า Subnet Mask ↔ สัญลักษณ์ CIDR (/24–/30)',
           detail: 'คำนวณเติมตารางเทียบ /24 ถึง /30 ครบทุกแถว: Subnet Mask ฐานสิบ, บิตยืม (n), บิตโฮสต์ (h), จำนวนวง (2ⁿ) และจำนวนเครื่องใช้งานจริง (2ʰ − 2)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'สัญลักษณ์ CIDR /26 มีค่า Subnet Mask ในรูปแบบเลขฐานสิบ (Dotted Decimal) คือเท่าไร?',
+            placeholder: 'เช่น 255.255.255.0',
+            answers: ['255.255.255.192'],
+            hint: '/26 ยืมบิตเพิ่ม 2 บิตในออกเท็ตสุดท้าย: 128 + 64 = ?'
+          }
         },
         {
           id: 'w08-s3',
           num: 3,
           title: 'คำนวณแบ่งเครือข่ายย่อย 192.168.10.0/24 เป็น /26 (4 วงย่อย)',
           detail: 'คำนวณแบ่ง 4 แผนก (ห้องแล็บ 1, ห้องแล็บ 2, ห้องพักครู, ห้องธุรการ) ที่ Block Size = 64 โดยระบุ Network ID, ช่วง Usable 62 IP และ Broadcast IP ครบทั้ง 4 วง',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'เมื่อแบ่งวง 192.168.10.0/24 เป็น /26 (4 วงย่อย, Block Size = 64) หมายเลข Broadcast IP ของวงย่อยที่ 1 (192.168.10.0/26) คืออะไร?',
+            placeholder: 'เช่น 192.168.10.xxx',
+            answers: ['192.168.10.63'],
+            hint: 'วงย่อยที่ 2 เริ่มที่ .64 ดังนั้นหมายเลขสุดท้าย (Broadcast) ของวงย่อยที่ 1 คือ 64 − 1'
+          }
         },
         {
           id: 'w08-s4',
           num: 4,
           title: 'วิเคราะห์กรณีศึกษาเลขสงวน/APIPA และย่อรูป IPv6 128 บิต',
           detail: 'อธิบายเหตุผลห้ามตั้ง .0 และ .255 ใน /24, วิเคราะห์อาการ 169.254.104.25 (APIPA) และย่อรูป IPv6 2 ข้อตามกฎตัด 0 หน้าและยุบ :: เพียงครั้งเดียว',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ย่อรูปหมายเลข IPv6 ต่อไปนี้ตามกฎ 2 ข้อ: 2001:0db8:0000:0000:0000:0000:0000:0001',
+            placeholder: 'พิมพ์รูปแบบย่อของ IPv6',
+            answers: ['2001:db8::1', '2001:DB8::1'],
+            hint: 'ตัด 0 นำหน้า (0db8 → db8, 0001 → 1) และยุบกลุ่ม 0000 ที่ติดกันทั้งหมดเป็น :: เพียงครั้งเดียว'
+          }
         },
         {
           id: 'w08-s5',
           num: 5,
           title: 'วาดแผนผัง Subnetting Topology Diagram 4 แผนก (/26)',
           detail: 'วาดผัง Router หลักเชื่อมต่อ 4 แผนก (.0–.63, .64–.127, .128–.191, .192–.255) พร้อมระบุ Network ID, Usable IP และ Broadcast IP ครบทุกวง',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในแผนผัง Subnetting 4 แผนก (/26) ของวง 192.168.10.0/24 แต่ละแผนกมีจำนวนเครื่อง (Usable Hosts) ใช้งานจริงได้สูงสุดกี่เครื่อง?',
+            options: [
+              '62 เครื่อง (คำนวณจาก 2^6 − 2 = 64 − 2 หัก Network ID และ Broadcast)',
+              '64 เครื่อง (ใช้ได้ครบทุกหมายเลขรวม .0 และ .63)',
+              '30 เครื่อง (คำนวณจาก 2^5 − 2)'
+            ],
+            answer: '62 เครื่อง (คำนวณจาก 2^6 − 2 = 64 − 2 หัก Network ID และ Broadcast)',
+            hint: '/26 เหลือบิตโฮสต์ h = 32 − 26 = 6 บิต ใช้สูตร 2^h − 2'
+          }
         },
         {
           id: 'w08-s6',
           num: 6,
           title: 'Field Survey: สำรวจอุปกรณ์จริงในห้องแล็บ 5 หัวข้อลง Canva',
           detail: 'แบ่งกลุ่ม 3–4 คนสำรวจและถ่ายภาพอุปกรณ์จริงครบ 5 หัวข้อ (รุ่น/พอร์ต, Rack/Enclosure, สาย LAN/Fiber, Patch Panel 110/Krone, ไฟ Link Light) จัดทำรายงาน Canva Infographic',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกสรุปผล Field Survey อุปกรณ์จริงในห้องแล็บลง Canva (ระบุรุ่น/อุปกรณ์ที่สำรวจอย่างน้อย 2 ชิ้น และสถานะไฟ Link Light/Rack)',
+            placeholder: 'เช่น สำรวจตู้ Rack 19 นิ้ว พบ Switch Cisco 24 พอร์ต, Patch Panel 110, สาย UTP Cat6 ไฟ Link สีเขียว และจัดทำ Infographic บน Canva แล้ว',
+            minLength: 18,
+            keywords: ['canva', 'rack', 'switch', 'router', 'patch', 'utp', 'fiber', 'link', 'พอร์ต', 'อุปกรณ์', 'สำรวจ'],
+            hint: 'ระบุรายละเอียดอุปกรณ์จริงที่กลุ่มสำรวจ (Switch/Rack/Patch Panel/สาย/ไฟ Link) และสถานะการจัดทำรายงาน Canva'
+          }
         },
         {
           id: 'w08-s7',
           num: 7,
           title: 'Layer 1 Verification: ทดสอบสายด้วย Cable Tester, Punch-down 110 & VFL',
           detail: 'ทดสอบ Patch Cord อย่างน้อย 3 สายด้วย Cable Tester (Pass/Fail, Wiring Map, Length), ฝึกเข้าสาย Punch-down 1 พอร์ต และตรวจการส่องผ่านแสงของสาย Fiber ด้วย VFL',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกผลการปฏิบัติ Layer 1 Verification จริงในห้องแล็บ (ระบุผล Cable Tester 3 สาย, การเข้าสาย Punch-down 110 และผลตรวจแสง VFL)',
+            placeholder: 'เช่น ทดสอบ Patch Cord 3 สายด้วย Cable Tester ผ่าน 3/3 เส้น เข้าสาย Punch-down 1 พอร์ตเรียบร้อย และยิงแสง VFL ผ่านสาย Fiber เห็นแสงปลายทางชัด',
+            minLength: 18,
+            keywords: ['tester', 'pass', 'fail', 'punch', '110', 'vfl', 'fiber', 'แสง', 'สาย', 'ผ่าน', 'patch'],
+            hint: 'บันทึกผลจริงจากการทดสอบ Cable Tester, Punch-down และ VFL เช่น จำนวนสายที่ Pass และผลการส่องแสง'
+          }
         }
       ],
       rubrics: [
@@ -690,35 +1053,75 @@
           num: 1,
           title: 'ปฏิบัติการย่อรูปหมายเลข IPv6 128 บิต ตามกฎ 2 ข้อ (4 ข้อ)',
           detail: 'แสดงขั้นตอนย่อรูปทีละขั้น: ขั้นที่ 1 ตัด 0 นำหน้าทุกกลุ่ม และขั้นที่ 2 ยุบกลุ่ม 0 ติดกันยาวที่สุดเป็น :: เพียง 1 ครั้ง ครบทั้ง 4 โจทย์',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ย่อรูป IPv6 ต่อไปนี้ให้สั้นที่สุดตามกฎ 2 ข้อ: fe80:0000:0000:0000:020c:29ff:fe4a:0012',
+            placeholder: 'พิมพ์ IPv6 แบบย่อ',
+            answers: ['fe80::20c:29ff:fe4a:12', 'FE80::20C:29FF:FE4A:12'],
+            hint: 'ยุบกลุ่ม 0000 สามกลุ่มเป็น :: และตัดเลข 0 นำหน้าในกลุ่ม 020c (→20c) กับ 0012 (→12)'
+          }
         },
         {
           id: 'w09-s2',
           num: 2,
           title: 'ตั้งค่า Static IPv4 วง 192.168.10.0/24 ผ่าน ncpa.cpl',
           detail: 'เปิด ncpa.cpl → Properties → IPv4 ตั้งค่า IP Address, Subnet Mask (255.255.255.0), Default Gateway (192.168.10.1) และ Preferred/Alternate DNS (8.8.8.8 / 1.1.1.1)',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่ง Run หรือชื่อไฟล์ที่ใช้เปิดหน้าต่าง Network Connections บน Windows เพื่อเข้าไปตั้งค่า Static IPv4',
+            placeholder: 'เช่น xxx.cpl',
+            answers: ['ncpa.cpl'],
+            hint: 'ชื่อไฟล์ Control Panel Applet 4 ตัวอักษรลงท้ายด้วย .cpl (ดูในขั้นตอนที่ 2)'
+          }
         },
         {
           id: 'w09-s3',
           num: 3,
           title: 'ทดสอบคำสั่ง CLI: ipconfig, ping และ tracert บนเครื่องจริง',
           detail: 'รัน ipconfig /all, ipconfig /release & /renew, ping 127.0.0.1, ping 192.168.10.1, ping 8.8.8.8 และ tracert -d 8.8.8.8 พร้อมบันทึกผลลัพธ์จริง',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่ง ping ที่ใช้ทดสอบการทำงานของ TCP/IP Stack และการ์ดเครือข่ายในเครื่องตัวเอง (Loopback Address)',
+            placeholder: 'เช่น ping xxx.x.x.x',
+            answers: ['ping 127.0.0.1', 'ping localhost', 'ping ::1'],
+            hint: 'หมายเลข IPv4 Loopback มาตรฐานที่ใช้ทดสอบเครื่องตัวเองคือ 127.0.0.1'
+          }
         },
         {
           id: 'w09-s4',
           num: 4,
           title: 'วิเคราะห์ Error ของ ping และแก้ปัญหา Break-Fix เครื่อง PC-LAB-04',
           detail: 'จำแนกความหมาย Request timed out, Destination host unreachable และ Could not find host พร้อมกู้เน็ตให้ PC-LAB-04 ที่ตั้ง Mask 255.255.0.0 และ Gateway 192.168.100.1 ผิด',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'จากโจทย์ Break-Fix เครื่อง PC-LAB-04 ในวง 192.168.10.0/24 (Gateway 192.168.10.1) แต่ถูกตั้ง Mask 255.255.0.0 และ Gateway 192.168.100.1 ต้องแก้ไขอย่างไร?',
+            options: [
+              'เปลี่ยน IP เครื่องเป็น 169.254.10.4 และลบ DNS ออกทั้งหมด',
+              'แก้ Subnet Mask เป็น 255.255.255.0 และแก้ Default Gateway เป็น 192.168.10.1 ให้ตรงวง',
+              'ไม่ต้องแก้ค่า IP ให้รีสตาร์ตจอภาพอย่างเดียว'
+            ],
+            answer: 'แก้ Subnet Mask เป็น 255.255.255.0 และแก้ Default Gateway เป็น 192.168.10.1 ให้ตรงวง',
+            hint: 'ทั้ง Subnet Mask และ Default Gateway ต้องตรงกับวงเครือข่าย 192.168.10.0/24'
+          }
         },
         {
           id: 'w09-s5',
           num: 5,
           title: 'สรุปแผนผังแนวทางตรวจแก้ปัญหาเครือข่าย 4 ขั้นตอน (ใกล้ → ไกล)',
           detail: 'เรียงลำดับตรวจแก้: (1) เช็ก IP ตัวเอง (ipconfig) → (2) การ์ดแลน (ping 127.0.0.1) → (3) Gateway (ping 192.168.10.1) → (4) อินเทอร์เน็ตและ DNS (ping 8.8.8.8 / nslookup)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปลำดับการตรวจแก้ปัญหาเครือข่าย 4 ขั้นตอนจากใกล้ไปไกล พร้อมคำสั่ง CLI ประจำแต่ละขั้นตอนที่คุณจดบันทึกไว้',
+            placeholder: 'เช่น 1) ipconfig เช็ก IP 2) ping 127.0.0.1 การ์ดแลน 3) ping 192.168.10.1 Gateway 4) ping 8.8.8.8 และ nslookup เช็กเน็ต/DNS',
+            minLength: 18,
+            keywords: ['ipconfig', '127.0.0.1', 'gateway', '8.8.8.8', 'nslookup', 'ping', 'dns', 'ใกล้', 'ไกล', 'การ์ด'],
+            hint: 'ระบุลำดับ 4 ขั้นตอนจากใกล้ไปไกลพร้อมคำสั่ง เช่น ipconfig → ping 127.0.0.1 → ping Gateway → ping 8.8.8.8/nslookup'
+          }
         }
       ],
       rubrics: [
@@ -768,35 +1171,79 @@
           num: 1,
           title: 'คำนวณแบ่งซับเน็ต 192.168.50.0/24 เป็น /26 สำหรับ 4 แผนก',
           detail: 'คำนวณ Subnet Mask (255.255.255.192), Network ID (.0, .64, .128, .192), ช่วง Usable 62 เครื่อง และ Broadcast ID ของฝ่ายบริหาร บัญชี ขาย และห้องเซิร์ฟเวอร์',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'เมื่อแบ่งซับเน็ต 192.168.50.0/24 เป็น /26 (4 แผนก) หมายเลข Network ID ของแผนกที่ 3 (ฝ่ายขาย) คืออะไร?',
+            placeholder: 'เช่น 192.168.50.xxx',
+            answers: ['192.168.50.128', '192.168.50.128/26'],
+            hint: 'Block Size ของ /26 คือ 64 ไล่ทีละวง: วงที่ 1 = .0, วงที่ 2 = .64, วงที่ 3 = ?'
+          }
         },
         {
           id: 'w10-s2',
           num: 2,
           title: 'จับคู่อาการเสียของเครือข่าย 5 ข้อกับระดับชั้น OSI L1–L7',
           detail: 'วิเคราะห์สาย UTP ขาด (L1), ARP/VLAN ผิด (L2), IP/Mask ผิดวง (L3), พอร์ต 80/443/22 ถูกบล็อก (L4) และเปิดชื่อโดเมนไม่ได้ (L7 DNS) พร้อมอุปกรณ์/วิธีแก้',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากผู้ใช้งานสามารถ ping 8.8.8.8 ผ่านปกติ แต่เปิดเว็บไซต์ด้วยชื่อโดเมนไม่ได้ และ nslookup ขึ้น timed out อาการนี้อยู่ที่ชั้น OSI ใด?',
+            options: [
+              'Layer 1 (Physical) — สาย UTP หลุดจากพอร์ต RJ-45',
+              'Layer 2 (Data Link) — การ์ดเครือข่ายไม่มี MAC Address',
+              'Layer 7 (Application) — บริการ DNS หรือการตั้งค่า DNS Server มีปัญหา'
+            ],
+            answer: 'Layer 7 (Application) — บริการ DNS หรือการตั้งค่า DNS Server มีปัญหา',
+            hint: 'ping 8.8.8.8 ผ่านแปลว่า Layer 1–3 ปกติ แต่แปลงชื่อโดเมนไม่ได้คือปัญหา DNS ที่ชั้น Application (L7)'
+          }
         },
         {
           id: 'w10-s3',
           num: 3,
           title: 'วิเคราะห์ผลคำสั่ง CLI จาก Simulated Log 4 กรณี',
           detail: 'วินิจฉัย Log ทั้ง 4 เคส: APIPA 169.254.44.19, tracert ตก Hop 2, arp -a incomplete และ ping 8.8.8.8 ผ่านแต่ nslookup timed out พร้อมระบุคำสั่งแก้ไข',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปผลการวิเคราะห์ Simulated Log อย่างน้อย 2 เคส (เช่น APIPA 169.254.44.19, tracert ตก Hop 2, arp incomplete หรือ nslookup timed out) พร้อมระบุคำสั่งแก้ไข',
+            placeholder: 'เช่น เคส APIPA 169.254.44.19 เกิดจากติดต่อ DHCP ไม่ได้ แก้ด้วยตรวจสายและรัน ipconfig /renew ส่วน nslookup timed out แก้ DNS แล้ว ipconfig /flushdns',
+            minLength: 18,
+            keywords: ['apipa', 'dhcp', 'dns', 'nslookup', 'tracert', 'arp', 'renew', 'flushdns', 'gateway', 'hop', 'log'],
+            hint: 'เขียนสรุปสาเหตุและคำสั่งแก้ไขของอย่างน้อย 2 เคสจาก Simulated Log ในขั้นตอนที่ 3'
+          }
         },
         {
           id: 'w10-s4',
           num: 4,
           title: 'แก้ปัญหาองค์กรเล็ก 2 เคส (APIPA และ Mask /25 ผิดวง)',
           detail: 'วิเคราะห์สาเหตุและวิธีแก้เครื่องได้ APIPA และเครื่องตั้ง 192.168.88.45/25 ทำให้ปิง Gateway 192.168.88.200 ไม่ได้ (อยู่คนละ Subnet .0–.127 vs .128–.255)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'จากกรณีศึกษาเครื่องตั้ง IP 192.168.88.45/25 แล้วปิง Default Gateway 192.168.88.200 ไม่ได้ สาเหตุที่แท้จริงคืออะไร?',
+            options: [
+              'อยู่คนละ Subnet เพราะ /25 แบ่งวงเป็น .0–.127 และ .128–.255 จึงต้องปรับ Mask ให้ตรงวง (เช่น /24)',
+              'หมายเลข .45 เป็น Broadcast Address จึงห้ามนำมาตั้งให้เครื่องลูกข่าย',
+              'สาย Fiber ขาดระหว่างเครื่อง PC กับคีย์บอร์ด'
+            ],
+            answer: 'อยู่คนละ Subnet เพราะ /25 แบ่งวงเป็น .0–.127 และ .128–.255 จึงต้องปรับ Mask ให้ตรงวง (เช่น /24)',
+            hint: '/25 มี Block Size = 128 ทำให้ .45 อยู่ในครึ่งแรก (.0–.127) ส่วน .200 อยู่ในครึ่งหลัง (.128–.255)'
+          }
         },
         {
           id: 'w10-s5',
           num: 5,
           title: 'ทำแบบทดสอบบูรณาการเตรียมสอบกลางภาคหน่วยที่ 1–3',
           detail: 'ตอบโจทย์บูรณาการ 3 ข้อ: สายข้ามอาคาร 350 ม. ผ่านไฟแรงสูง (Fiber), เชื่อม 40 เครื่อง (Star + Switch + Router) และเลือก CIDR ประหยัดสุดสำหรับ 28 เครื่อง (/27)',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'โจทย์บูรณาการกลางภาค: หากต้องการรองรับคอมพิวเตอร์ 28 เครื่อง โดยใช้พื้นที่ IP ประหยัดที่สุด ควรเลือกสัญลักษณ์ CIDR ใด?',
+            placeholder: 'เช่น /24',
+            answers: ['/27', '27', '255.255.255.224'],
+            hint: '/28 ได้ 14 เครื่อง (ไม่พอ), /27 ได้ 2^5 − 2 = 30 เครื่อง (พอดีและประหยัดที่สุด)'
+          }
         }
       ],
       rubrics: [
@@ -846,35 +1293,79 @@
           num: 1,
           title: 'กำหนดสเปกทรัพยากรเครื่องเสมือน (vCPU, RAM, Disk, NIC, ISO)',
           detail: 'สร้าง VM และกำหนดค่า vCPU (2 Cores+), RAM (2–4 GB เหลือให้ Host OS), Virtual Hard Disk (VDI/VMDK Dynamic 30–50 GB), Network Adapter และเมาท์ไฟล์ ISO',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากเครื่อง Host จริงมี RAM ทั้งหมด 8 GB และต้องการสร้าง VM สำหรับติดตั้ง Windows/Ubuntu Server ควรจัดสรร RAM ให้ VM เท่าใดจึงเหมาะสม?',
+            options: [
+              '8 GB เต็ม 100% เพื่อให้ VM เร็วที่สุดโดยไม่เหลือให้ Host OS',
+              '2–4 GB เพื่อเผื่อ RAM อย่างน้อยครึ่งหนึ่งให้ Host OS ทำงานได้ราบรื่นไม่ค้าง',
+              '64 MB ก็เพียงพอสำหรับ Windows Server รุ่น Desktop Experience'
+            ],
+            answer: '2–4 GB เพื่อเผื่อ RAM อย่างน้อยครึ่งหนึ่งให้ Host OS ทำงานได้ราบรื่นไม่ค้าง',
+            hint: 'กฎการจัดสรรทรัพยากร VM คือต้องเหลือ RAM ให้ Host OS ใช้งานได้ด้วย (ไม่เกิน 50% ของเครื่องจริง)'
+          }
         },
         {
           id: 'w11-s2',
           num: 2,
           title: 'ติดตั้ง NOS (Windows/Ubuntu Server) ครบ 5 ขั้นตอนหลัก',
           detail: 'บันทึกลำดับและค่าที่เลือก: ภาษา/คีย์บอร์ด, รุ่นระบบปฏิบัติการ (Desktop Experience/Server), ประเภทติดตั้ง (Custom), พาร์ติชันดิสก์ และรหัสผ่าน Administrator/Root ที่ปลอดภัย',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'โปรแกรมจำลองเครื่องเสมือนที่ติดตั้งทับลงบน Host OS (เช่น VirtualBox, VMware Workstation) เรียกว่า Hypervisor ประเภทใด? (ตอบ Type-1 หรือ Type-2)',
+            placeholder: 'เช่น Type-X',
+            answers: ['type-2', 'type 2', 'type2', '2', 'hosted', 'hosted hypervisor'],
+            hint: 'Bare-metal (ESXi/Proxmox) คือ Type-1 ส่วนที่รันบน Host OS (VirtualBox/VMware Workstation) คือ Type ใด?'
+          }
         },
         {
           id: 'w11-s3',
           num: 3,
           title: 'ทดสอบโหมดเครือข่ายเสมือน NAT, Bridged และ Host-Only',
           detail: 'เปรียบเทียบพฤติกรรมการได้ IP การติดต่อกับ Host/LAN ภายนอก และเลือกใช้ให้เหมาะกับงาน (Bridged เมื่อต้องการให้บริการเหมือนเครื่องจริงใน LAN)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากต้องการให้เครื่อง VM ที่ติดตั้ง NOS ได้รับหมายเลข IP ในวง LAN เดียวกับเครื่องจริงในห้องแล็บ เพื่อให้เครื่องอื่นเชื่อมต่อเข้ามาได้ ควรเลือกโหมดเครือข่ายใด?',
+            options: [
+              'Host-Only Adapter',
+              'Internal Network (ตัดขาดจาก LAN และอินเทอร์เน็ต)',
+              'Bridged Adapter'
+            ],
+            answer: 'Bridged Adapter',
+            hint: 'โหมดที่เชื่อมการ์ดแลนเสมือนของ VM ออกสู่เครือข่าย LAN จริงเสมือนเป็นคอมพิวเตอร์อีกเครื่องในห้อง'
+          }
         },
         {
           id: 'w11-s4',
           num: 4,
           title: 'วิเคราะห์และแก้ปัญหา VT-x/AMD-V Hardware Acceleration ปิดอยู่',
           detail: 'อธิบายสาเหตุที่ VirtualBox แจ้ง VT-x/AMD-V not available และระบุวิธีเข้า BIOS/UEFI เปิด Virtualization Technology พร้อมปิด Hyper-V/Core Isolation ที่ชนกัน',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'เมื่อ VirtualBox แจ้งเตือน "VT-x/AMD-V is not available" ต้องรีสตาร์ตเครื่องเข้าไปเปิดฟีเจอร์ Virtualization Technology ที่เมนูระดับเฟิร์มแวร์ใดของเมนบอร์ด?',
+            placeholder: 'พิมพ์ชื่อเมนูภาษาอังกฤษ',
+            answers: ['bios', 'uefi', 'bios/uefi', 'uefi/bios', 'bios setup'],
+            hint: 'ระบบตั้งค่าฮาร์ดแวร์ก่อนเข้า Windows ที่กด F2/Del ตอนเปิดเครื่อง (4 ตัวอักษร B... หรือ U...)'
+          }
         },
         {
           id: 'w11-s5',
           num: 5,
           title: 'เขียนแผนผังสถาปัตยกรรม Virtualization 4 ชั้น',
           detail: 'จำแนกบทบาทและตัวอย่างของทั้ง 4 ชั้น: Physical Hardware → Host OS → Type-2 Hypervisor → Guest OS (NOS)',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกสรุปผลการติดตั้ง NOS บน VM ของคุณ พร้อมเรียงลำดับสถาปัตยกรรม Virtualization 4 ชั้นจากล่างขึ้นบน',
+            placeholder: 'เช่น ติดตั้ง Ubuntu/Windows Server บน VirtualBox (RAM 4GB, Bridged) ผ่านถึงหน้าล็อกอิน โดย 4 ชั้นคือ Hardware → Host OS → Type-2 Hypervisor → Guest OS',
+            minLength: 18,
+            keywords: ['hardware', 'host', 'hypervisor', 'guest', 'virtualbox', 'vmware', 'nos', 'ubuntu', 'windows', 'bridged', 'iso'],
+            hint: 'ระบุระบบ NOS ที่ติดตั้งบน VM พร้อมเรียงลำดับ Hardware → Host OS → Type-2 Hypervisor → Guest OS'
+          }
         }
       ],
       rubrics: [
@@ -924,35 +1415,79 @@
           num: 1,
           title: 'สร้าง User Accounts และ User Groups ตามนโยบายความปลอดภัย',
           detail: 'สร้างบัญชี u_account01/02, u_sales01, u_manager, u_intern เข้ากลุ่ม GRP_Accounting, GRP_Sales, GRP_Managers, GRP_Guests พร้อมตั้งรหัสผ่านตาม Password Policy',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หลักการกำหนดสิทธิ์ที่ให้ผู้ใช้งานมีสิทธิ์เข้าถึงเฉพาะข้อมูลที่จำเป็นต่อหน้าที่งานเท่านั้น (ไม่ให้สิทธิ์เกินจำเป็น) เรียกว่าหลักการใด?',
+            options: [
+              'Least Privilege (หลักสิทธิ์น้อยที่สุด)',
+              'Full Control for Everyone (เปิดสิทธิ์เต็มให้ทุกคน)',
+              'Implicit Allow (อนุญาตทุกอย่างเป็นค่าเริ่มต้น)'
+            ],
+            answer: 'Least Privilege (หลักสิทธิ์น้อยที่สุด)',
+            hint: 'ชื่อภาษาอังกฤษแปลตรงตัวว่า "สิทธิ์น้อยที่สุด" (Least ...)'
+          }
         },
         {
           id: 'w12-s2',
           num: 2,
           title: 'คำนวณ Effective Permissions (Share ∩ NTFS และ Explicit Deny)',
           detail: 'คำนวณสิทธิ์สุทธิ 4 โฟลเดอร์ (Data_Public, Data_Account, Data_Sales, Data_Confidential) โดยใช้กฎสิทธิ์เข้มงวดที่สุด (Most Restrictive) และ Deny ชนะ Allow เสมอ',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากผู้ใช้ u_sales01 ได้รับสิทธิ์ Share = Full Control, NTFS = Read และถูกตั้ง Explicit Deny ที่โฟลเดอร์ Data_Confidential สิทธิ์สุทธิ (Effective Permission) คือข้อใด?',
+            options: [
+              'Full Control (เพราะ Share Permission กว้างกว่า)',
+              'Deny (ถูกปฏิเสธการเข้าถึงทั้งหมด เพราะ Explicit Deny ชนะ Allow เสมอ)',
+              'Read (เพราะใช้เฉพาะสิทธิ์ Allow ที่น้อยกว่าโดยไม่สนใจ Deny)'
+            ],
+            answer: 'Deny (ถูกปฏิเสธการเข้าถึงทั้งหมด เพราะ Explicit Deny ชนะ Allow เสมอ)',
+            hint: 'กฎเหล็กของ Windows Permissions: 1) Share ∩ NTFS เอาอันที่เข้มงวดกว่า และ 2) Explicit Deny ชนะ Allow เสมอ'
+          }
         },
         {
           id: 'w12-s3',
           num: 3,
           title: 'แชร์โฟลเดอร์และ Map Network Drive (\\\\Server\\...) จาก Client',
           detail: 'เปิดแชร์โฟลเดอร์บน Server แล้วแมปเป็นไดรฟ์ Z: บนเครื่อง Client ผ่าน UNC Path จากนั้นทดสอบสร้างและลบไฟล์ตามสิทธิ์จริงของแต่ละบัญชี',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์รูปแบบเส้นทางเครือข่าย (UNC Path) เพื่อเข้าถึงโฟลเดอร์แชร์ชื่อ Data_Public บนเครื่องแม่ข่ายชื่อ Server01',
+            placeholder: 'เช่น \\\\ชื่อเครื่อง\\ชื่อโฟลเดอร์',
+            answers: ['\\\\server01\\data_public', '\\\\Server01\\Data_Public', '//server01/data_public'],
+            hint: 'UNC Path บน Windows ขึ้นต้นด้วยแบ็กสแลชสองตัว ตามด้วยชื่อเซิร์ฟเวอร์และชื่อแชร์: \\\\Server01\\...'
+          }
         },
         {
           id: 'w12-s4',
           num: 4,
           title: 'วิเคราะห์กรณีศึกษา Share = Everyone Full Control แต่เข้าไม่ได้',
           detail: 'อธิบายสาเหตุที่เข้า \\\\Server01\\HR_Doc ไม่ได้เพราะติด NTFS Permissions ด้านระบบไฟล์ และระบุแนวทางแก้ไขตามหลัก Least Privilege / AGDLP',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'กรณีศึกษา: ตั้ง Share = Everyone Full Control แล้ว แต่ผู้ใช้ยังเข้า \\\\Server01\\HR_Doc ไม่ได้ ต้องเข้าไปตรวจแก้สิทธิ์ที่ระดับระบบไฟล์ใด? (ชื่อย่อ 4 ตัวอักษร)',
+            placeholder: 'พิมพ์ชื่อระบบไฟล์ 4 ตัวอักษร',
+            answers: ['ntfs', 'ntfs permissions', 'ntfs permission', 'security'],
+            hint: 'นอกจาก Share Permissions แล้ว ระบบไฟล์ของ Windows (แท็บ Security) ที่ควบคุมสิทธิ์ระดับไฟล์คือ N...'
+          }
         },
         {
           id: 'w12-s5',
           num: 5,
           title: 'ออกแบบแผนผังโครงสร้างสิทธิ์โฟลเดอร์องค์กร (D:\\CompanyShare)',
           detail: 'กำหนดกลุ่มผู้ใช้และสิทธิ์ NTFS ให้ 4 ระดับโฟลเดอร์: Public, Department, Management และ Users\\[Username] อย่างปลอดภัย',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปโครงสร้างสิทธิ์โฟลเดอร์องค์กร (D:\\CompanyShare) ที่คุณออกแบบ (ระบุกลุ่มผู้ใช้และสิทธิ์ NTFS สำหรับอย่างน้อย 3 โฟลเดอร์)',
+            placeholder: 'เช่น Public ให้พนักงานทุกคน Read, Department ให้เฉพาะแผนก Modify, Management ให้ GRP_Managers Full Control และบล็อก Guests',
+            minLength: 18,
+            keywords: ['public', 'department', 'management', 'ntfs', 'read', 'modify', 'full', 'grp', 'กลุ่ม', 'สิทธิ์', 'deny'],
+            hint: 'ระบุชื่อโฟลเดอร์ (Public/Department/Management/Users) คู่กับกลุ่มผู้ใช้และสิทธิ์ NTFS ที่กำหนด'
+          }
         }
       ],
       rubrics: [
@@ -1002,35 +1537,75 @@
           num: 1,
           title: 'กำหนดค่า DHCP Scope, Exclusion Range, Lease และ Options (003/006)',
           detail: 'สร้าง DHCP Scope ระบุชื่อ Scope, IP Address Range (Active Pool), Exclusion Range กัน IP ของ Gateway/Server, Lease Duration, Option 003 (Router) และ Option 006 (DNS Server)',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในการตั้งค่า DHCP Scope เหตุใดผู้ดูแลระบบจึงต้องกำหนด Exclusion Range (ช่วง IP ที่ยกเว้นไม่แจกจ่าย)?',
+            options: [
+              'เพื่อให้เครื่องลูกข่ายได้รับหมายเลข APIPA 169.254.x.x ได้เร็วขึ้น',
+              'เพื่อปิดการทำงานของ DNS Option 006 ไม่ให้ส่งไปหา Client',
+              'เพื่อกันหมายเลข IP แบบ Static ไว้ให้ Router (Gateway), Server และ Printer ไม่ให้แจกซ้ำจนเกิด IP Conflict'
+            ],
+            answer: 'เพื่อกันหมายเลข IP แบบ Static ไว้ให้ Router (Gateway), Server และ Printer ไม่ให้แจกซ้ำจนเกิด IP Conflict',
+            hint: 'อุปกรณ์สำคัญอย่าง Gateway และ Server ใช้ Static IP จึงต้องกันช่วง Exclusion ไว้ไม่ให้ DHCP แจกชน'
+          }
         },
         {
           id: 'w13-s2',
           num: 2,
           title: 'สร้าง DNS Lookup Zones และ Records (A, CNAME, PTR, NS)',
           detail: 'สร้าง Forward/Reverse Lookup Zone แล้วเพิ่มระเบียน A (server01.polithai.lan), CNAME (www/mail), PTR (192.168.10.100) และตรวจสอบ NS Record',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ในระบบ DNS ระเบียนชนิดใดที่ใช้แปลง "ชื่อโดเมน → หมายเลข IPv4" (เช่น server01.polithai.lan → 192.168.10.100)?',
+            placeholder: 'เช่น MX / PTR / ...',
+            answers: ['a', 'a record', 'host (a)', 'record a'],
+            hint: 'IPv6 ใช้ AAAA, แปลงย้อนกลับใช้ PTR, ชื่อเล่นใช้ CNAME ส่วนแปลงชื่อเป็น IPv4 คือตัวอักษรแรกของภาษาอังกฤษ'
+          }
         },
         {
           id: 'w13-s3',
           num: 3,
           title: 'ทดสอบจากเครื่องลูกข่ายด้วย ipconfig /release, /renew และ nslookup',
           detail: 'รัน ipconfig /renew รับ IP จาก DHCP Scope ใหม่ และรัน nslookup ทดสอบทั้ง Forward (server01.polithai.lan, www.polithai.lan) และ Reverse (192.168.10.100)',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์คำสั่งบนเครื่องลูกข่าย Windows เพื่อขอรับหมายเลข IP Address ใหม่จาก DHCP Server ทันที',
+            placeholder: 'เช่น ipconfig /...',
+            answers: ['ipconfig /renew', 'ipconfig/renew'],
+            hint: 'หลังจากคืน IP ด้วย /release ให้ขอเช่า IP ใหม่ด้วยคำสั่ง ipconfig /...'
+          }
         },
         {
           id: 'w13-s4',
           num: 4,
           title: 'วิเคราะห์กรณี ping IP ได้แต่ ping ชื่อโดเมนไม่ได้',
           detail: 'วินิจฉัยเหตุการณ์ ping 192.168.10.100 ผ่าน แต่ ping intranet.polithai.lan ขึ้น Could not find host แล้วระบุแนวทางแก้ DNS Setting + เพิ่ม Record + ipconfig /flushdns',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'กรณี ping IP ผ่านแต่ ping ชื่อโดเมนไม่ได้ หลังแก้ไขค่า DNS/Record แล้ว ควรรันคำสั่งใดเพื่อล้างแคช DNS เก่าบน Windows?',
+            placeholder: 'เช่น ipconfig /...',
+            answers: ['ipconfig /flushdns', 'ipconfig/flushdns'],
+            hint: 'ดูรายละเอียดขั้นตอนที่ 4: คำสั่ง ipconfig ต่อท้ายด้วย /flush...'
+          }
         },
         {
           id: 'w13-s5',
           num: 5,
           title: 'เขียนแผนผังกระบวนการ DHCP DORA ทั้ง 4 ขั้นตอน',
           detail: 'สรุปลำดับ Discover → Offer → Request → Acknowledge ระบุผู้ส่ง→ผู้รับ ชนิดข้อความ (Broadcast/Unicast) และบทบาทในแต่ละขั้น',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปลำดับกระบวนการ DHCP DORA ทั้ง 4 ขั้นตอนจากแผนผังที่คุณเขียน (ระบุชื่อขั้น D-O-R-A และทิศทาง Client/Server หรือ Broadcast/Unicast)',
+            placeholder: 'เช่น 1) Discover (Client Broadcast หา Server) 2) Offer (Server เสนอ IP) 3) Request (Client ตอบรับ) 4) Acknowledge (Server ยืนยัน)',
+            minLength: 18,
+            keywords: ['discover', 'offer', 'request', 'ack', 'acknowledge', 'dora', 'broadcast', 'unicast', 'client', 'server'],
+            hint: 'ระบุครบ 4 ขั้นตอน Discover → Offer → Request → Acknowledge พร้อมทิศทาง Client ↔ Server'
+          }
         }
       ],
       rubrics: [
@@ -1080,42 +1655,94 @@
           num: 1,
           title: 'Workshop Physical Rack Mount: ติดตั้ง Patch Panel, Switch และ Router เข้าตู้ Rack 19"',
           detail: 'ยึดอุปกรณ์เข้าตำแหน่งในตู้ Rack 19" อย่างมั่นคงตาม Physical Diagram (2.0 คะแนน) + จัดระเบียบสาย Cable Management เรียบร้อย (1.0 คะแนน) + ติดป้ายชื่อ Labeling ครบ (1.0 คะแนน)',
-          points: '4.0 คะแนน'
+          points: '4.0 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกผลการปฏิบัติ Physical Rack Mount Workshop ในตู้แร็ค 19 นิ้ว (ระบุลำดับการยึด Patch Panel/Switch/Router, การจัดสาย และป้าย Labeling)',
+            placeholder: 'เช่น ยึด Patch Panel ด้านบน ถัดลงมาเป็น Switch 24 พอร์ต และ Router ยึดน็อตครบ 4 มุม เก็บสายเข้า Cable Management และติดป้าย Label ครบทุกเส้น',
+            minLength: 18,
+            keywords: ['rack', '19', 'patch', 'switch', 'router', 'label', 'cable', 'น็อต', 'ป้าย', 'สาย', 'ยึด'],
+            hint: 'บันทึกอุปกรณ์ที่ยึดเข้าตู้ Rack 19 นิ้ว (Patch Panel/Switch/Router) พร้อมการจัดสายและติดป้ายชื่อ'
+          }
         },
         {
           id: 'w14-s1',
           num: 2,
           title: 'ออกแบบ Topology & Port Mapping ใน Cisco Packet Tracer',
           detail: 'จัดวาง Cisco 2911 Router, Catalyst 2960 Switch0/1, Server0, PC0/1, AP/Laptop0 พร้อมเลือกสาย Straight-Through/Crossover และบันทึกพอร์ต G0/0, G0/1, Fa0/1–10',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในการต่อสายระหว่าง Switch ไปยัง PC หรือจาก Router ไปยัง Switch ใน Cisco Packet Tracer ตามมาตรฐานดั้งเดิม (ก่อน Auto-MDIX) ต้องใช้สายชนิดใด?',
+            options: [
+              'Copper Straight-Through (สายตรง — ใช้เชื่อมต่ออุปกรณ์ต่างชนิดกัน)',
+              'Copper Cross-Over (สายไขว้ — ใช้เชื่อมต่ออุปกรณ์ต่างชนิดกัน)',
+              'Console Cable (สายสีฟ้า — ใช้ส่งข้อมูลอินเทอร์เน็ตความเร็ว 1 Gbps)'
+            ],
+            answer: 'Copper Straight-Through (สายตรง — ใช้เชื่อมต่ออุปกรณ์ต่างชนิดกัน)',
+            hint: 'กฎสายใน Packet Tracer: อุปกรณ์ต่างชนิด (Router↔Switch, Switch↔PC) ใช้สายตรง (Straight-Through)'
+          }
         },
         {
           id: 'w14-s2',
           num: 3,
           title: 'จัดทำตาราง IP Addressing Table ครบทุกอุปกรณ์และ Interface',
           detail: 'กำหนด IP Address, Subnet Mask และ Default Gateway ของ Router0 (G0/0, G0/1), PC0, PC1, Server0 และ Laptop0 ให้สื่อสารข้ามวงได้ถูกต้อง',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ในตาราง IP Addressing Table หาก PC0 มี IP 192.168.1.10/24 ต่อเข้า Router0 ขา G0/0 ที่มี IP 192.168.1.1/24 ค่า Default Gateway ของ PC0 ต้องตั้งเป็นเลขใด?',
+            placeholder: 'เช่น 192.168.x.x',
+            answers: ['192.168.1.1'],
+            hint: 'Default Gateway ของ PC0 คือ IP ขา Interface ของ Router0 ที่อยู่ในวง LAN เดียวกับ PC0'
+          }
         },
         {
           id: 'w14-s3',
           num: 4,
           title: 'บันทึกและตั้งค่า Cisco IOS CLI บน Router (enable → conf t → int → no shut)',
           detail: 'เข้าโหมด User EXEC → Privileged EXEC (enable) → Global Config (conf t) → Interface Config (int g0/0) → ตั้ง ip address และเปิดพอร์ตด้วย no shutdown จนไฟเขียว',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'บน Cisco IOS CLI หลังจากกำหนด IP Address ให้ Interface g0/0 แล้ว พอร์ตยังขึ้นไฟสีแดง (administratively down) ต้องพิมพ์คำสั่งใดเพื่อเปิดพอร์ต?',
+            placeholder: 'พิมพ์คำสั่ง Cisco IOS',
+            answers: ['no shutdown', 'no shut'],
+            hint: 'พอร์ต Router ของ Cisco ปิดเป็นค่าเริ่มต้น (shutdown) ต้องสั่งตรงข้ามคือ no ...'
+          }
         },
         {
           id: 'w14-s4',
           num: 5,
           title: 'ทดสอบส่ง Simple PDU (Simulation Mode) และวิเคราะห์ ARP First-Packet Fail',
           detail: 'ส่ง ICMP PDU จาก PC0 (192.168.1.10) ข้าม Router ไป Server0 (192.168.2.10) พร้อมอธิบายเหตุที่ครั้งแรก Failed (ARP ขอ MAC) และครั้งที่สอง Successful',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'เหตุใดเมื่อส่ง Simple PDU (ICMP) ครั้งแรกจาก PC0 ข้าม Router ไปยัง Server0 ใน Packet Tracer จึงมักขึ้น Failed แต่ครั้งที่ 2 กลับ Successful?',
+            options: [
+              'โปรแกรม Packet Tracer บั๊ก ต้องกดลบ Router แล้ววางใหม่ทุกครั้ง',
+              'แพ็กเก็ตแรกหมดเวลารอระหว่างส่ง ARP Broadcast เพื่อขอ MAC ปลายทาง เมื่อเก็บลง ARP Table แล้วครั้งที่ 2 จึงสำเร็จ',
+              'สาย LAN ยังไม่ร้อนพอ ต้องส่งข้อมูลอุ่นเครื่องก่อนเสมอ'
+            ],
+            answer: 'แพ็กเก็ตแรกหมดเวลารอระหว่างส่ง ARP Broadcast เพื่อขอ MAC ปลายทาง เมื่อเก็บลง ARP Table แล้วครั้งที่ 2 จึงสำเร็จ',
+            hint: 'ARP First-Packet Drop เป็นพฤติกรรมปกติเมื่ออุปกรณ์ยังไม่มี MAC Address ใน ARP Table'
+          }
         },
         {
           id: 'w14-s5',
           num: 6,
           title: 'สรุปแผนผังเครือข่ายสำนักงาน SOHO ครบวงจร (Logical + Physical)',
           detail: 'ตรวจสอบความสอดคล้องระหว่าง LAN 1 (สำนักงาน), LAN 2 (เซิร์ฟเวอร์), การ Routing ข้ามวง และการเข้าถึงเว็บเพจจาก PC0 ถึง Server0',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปความสอดคล้องของแผนผังเครือข่ายสำนักงาน SOHO (Logical + Physical) และผลการทดสอบสื่อสารข้ามวงระหว่าง LAN 1 และ LAN 2',
+            placeholder: 'เช่น LAN 1 (192.168.1.0/24) และ LAN 2 (192.168.2.0/24) เชื่อมผ่าน Router0 ไฟเขียวครบ PC0 ปิงและเปิดหน้าเว็บจาก Server0 สำเร็จ',
+            minLength: 18,
+            keywords: ['lan', 'router', 'switch', 'server', 'pc', '192.168', 'ping', 'pdu', 'successful', 'routing', 'soho', 'เว็บ'],
+            hint: 'สรุปวง LAN 1/LAN 2 อุปกรณ์หลักในผัง และผลการทดสอบส่ง PDU หรือเข้าหน้าเว็บ Server0 จาก PC0'
+          }
         }
       ],
       rubrics: [
@@ -1172,35 +1799,79 @@
           num: 1,
           title: 'สำรวจความเสี่ยงของพอร์ตบริการยอดนิยม (Port Security Assessment)',
           detail: 'ประเมินระดับความเสี่ยงและแนวทางป้องกันของพอร์ต 23 (Telnet), 80 (HTTP), 443 (HTTPS), 445 (SMB), 3389 (RDP) และ ICMP (Ping)',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'หมายเลขพอร์ตของโพรโทคอล Telnet ที่มีความเสี่ยงสูงเพราะส่งรหัสผ่านแบบข้อความธรรมดาไม่เข้ารหัส (Plaintext) คือพอร์ตใด?',
+            placeholder: 'พิมพ์ตัวเลขพอร์ต เช่น 80',
+            answers: ['23', 'port 23', 'tcp 23', '23/tcp'],
+            hint: 'SSH ที่เข้ารหัสปลอดภัยใช้พอร์ต 22 ส่วน Telnet ที่ไม่เข้ารหัสใช้พอร์ตถัดไป'
+          }
         },
         {
           id: 'w15-s2',
           num: 2,
           title: 'สร้าง Inbound Rules บน Windows Defender Firewall / netsh advfirewall',
           detail: 'สร้างกฎ 4 ข้อ: Allow_HTTP_80 (Allow TCP 80), Block_Insecure_Telnet (Block TCP 23), Allow_ICMPv4_Ping (Allow ICMP Echo) และ Block_SMB_External (Block TCP 445)',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากต้องการป้องกันการโจมตี Ransomware (เช่น WannaCry) ที่เจาะผ่านบริการแชร์ไฟล์ SMB จากภายนอก ควรตั้งกฎ Windows Firewall ข้อใด?',
+            options: [
+              'Inbound Rule: Allow TCP Port 23 สำหรับทุกเครื่องจากอินเทอร์เน็ต',
+              'Outbound Rule: Block TCP Port 443 เพื่อปิดเว็บ HTTPS',
+              'Inbound Rule: Block TCP Port 445'
+            ],
+            answer: 'Inbound Rule: Block TCP Port 445',
+            hint: 'บริการแชร์ไฟล์ SMB ของ Windows ทำงานบน TCP พอร์ต 445'
+          }
         },
         {
           id: 'w15-s3',
           num: 3,
           title: 'ทดสอบพอร์ตจริงด้วย PowerShell Test-NetConnection',
           detail: 'รัน Test-NetConnection 192.168.10.100 -Port 80, 23, 445, 443 เพื่ออ่านค่า TcpTestSucceeded (True/False) และแปลผลความสำเร็จของการเปิด/ปิดกั้นพอร์ต',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์ชื่อ Cmdlet ของ PowerShell ที่ใช้ทดสอบการเชื่อมต่อพอร์ตปลายทาง (เช่น ... 192.168.10.100 -Port 80)',
+            placeholder: 'พิมพ์ชื่อคำสั่ง PowerShell',
+            answers: ['test-netconnection', 'tnc', 'Test-NetConnection'],
+            hint: 'ดูรายละเอียดขั้นตอนที่ 3: คำสั่ง PowerShell ขึ้นต้นด้วย Test-Net...'
+          }
         },
         {
           id: 'w15-s4',
           num: 4,
           title: 'วิเคราะห์ Security Log Event ID 5152 (Port Scanning / DoS)',
           detail: 'วิเคราะห์เหตุการณ์แจ้งเตือน Event ID 5152 หลายหมื่นครั้งใน 1 นาทีจาก IP เดียวหลายพอร์ต (21, 22, 23, 80, 135, 445, 3389) พร้อมเสนอมาตรการ Block IP ต้นทาง',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'พบ Security Log Event ID 5152 ถูกบล็อกหลายหมื่นครั้งใน 1 นาทีจาก IP เดียวที่ยิงสุ่มหลายพอร์ต (21, 22, 23, 80, 135, 445, 3389) แสดงถึงเหตุการณ์ใด?',
+            options: [
+              'การสแกนพอร์ต (Port Scanning) เพื่อหาช่องโหว่ ควรสร้างกฎ Block IP ต้นทางดังกล่าวทันที',
+              'การอัปเดตเวลาปกติของระบบ Windows Time (NTP)',
+              'ผู้ใช้งานพิมพ์รหัสผ่าน Wi-Fi ผิด 1 ครั้ง'
+            ],
+            answer: 'การสแกนพอร์ต (Port Scanning) เพื่อหาช่องโหว่ ควรสร้างกฎ Block IP ต้นทางดังกล่าวทันที',
+            hint: 'ยิงเข้าหลายพอร์ตบริการจาก IP เดียวถี่ๆ ในเวลาสั้นคือพฤติกรรม Port Scanning'
+          }
         },
         {
           id: 'w15-s5',
           num: 5,
           title: 'เขียนผังโซนความปลอดภัย 3 โซน (Untrusted WAN / DMZ / Trusted LAN)',
           detail: 'ระบุอุปกรณ์และนโยบาย ACL ของทั้ง 3 โซน: WAN→DMZ เปิดเฉพาะ :443, ห้าม DMZ→LAN (DENY) และใช้หลัก Implicit DENY ที่ท้ายตาราง',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปนโยบายความปลอดภัยในผัง 3 โซน (WAN / DMZ / LAN) ที่คุณเขียน (ระบุอุปกรณ์ที่อยู่ใน DMZ และกฎการห้าม DMZ → LAN / Implicit DENY)',
+            placeholder: 'เช่น วาง Web Server ไว้ใน DMZ เปิด WAN→DMZ เฉพาะพอร์ต 443 ห้าม DMZ วิ่งเข้า Trusted LAN (DENY) และปิดท้ายด้วย Implicit DENY',
+            minLength: 18,
+            keywords: ['wan', 'dmz', 'lan', '443', 'deny', 'implicit', 'firewall', 'acl', 'web', 'server', 'ห้าม'],
+            hint: 'ระบุการจัดวางโซน WAN / DMZ / LAN, พอร์ตที่อนุญาต และกฎห้าม DMZ → LAN รวมถึง Implicit DENY'
+          }
         }
       ],
       rubrics: [
@@ -1250,35 +1921,79 @@
           num: 1,
           title: 'สืบค้นข้อมูลเทคนิคด้วย Search Operators (site:, filetype:, "...", -)',
           detail: 'สร้างคำค้นเจาะจง 4 โจทย์: Datasheet Cisco 2960 (.pdf), แก้ DNS Event ID 4013, ไดรเวอร์ Intel I219-V Windows 11 และผังเข้าสาย RJ-45 T568B พร้อมคัดกรองแหล่งน่าเชื่อถือ (CRAAP)',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'พิมพ์ Google Search Operator ที่ใช้จำกัดผลลัพธ์ให้ค้นหาเฉพาะเอกสารนามสกุล PDF เท่านั้น',
+            placeholder: 'เช่น xxx:pdf',
+            answers: ['filetype:pdf', 'ext:pdf'],
+            hint: 'ใช้ตัวดำเนินการ filetype: ตามด้วยนามสกุลไฟล์โดยไม่เว้นวรรค'
+          }
         },
         {
           id: 'w16-s2',
           num: 2,
           title: 'กำหนดสิทธิ์แชร์ Cloud Storage (Viewer, Commenter, Editor, Link Expiry)',
           detail: 'ตั้งค่าสิทธิ์แชร์ไฟล์ 4 ชุดบน Google Drive/OneDrive ตามหลักสิทธิ์น้อยสุด (Viewer/Commenter/Editor) และตั้งค่าความปลอดภัยลิงก์สาธารณะให้เพื่อนร่วมชั้นทดสอบเข้าถึง',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'เมื่อต้องการแชร์เอกสารบน Google Drive ให้เพื่อนร่วมทีมเสนอความคิดเห็นได้ แต่ไม่ให้แก้เนื้อหาต้นฉบับโดยตรง ควรกำหนดสิทธิ์ใด?',
+            options: [
+              'Editor (ผู้มีสิทธิ์แก้ไขโดยตรง)',
+              'Commenter (ผู้แสดงความคิดเห็น)',
+              'Owner (โอนความเป็นเจ้าของไฟล์)'
+            ],
+            answer: 'Commenter (ผู้แสดงความคิดเห็น)',
+            hint: 'Google Drive แบ่งสิทธิ์ 3 ระดับ: Viewer (ดูอย่างเดียว), Commenter (แสดงความเห็นได้), Editor (แก้ไขได้)'
+          }
         },
         {
           id: 'w16-s3',
           num: 3,
           title: 'ออกแบบแผนสำรองข้อมูลตามกฎ 3-2-1 Backup Strategy',
           detail: 'วางแผน 3 ชุดข้อมูล (Copies), บนสื่อบันทึกต่างชนิด 2 ประเภท (เช่น NAS/External HDD + Cloud) และเก็บ 1 ชุดนอกสถานที่ (Off-site) พร้อมมาตรการเข้ารหัส/ล็อกอิน 2FA',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ในกฎการสำรองข้อมูล 3-2-1 Backup Strategy ตัวเลข "1" ตัวสุดท้ายหมายถึงต้องเก็บข้อมูลสำรองอย่างน้อย 1 ชุดไว้ที่ใด? (ตอบภาษาอังกฤษหรือไทย)',
+            placeholder: 'เช่น นอก... หรือ Off-...',
+            answers: ['off-site', 'offsite', 'off site', 'นอกสถานที่', 'เก็บนอกสถานที่', 'cloud', 'บนคลาวด์', 'คลาวด์'],
+            hint: '3 ชุดข้อมูล, 2 สื่อบันทึกต่างชนิด, และ 1 ชุดเก็บไว้นอกสถานที่ (Off-site / Cloud) เผื่อเหตุภัยพิบัติ'
+          }
         },
         {
           id: 'w16-s4',
           num: 4,
           title: 'วิเคราะห์กรณีศึกษาฟื้นฟูข้อมูลหลังถูก Ransomware (.locked)',
           detail: 'อธิบายเหตุผลที่ไม่ควรจ่ายค่าไถ่ และลำดับขั้นตอนตัดเน็ต กักกันเครื่อง ล้างมัลแวร์ และกู้ไฟล์เวอร์ชันสะอาดจาก Cloud Backup (Version History)',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'หากเครื่องคอมพิวเตอร์ในสำนักงานติดมัลแวร์เรียกค่าไถ่ (Ransomware) จนไฟล์เปลี่ยนเป็น .locked ขั้นตอนแรกที่ควรทำทันทีคือข้อใด?',
+            options: [
+              'รีบโอนเงินจ่ายค่าไถ่ทันทีโดยยังเสียบสาย LAN ทิ้งไว้',
+              'แชร์โฟลเดอร์ที่ติดไวรัสไปยังเพื่อนร่วมงานทุกคนเพื่อช่วยกันเปิดดู',
+              'ตัดการเชื่อมต่อเครือข่าย (ถอดสาย LAN/ปิด Wi-Fi) เพื่อหยุดการแพร่กระจาย แล้วค่อยกู้ไฟล์สะอาดจาก Backup หลังล้างเครื่อง'
+            ],
+            answer: 'ตัดการเชื่อมต่อเครือข่าย (ถอดสาย LAN/ปิด Wi-Fi) เพื่อหยุดการแพร่กระจาย แล้วค่อยกู้ไฟล์สะอาดจาก Backup หลังล้างเครื่อง',
+            hint: 'หลักรับมือ Ransomware: กักกันตัดเน็ตทันที ห้ามจ่ายค่าไถ่ และกู้ข้อมูลจาก Backup/Version History ที่สะอาด'
+          }
         },
         {
           id: 'w16-s5',
           num: 5,
           title: 'เขียนผังเปรียบเทียบบริการ Cloud: IaaS / PaaS / SaaS',
           detail: 'จำแนกส่วนที่ผู้ให้บริการ (CSP) ดูแลเทียบกับส่วนที่ผู้ใช้ดูแลเอง พร้อมยกตัวอย่างบริการจริงของ IaaS, PaaS และ SaaS',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'สรุปความแตกต่างของบริการ Cloud ทั้ง 3 รูปแบบ (IaaS, PaaS, SaaS) จากผังที่คุณเขียน พร้อมยกตัวอย่างบริการจริงอย่างน้อย 2 รูปแบบ',
+            placeholder: 'เช่น IaaS (AWS EC2) ผู้ใช้ดูแล OS เอง, PaaS (Firebase/Heroku) ผู้ใช้ดูแลเฉพาะแอป, SaaS (Google Workspace/Drive) พร้อมใช้ทันที',
+            minLength: 18,
+            keywords: ['iaas', 'paas', 'saas', 'cloud', 'csp', 'aws', 'azure', 'google', 'drive', 'workspace', 'office', 'ผู้ให้บริการ'],
+            hint: 'เปรียบเทียบบทบาทผู้ให้บริการกับผู้ใช้ของ IaaS, PaaS, SaaS พร้อมยกตัวอย่างบริการจริงประกอบ'
+          }
         }
       ],
       rubrics: [
@@ -1328,35 +2043,80 @@
           num: 1,
           title: 'บันทึกข้อเสนอโครงงานมินิโปรเจกต์ (Project Proposal Spec)',
           detail: 'ระบุชื่อโครงงาน ขอบเขตแผนกที่ให้บริการ ช่วงหมายเลข IP/Subnetting ที่จัดสรร บริการที่ติดตั้ง (DHCP, DNS, File Share) และระบบความปลอดภัยที่กำหนด',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกสรุปข้อเสนอโครงงานมินิโปรเจกต์ของกลุ่ม (ระบุชื่อโครงงาน/แผนก, ช่วง IP Subnetting และบริการที่ติดตั้ง เช่น DHCP/DNS/File Share/Firewall)',
+            placeholder: 'เช่น โครงงานเครือข่ายสำนักงาน 4 แผนก ใช้วง 192.168.10.0/26 ติดตั้ง DHCP, DNS, แชร์ไฟล์ NTFS และตั้งกฎ Firewall บล็อกพอร์ต 23/445',
+            minLength: 20,
+            keywords: ['โครงงาน', 'ip', 'subnet', 'dhcp', 'dns', 'firewall', 'share', 'ntfs', 'แผนก', '192.168', '10.', 'switch', 'router'],
+            hint: 'สรุปรายละเอียดโครงงานของคุณ: ขอบเขตแผนก, ช่วง IP/Subnet และบริการเครือข่ายที่ติดตั้ง'
+          }
         },
         {
           id: 'w17-s2',
           num: 2,
           title: 'ทดสอบระบบโครงงานครบ 5 รายการ Testing Rubrics',
           detail: 'ทดสอบและบันทึกผล Pass/Fail ทั้ง 5 จุด: (1) เข้าหัวสาย/สัญญาณกายภาพ, (2) แจกจ่าย IP จาก DHCP, (3) แปลงชื่อด้วย DNS, (4) แชร์ไฟล์และสิทธิ์ NTFS, (5) ป้องกันภัยด้วย Firewall Rules',
-          points: '2.5 คะแนน'
+          points: '2.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'ในการตรวจรับระบบมินิโปรเจกต์ตาม Testing Rubrics ทั้ง 5 ข้อ หากทดสอบ nslookup ผ่านแต่เข้าโฟลเดอร์แชร์แล้วถูกปฏิเสธสิทธิ์ ต้องตรวจสอบ Rubric ข้อใด?',
+            options: [
+              'ข้อที่ 4: การแชร์ไฟล์และสิทธิ์ NTFS / Share Permissions',
+              'ข้อที่ 1: การเข้าหัวสาย UTP RJ-45 กายภาพ',
+              'ข้อที่ 2: การแจกจ่าย IP จาก DHCP Scope'
+            ],
+            answer: 'ข้อที่ 4: การแชร์ไฟล์และสิทธิ์ NTFS / Share Permissions',
+            hint: 'ระบบสาย, DHCP และ DNS ทำงานผ่านแล้ว จุดที่ขัดข้องคือการแชร์ไฟล์และสิทธิ์ NTFS (Rubric ข้อที่ 4)'
+          }
         },
         {
           id: 'w17-s3',
           num: 3,
           title: 'สรุปสาระสำคัญ พ.ร.บ.คอมพิวเตอร์ฯ พ.ศ. 2560 (มาตรา 5, 7, 9–10, 11)',
           detail: 'ระบุพฤติกรรมความผิด บทลงโทษ และแนวทางป้องกันตามจรรยาบรรณวิชาชีพของมาตรา 5, 7, 9–10 และ 11',
-          points: '2.0 คะแนน'
+          points: '2.0 คะแนน',
+          verify: {
+            type: 'answer',
+            prompt: 'ตาม พ.ร.บ.ว่าด้วยการกระทำความผิดเกี่ยวกับคอมพิวเตอร์ พ.ศ. 2560 การเข้าถึง "ระบบคอมพิวเตอร์" ที่มีมาตรการป้องกันโดยมิชอบ เป็นความผิดตามมาตราใด?',
+            placeholder: 'พิมพ์เลขมาตรา เช่น 14',
+            answers: ['5', 'มาตรา 5', 'ม.5', 'ม. 5'],
+            hint: 'มาตราแรกของหมวดความผิดต่อระบบคอมพิวเตอร์: มาตรา 5 (ระบบ) และมาตรา 7 (ข้อมูล)'
+          }
         },
         {
           id: 'w17-s4',
           num: 4,
           title: 'วิเคราะห์กรณีศึกษาจรรยาบรรณ Admin เปิดดูและคัดลอกไฟล์เงินเดือน',
           detail: 'ประเมินความผิดทางจรรยาบรรณ (Privacy/Property ตาม PAPA) และกฎหมายคอมพิวเตอร์ พร้อมเสนอแนวทางปฏิบัติที่ถูกต้องของผู้ดูแลระบบที่มีสิทธิ์ Administrator',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'choice',
+            prompt: 'กรณีศึกษา: ผู้ดูแลระบบใช้สิทธิ์ Administrator แอบเปิดดูและคัดลอกไฟล์เงินเดือนพนักงานโดยไม่มีหน้าที่เกี่ยวข้อง ผิดหลักจรรยาบรรณ PAPA และกฎหมายข้อใด?',
+            options: [
+              'ไม่ผิดเพราะผู้ดูแลระบบมีสิทธิ์เปิดดูและคัดลอกข้อมูลส่วนตัวของทุกคนในองค์กรได้เสมอ',
+              'ละเมิดความเป็นส่วนตัว (Privacy) และความเป็นเจ้าของ (Property) รวมถึงผิด พ.ร.บ.คอมพิวเตอร์ฯ ม.7 ฐานเข้าถึงข้อมูลโดยมิชอบ',
+              'ผิดเฉพาะกฎการเข้าหัวสาย T568B เท่านั้น ไม่เกี่ยวกับกฎหมายคอมพิวเตอร์'
+            ],
+            answer: 'ละเมิดความเป็นส่วนตัว (Privacy) และความเป็นเจ้าของ (Property) รวมถึงผิด พ.ร.บ.คอมพิวเตอร์ฯ ม.7 ฐานเข้าถึงข้อมูลโดยมิชอบ',
+            hint: 'แม้มีสิทธิ์ Admin แต่ต้องเคารพ Privacy/Property และไม่เข้าถึงข้อมูลที่ไม่ได้รับอนุญาต (ม.7)'
+          }
         },
         {
           id: 'w17-s5',
           num: 5,
           title: 'สรุปแผนผังการนำเสนอและส่งมอบงานโครงงาน 4 ขั้นตอน',
           detail: 'ตรวจสอบความพร้อมการส่งมอบครบ 4 ระยะ: แผนผังระบบ/รายการ IP → สาธิตระบบจริง → เล่มรายงานโครงงานฉบับสมบูรณ์ → ประเมินผลสัมฤทธิ์ปลายภาค',
-          points: '1.5 คะแนน'
+          points: '1.5 คะแนน',
+          verify: {
+            type: 'evidence',
+            prompt: 'บันทึกความพร้อมการนำเสนอและส่งมอบงานโครงงานมินิโปรเจกต์ครบ 4 ระยะ (ระบุสถานะผังระบบ/IP, การสาธิตจริง 5 จุด, เล่มรายงาน และบทบาทในกลุ่ม)',
+            placeholder: 'เช่น จัดทำผังระบบและตาราง IP ครบแล้ว ทดสอบสาธิตจริงผ่านทั้ง 5 จุด (สาย/DHCP/DNS/Share/Firewall) และจัดทำสไลด์พร้อมเล่มรายงานสมบูรณ์',
+            minLength: 18,
+            keywords: ['ผัง', 'ip', 'สาธิต', 'รายงาน', 'สไลด์', 'dhcp', 'dns', 'firewall', 'share', 'ผ่าน', 'ครบ', 'โครงงาน'],
+            hint: 'สรุปสถานะความพร้อมของผังระบบ/ตาราง IP, ผลสาธิตจริง และเล่มรายงาน/สไลด์นำเสนอโครงงาน'
+          }
         }
       ],
       rubrics: [

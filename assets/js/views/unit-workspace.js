@@ -9,8 +9,9 @@
 
   var NetLab = global.NetLab = global.NetLab || {};
 
-  /* Strictly in-memory session state for quiz answers and scores per R3 */
+  /* Strictly in-memory session state for quiz answers, scores & practice drafts per R3 */
   var worksheetStateByUnit = {};
+  var practiceDraftByUnit = {};
   var cachedLab = null;
   var activeLightbox = null;
 
@@ -101,25 +102,127 @@
     return String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
   }
 
-  function getOrderedOptions(item) {
-    var opts = Array.isArray(item.options) ? item.options.slice() : [];
-    if (opts.length <= 1) return opts;
-    var seedStr = String(item.id || '') + ':' + opts.length;
+  function deterministicShuffle(arr, seedStr) {
+    var list = Array.isArray(arr) ? arr.slice() : [];
+    if (list.length <= 1) return list;
+    var s = String(seedStr || '') + ':' + list.length;
     var hash = 2166136261;
-    for (var i = 0; i < seedStr.length; i++) {
-      hash ^= seedStr.charCodeAt(i);
+    for (var i = 0; i < s.length; i++) {
+      hash ^= s.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
     }
-    for (var j = opts.length - 1; j > 0; j--) {
+    for (var j = list.length - 1; j > 0; j--) {
       hash ^= hash << 13;
       hash ^= hash >>> 17;
       hash ^= hash << 5;
       var k = (hash >>> 0) % (j + 1);
-      var tmp = opts[j];
-      opts[j] = opts[k];
-      opts[k] = tmp;
+      var tmp = list[j];
+      list[j] = list[k];
+      list[k] = tmp;
     }
-    return opts;
+    return list;
+  }
+
+  function getOrderedOptions(item) {
+    return deterministicShuffle(item && item.options, item && item.id);
+  }
+
+  function getMatchingRightOptions(item) {
+    var pairs = Array.isArray(item && item.pairs) ? item.pairs : [];
+    var rights = pairs.map(function (p) { return p && p.right != null ? String(p.right) : ''; });
+    if (rights.length <= 1) return rights;
+    var shuffled = deterministicShuffle(rights, String(item.id || '') + ':match');
+    var allSame = true;
+    for (var i = 0; i < shuffled.length; i++) {
+      if (normalizeAnswer(shuffled[i]) !== normalizeAnswer(rights[i])) {
+        allSame = false;
+        break;
+      }
+    }
+    if (allSame) {
+      shuffled.push(shuffled.shift());
+    }
+    return shuffled;
+  }
+
+  function getInitialOrder(item) {
+    var correct = Array.isArray(item && item.correctOrder)
+      ? item.correctOrder.map(function (s) { return String(s || ''); })
+      : [];
+    if (correct.length <= 1) return correct;
+    var shuffled = deterministicShuffle(correct, String(item.id || '') + ':order');
+    var isIdentical = true;
+    for (var i = 0; i < shuffled.length; i++) {
+      if (normalizeAnswer(shuffled[i]) !== normalizeAnswer(correct[i])) {
+        isIdentical = false;
+        break;
+      }
+    }
+    if (isIdentical) {
+      var swapIdx = 1;
+      for (var m = 1; m < shuffled.length; m++) {
+        if (normalizeAnswer(shuffled[m]) !== normalizeAnswer(shuffled[0])) {
+          swapIdx = m;
+          break;
+        }
+      }
+      var tmp = shuffled[0];
+      shuffled[0] = shuffled[swapIdx];
+      shuffled[swapIdx] = tmp;
+    }
+    return shuffled;
+  }
+
+  function getQuizTypeMeta(item) {
+    var type = item && item.type ? String(item.type) : 'input';
+    if (type === 'choice') return { label: 'เลือกตอบ', cls: 'quiz-type-choice' };
+    if (type === 'matching') return { label: 'จับคู่', cls: 'quiz-type-matching' };
+    if (type === 'ordering') return { label: 'เรียงลำดับ', cls: 'quiz-type-ordering' };
+    if (type === 'classify') return { label: 'จัดหมวดหมู่', cls: 'quiz-type-classify' };
+    if (type === 'analysis') return { label: 'วิเคราะห์กรณีศึกษา', cls: 'quiz-type-analysis' };
+    return { label: 'เติมคำสั้น', cls: 'quiz-type-input' };
+  }
+
+  function isRepeatedSingleChar(str) {
+    var compact = String(str || '').replace(/\s+/g, '');
+    if (compact.length < 4) return false;
+    return /^(.)\1+$/.test(compact);
+  }
+
+  function evaluateAnalysis(item, text) {
+    var raw = String(text || '').trim();
+    var minLen = Number(item && item.minLength) || 20;
+    var lenOk = raw.length >= minLen && !isRepeatedSingleChar(raw);
+    var lower = raw.toLowerCase();
+    var concepts = Array.isArray(item && item.rubricConcepts) ? item.rubricConcepts : [];
+    var matchedCount = 0;
+    var results = concepts.map(function (c) {
+      var kws = Array.isArray(c && c.keywords) ? c.keywords : [];
+      var hit = false;
+      for (var i = 0; i < kws.length; i++) {
+        var kw = String(kws[i] || '').trim().toLowerCase();
+        if (kw && lower.indexOf(kw) !== -1) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) matchedCount += 1;
+      return { label: (c && c.label) || '', matched: hit };
+    });
+    var required = typeof (item && item.requiredConcepts) === 'number'
+      ? item.requiredConcepts
+      : (concepts.length <= 1 ? concepts.length : Math.min(2, concepts.length));
+    return {
+      passed: Boolean(lenOk && matchedCount >= required),
+      lenOk: lenOk,
+      repeated: isRepeatedSingleChar(raw),
+      length: raw.length,
+      minLength: minLen,
+      matchedCount: matchedCount,
+      required: required,
+      totalConcepts: concepts.length,
+      results: results
+    };
   }
 
   function renderTableHtml(table, tableClass) {
@@ -776,6 +879,44 @@
   }
 
   function isItemCorrect(item, userVal) {
+    if (!item) return false;
+    var type = item.type || 'input';
+
+    if (type === 'matching') {
+      var pairs = Array.isArray(item.pairs) ? item.pairs : [];
+      if (!pairs.length || !userVal || typeof userVal !== 'object' || Array.isArray(userVal)) return false;
+      for (var m = 0; m < pairs.length; m++) {
+        var chosenRight = normalizeAnswer(userVal[m]);
+        var expectedRight = normalizeAnswer(pairs[m] && pairs[m].right);
+        if (!chosenRight || chosenRight !== expectedRight) return false;
+      }
+      return true;
+    }
+
+    if (type === 'ordering') {
+      var correctOrder = Array.isArray(item.correctOrder) ? item.correctOrder : [];
+      if (!correctOrder.length || !Array.isArray(userVal) || userVal.length !== correctOrder.length) return false;
+      for (var o = 0; o < correctOrder.length; o++) {
+        if (normalizeAnswer(userVal[o]) !== normalizeAnswer(correctOrder[o])) return false;
+      }
+      return true;
+    }
+
+    if (type === 'classify') {
+      var cases = Array.isArray(item.cases) ? item.cases : [];
+      if (!cases.length || !userVal || typeof userVal !== 'object' || Array.isArray(userVal)) return false;
+      for (var c = 0; c < cases.length; c++) {
+        var chosenCat = normalizeAnswer(userVal[c]);
+        var expectedCat = normalizeAnswer(cases[c] && cases[c].category);
+        if (!chosenCat || chosenCat !== expectedCat) return false;
+      }
+      return true;
+    }
+
+    if (type === 'analysis') {
+      return evaluateAnalysis(item, userVal).passed;
+    }
+
     var normUser = normalizeAnswer(userVal);
     if (!normUser) return false;
     var candidates = [item.answer].concat(Array.isArray(item.acceptedAnswers) ? item.acceptedAnswers : []);
@@ -868,6 +1009,31 @@
     }
     bodyEl.addEventListener('click', goToStudySection);
 
+    function renderOrderingListHtml(item, currentOrder, showRowMarks) {
+      return currentOrder
+        .map(function (stepText, oIdx) {
+          var rowCls = '';
+          var markHtml = '';
+          if (showRowMarks) {
+            var rowOk = normalizeAnswer(stepText) === normalizeAnswer(item.correctOrder[oIdx]);
+            rowCls = rowOk ? ' is-row-ok' : ' is-row-wrong';
+            markHtml = '<span class="quiz-row-mark" aria-hidden="true">' + (rowOk ? '✓' : '✗') + '</span>';
+          }
+          return (
+            '<div class="quiz-order-row' + rowCls + '">' +
+            '  <span class="quiz-order-pos">' + (oIdx + 1) + '</span>' +
+            '  <span class="quiz-order-text">' + esc(stepText) + '</span>' +
+            '  <div class="quiz-order-btns">' +
+            markHtml +
+            '    <button type="button" class="quiz-order-btn" data-quiz-order-move="' + esc(item.id) + '" data-order-idx="' + oIdx + '" data-order-dir="-1" aria-label="เลื่อนลำดับที่ ' + (oIdx + 1) + ' ขึ้น"' + (oIdx === 0 ? ' disabled' : '') + '>▲</button>' +
+            '    <button type="button" class="quiz-order-btn" data-quiz-order-move="' + esc(item.id) + '" data-order-idx="' + oIdx + '" data-order-dir="1" aria-label="เลื่อนลำดับที่ ' + (oIdx + 1) + ' ลง"' + (oIdx === currentOrder.length - 1 ? ' disabled' : '') + '>▼</button>' +
+            '  </div>' +
+            '</div>'
+          );
+        })
+        .join('');
+    }
+
     function renderWorksheet() {
       if (!quizEl) return;
       var items = Array.isArray(worksheet.items) ? worksheet.items : [];
@@ -897,16 +1063,19 @@
 
       var itemsHtml = items
         .map(function (item, idx) {
-          var savedVal = state.answers[item.id] || '';
+          var itemType = item.type || 'input';
+          var typeMeta = getQuizTypeMeta(item);
+          var savedVal = state.answers[item.id];
           var inputHtml = '';
 
-          if (item.type === 'choice' && Array.isArray(item.options)) {
+          if (itemType === 'choice' && Array.isArray(item.options)) {
+            var choiceVal = typeof savedVal === 'string' ? savedVal : '';
             var displayOptions = getOrderedOptions(item);
             inputHtml =
               '<div class="quiz-options">' +
               displayOptions
                 .map(function (opt) {
-                  var checkedAttr = savedVal === opt ? ' checked' : '';
+                  var checkedAttr = choiceVal === opt ? ' checked' : '';
                   return (
                     '<label class="quiz-option">' +
                     '  <input type="radio" name="q-' + esc(item.id) + '" value="' + esc(opt) + '" data-quiz-choice="' + esc(item.id) + '"' + checkedAttr + ' />' +
@@ -916,33 +1085,186 @@
                 })
                 .join('') +
               '</div>';
+          } else if (itemType === 'matching' && Array.isArray(item.pairs)) {
+            var matchObj = (savedVal && typeof savedVal === 'object' && !Array.isArray(savedVal)) ? savedVal : {};
+            var rightOptions = getMatchingRightOptions(item);
+            inputHtml =
+              '<div class="quiz-matching-list">' +
+              item.pairs
+                .map(function (pair, pIdx) {
+                  var selVal = typeof matchObj[pIdx] === 'string' ? matchObj[pIdx] : '';
+                  var rowCls = '';
+                  var markHtml = '';
+                  if (state.checked) {
+                    var rowOk = Boolean(selVal) && normalizeAnswer(selVal) === normalizeAnswer(pair.right);
+                    rowCls = rowOk ? ' is-row-ok' : ' is-row-wrong';
+                    markHtml = '<span class="quiz-row-mark" aria-hidden="true">' + (rowOk ? '✓' : '✗') + '</span>';
+                  }
+                  var optsHtml = '<option value="">-- เลือกคู่ที่ตรงกัน --</option>' +
+                    rightOptions
+                      .map(function (optText) {
+                        var isSel = selVal === optText ? ' selected' : '';
+                        return '<option value="' + esc(optText) + '"' + isSel + '>' + esc(optText) + '</option>';
+                      })
+                      .join('');
+                  return (
+                    '<div class="quiz-match-row' + rowCls + '">' +
+                    '  <div class="quiz-match-left">' +
+                    '    <span class="quiz-match-index">' + (pIdx + 1) + '</span>' +
+                    '    <span class="quiz-match-label">' + esc(pair.left) + '</span>' +
+                    '  </div>' +
+                    '  <div class="quiz-match-control">' +
+                    '    <select class="form-select quiz-match-select" data-quiz-match="' + esc(item.id) + '" data-match-idx="' + pIdx + '" aria-label="จับคู่สำหรับ ' + esc(pair.left) + '">' +
+                    optsHtml +
+                    '    </select>' +
+                    markHtml +
+                    '  </div>' +
+                    '</div>'
+                  );
+                })
+                .join('') +
+              '</div>';
+          } else if (itemType === 'ordering' && Array.isArray(item.correctOrder)) {
+            if (!Array.isArray(state.answers[item.id]) || state.answers[item.id].length !== item.correctOrder.length) {
+              state.answers[item.id] = getInitialOrder(item);
+            }
+            var currentOrder = state.answers[item.id];
+            inputHtml =
+              '<div class="quiz-ordering-list" data-ordering-list="' + esc(item.id) + '">' +
+              renderOrderingListHtml(item, currentOrder, state.checked) +
+              '</div>';
+          } else if (itemType === 'classify' && Array.isArray(item.cases) && Array.isArray(item.categories)) {
+            var clsObj = (savedVal && typeof savedVal === 'object' && !Array.isArray(savedVal)) ? savedVal : {};
+            inputHtml =
+              '<div class="quiz-classify-list">' +
+              item.cases
+                .map(function (cObj, cIdx) {
+                  var selectedCat = typeof clsObj[cIdx] === 'string' ? clsObj[cIdx] : '';
+                  var rowCls = '';
+                  var markHtml = '';
+                  if (state.checked) {
+                    var rowOk = Boolean(selectedCat) && normalizeAnswer(selectedCat) === normalizeAnswer(cObj.category);
+                    rowCls = rowOk ? ' is-row-ok' : ' is-row-wrong';
+                    markHtml = '<span class="quiz-row-mark" aria-hidden="true">' + (rowOk ? '✓' : '✗') + '</span>';
+                  }
+                  var chipsHtml = item.categories
+                    .map(function (cat) {
+                      var isSel = selectedCat === cat;
+                      return (
+                        '<button type="button" class="quiz-cat-chip' + (isSel ? ' is-selected' : '') + '"' +
+                        ' data-quiz-classify="' + esc(item.id) + '" data-case-idx="' + cIdx + '" data-cat="' + esc(cat) + '"' +
+                        ' aria-pressed="' + (isSel ? 'true' : 'false') + '">' + esc(cat) + '</button>'
+                      );
+                    })
+                    .join('');
+                  return (
+                    '<div class="quiz-classify-row' + rowCls + '">' +
+                    '  <div class="quiz-classify-case">' +
+                    '    <span class="quiz-classify-text">' + esc(cObj.text) + '</span>' +
+                    markHtml +
+                    '  </div>' +
+                    '  <div class="quiz-cat-chips" role="group" aria-label="เลือกหมวดหมู่สำหรับ ' + esc(cObj.text) + '">' + chipsHtml + '</div>' +
+                    '</div>'
+                  );
+                })
+                .join('') +
+              '</div>';
+          } else if (itemType === 'analysis') {
+            var analysisText = typeof savedVal === 'string' ? savedVal : '';
+            var minLen = Number(item.minLength) || 20;
+            var curLen = analysisText.trim().length;
+            inputHtml =
+              '<div class="quiz-analysis-wrap">' +
+              '  <textarea class="quiz-textarea" rows="3" data-quiz-analysis="' + esc(item.id) + '"' +
+              ' placeholder="' + esc(item.placeholder || 'พิมพ์คำตอบเชิงวิเคราะห์พร้อมเหตุผลทางเทคนิคประกอบ...') + '"' +
+              ' aria-label="คำตอบวิเคราะห์ข้อที่ ' + (idx + 1) + '">' + esc(analysisText) + '</textarea>' +
+              '  <div class="quiz-analysis-meta">' +
+              '    <span data-analysis-charcount="' + esc(item.id) + '">พิมพ์แล้ว ' + curLen + ' / อย่างน้อย ' + minLen + ' ตัวอักษร</span>' +
+              '  </div>' +
+              '</div>';
           } else {
+            var textVal = typeof savedVal === 'string' ? savedVal : '';
             inputHtml =
               '<input type="text" class="quiz-input" data-quiz-input="' + esc(item.id) + '"' +
-              ' placeholder="พิมพ์คำตอบที่นี่ (เช่น ตัวเลข, IPv6 ย่อ, ชื่อคำสั่ง CLI)"' +
-              ' value="' + esc(savedVal) + '" aria-label="คำตอบข้อที่ ' + (idx + 1) + '" />';
+              ' placeholder="' + esc(item.placeholder || 'พิมพ์คำตอบที่นี่...') + '"' +
+              ' value="' + esc(textVal) + '" aria-label="คำตอบข้อที่ ' + (idx + 1) + '" />';
           }
 
           var feedbackHtml = '';
           if (state.checked) {
-            var ok = isItemCorrect(item, savedVal);
+            var ok = isItemCorrect(item, state.answers[item.id]);
+            var headerText = '';
+            var extraFeedbackHtml = '';
+
+            if (itemType === 'analysis') {
+              var evalRes = evaluateAnalysis(item, state.answers[item.id]);
+              headerText = ok
+                ? 'ผ่านเกณฑ์วิเคราะห์ (+' + esc(item.points) + ' คะแนน — ครบ ' + evalRes.matchedCount + '/' + evalRes.totalConcepts + ' ประเด็นหลัก)'
+                : 'ยังไม่ครบเกณฑ์วิเคราะห์ (ความยาว ' + evalRes.length + '/' + evalRes.minLength + ' ตัวอักษร, พบ ' + evalRes.matchedCount + ' จากอย่างน้อย ' + evalRes.required + ' ประเด็นหลัก)';
+              var rubricListHtml = evalRes.results.length
+                ? '<ul class="quiz-analysis-rubric">' +
+                  evalRes.results.map(function (r) {
+                    return '<li class="' + (r.matched ? 'is-hit' : 'is-miss') + '">' +
+                      (r.matched ? '✓ พบประเด็น: ' : '○ ควรเพิ่มประเด็น: ') + esc(r.label) + '</li>';
+                  }).join('') +
+                  '</ul>'
+                : '';
+              var sampleHtml = item.sampleAnswer
+                ? '<div class="quiz-sample-answer">' +
+                  '  <div class="quiz-sample-answer-title">แนวคำตอบตัวอย่าง (Model Answer)</div>' +
+                  '  <div>' + esc(item.sampleAnswer) + '</div>' +
+                  '</div>'
+                : '';
+              extraFeedbackHtml = rubricListHtml + sampleHtml;
+            } else if (ok) {
+              headerText = 'ถูกต้อง (+' + esc(item.points) + ' คะแนน)';
+            } else if (itemType === 'matching' && Array.isArray(item.pairs)) {
+              headerText = 'ยังไม่ถูกต้อง — คู่คำตอบที่ถูกต้อง:';
+              extraFeedbackHtml =
+                '<ul class="quiz-answer-list">' +
+                item.pairs.map(function (p) {
+                  return '<li><strong>' + esc(p.left) + '</strong> → ' + esc(p.right) + '</li>';
+                }).join('') +
+                '</ul>';
+            } else if (itemType === 'ordering' && Array.isArray(item.correctOrder)) {
+              headerText = 'ยังไม่ถูกต้อง — ลำดับที่ถูกต้อง:';
+              extraFeedbackHtml =
+                '<ol class="quiz-answer-list">' +
+                item.correctOrder.map(function (st) {
+                  return '<li>' + esc(st) + '</li>';
+                }).join('') +
+                '</ol>';
+            } else if (itemType === 'classify' && Array.isArray(item.cases)) {
+              headerText = 'ยังไม่ถูกต้อง — การจัดหมวดหมู่ที่ถูกต้อง:';
+              extraFeedbackHtml =
+                '<ul class="quiz-answer-list">' +
+                item.cases.map(function (c) {
+                  return '<li>' + esc(c.text) + ' → <strong>' + esc(c.category) + '</strong></li>';
+                }).join('') +
+                '</ul>';
+            } else {
+              headerText = 'ยังไม่ถูกต้อง — เฉลย: ' + esc(item.answer);
+            }
+
             feedbackHtml =
               '<div class="quiz-feedback ' + (ok ? 'is-correct' : 'is-wrong') + '" data-testid="quiz-feedback-' + esc(item.id) + '">' +
               '  <div style="display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px;">' +
               icon(ok ? 'check-circle' : 'x-circle', 'nl-icon-sm') +
-              '    <span>' + (ok
-                ? 'ถูกต้อง (+' + esc(item.points) + ' คะแนน)'
-                : 'ยังไม่ถูกต้อง — เฉลย: ' + esc(item.answer)) + '</span>' +
+              '    <span>' + headerText + '</span>' +
               '  </div>' +
-              '  <div><strong>คำอธิบาย:</strong> ' + esc(item.explanation) + '</div>' +
+              extraFeedbackHtml +
+              (item.explanation ? '  <div class="quiz-explanation"><strong>คำอธิบาย:</strong> ' + esc(item.explanation) + '</div>' : '') +
               '</div>';
           }
 
           return (
-            '<div class="quiz-item" data-quiz-item="' + esc(item.id) + '">' +
+            '<div class="quiz-item" data-quiz-item="' + esc(item.id) + '" data-quiz-type="' + esc(itemType) + '">' +
             '  <div class="quiz-prompt-row">' +
             '    <p><strong>ข้อที่ ' + (idx + 1) + '.</strong> ' + esc(item.prompt) + '</p>' +
-            '    <span class="badge">' + esc(item.points) + ' คะแนน</span>' +
+            '    <div class="quiz-meta-badges">' +
+            '      <span class="badge quiz-type-badge ' + esc(typeMeta.cls) + '">' + esc(typeMeta.label) + '</span>' +
+            '      <span class="badge">' + esc(item.points) + ' คะแนน</span>' +
+            '    </div>' +
             '  </div>' +
             inputHtml +
             feedbackHtml +
@@ -983,12 +1305,34 @@
       }
     }
 
+    function findWorksheetItem(itemId) {
+      var list = Array.isArray(worksheet.items) ? worksheet.items : [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === itemId) return list[i];
+      }
+      return null;
+    }
+
     function handleInput(evt) {
       var target = evt.target;
       if (!target) return;
       var inputId = target.getAttribute('data-quiz-input');
       if (inputId) {
         state.answers[inputId] = target.value;
+        return;
+      }
+      var analysisId = target.getAttribute('data-quiz-analysis');
+      if (analysisId) {
+        state.answers[analysisId] = target.value;
+        var item = findWorksheetItem(analysisId);
+        var minLen = Number(item && item.minLength) || 20;
+        var counters = quizEl.querySelectorAll('[data-analysis-charcount]');
+        for (var i = 0; i < counters.length; i++) {
+          if (counters[i].getAttribute('data-analysis-charcount') === analysisId) {
+            counters[i].textContent = 'พิมพ์แล้ว ' + target.value.trim().length + ' / อย่างน้อย ' + minLen + ' ตัวอักษร';
+            break;
+          }
+        }
       }
     }
 
@@ -998,12 +1342,93 @@
       var choiceId = target.getAttribute('data-quiz-choice');
       if (choiceId) {
         state.answers[choiceId] = target.value;
+        return;
+      }
+      var matchId = target.getAttribute('data-quiz-match');
+      if (matchId) {
+        var mIdx = target.getAttribute('data-match-idx');
+        if (!state.answers[matchId] || typeof state.answers[matchId] !== 'object' || Array.isArray(state.answers[matchId])) {
+          state.answers[matchId] = {};
+        }
+        state.answers[matchId][mIdx] = target.value;
       }
     }
 
     function handleClick(evt) {
       var target = evt.target;
       if (!target || !target.closest) return;
+
+      var orderBtn = target.closest('[data-quiz-order-move]');
+      if (orderBtn) {
+        var orderId = orderBtn.getAttribute('data-quiz-order-move');
+        var oIdx = parseInt(orderBtn.getAttribute('data-order-idx'), 10);
+        var dir = parseInt(orderBtn.getAttribute('data-order-dir'), 10);
+        var orderItem = findWorksheetItem(orderId);
+        if (orderItem && Array.isArray(orderItem.correctOrder)) {
+          if (!Array.isArray(state.answers[orderId]) || state.answers[orderId].length !== orderItem.correctOrder.length) {
+            state.answers[orderId] = getInitialOrder(orderItem);
+          }
+          var arr = state.answers[orderId].slice();
+          var nextIdx = oIdx + dir;
+          if (nextIdx >= 0 && nextIdx < arr.length) {
+            var swapTmp = arr[oIdx];
+            arr[oIdx] = arr[nextIdx];
+            arr[nextIdx] = swapTmp;
+            state.answers[orderId] = arr;
+            var orderLists = quizEl.querySelectorAll('[data-ordering-list]');
+            var updatedList = false;
+            for (var ol = 0; ol < orderLists.length; ol++) {
+              if (orderLists[ol].getAttribute('data-ordering-list') === orderId) {
+                orderLists[ol].innerHTML = renderOrderingListHtml(orderItem, arr, false);
+                updatedList = true;
+                break;
+              }
+            }
+            if (!updatedList) renderWorksheet();
+            var moveBtns = quizEl.querySelectorAll('[data-quiz-order-move]');
+            var focusTarget = null;
+            var fallbackTarget = null;
+            for (var b = 0; b < moveBtns.length; b++) {
+              var btn = moveBtns[b];
+              if (btn.getAttribute('data-quiz-order-move') === orderId &&
+                parseInt(btn.getAttribute('data-order-idx'), 10) === nextIdx) {
+                var btnDir = parseInt(btn.getAttribute('data-order-dir'), 10);
+                if (btnDir === dir && !btn.disabled) {
+                  focusTarget = btn;
+                  break;
+                }
+                if (!btn.disabled) fallbackTarget = btn;
+              }
+            }
+            var toFocus = focusTarget || fallbackTarget;
+            if (toFocus && typeof toFocus.focus === 'function') {
+              toFocus.focus();
+            }
+          }
+        }
+        return;
+      }
+
+      var classifyBtn = target.closest('[data-quiz-classify]');
+      if (classifyBtn) {
+        var classifyId = classifyBtn.getAttribute('data-quiz-classify');
+        var cIdx = classifyBtn.getAttribute('data-case-idx');
+        var catVal = classifyBtn.getAttribute('data-cat');
+        if (!state.answers[classifyId] || typeof state.answers[classifyId] !== 'object' || Array.isArray(state.answers[classifyId])) {
+          state.answers[classifyId] = {};
+        }
+        state.answers[classifyId][cIdx] = catVal;
+        var chips = quizEl.querySelectorAll('[data-quiz-classify]');
+        for (var ch = 0; ch < chips.length; ch++) {
+          if (chips[ch].getAttribute('data-quiz-classify') === classifyId &&
+            chips[ch].getAttribute('data-case-idx') === cIdx) {
+            var isNowSelected = chips[ch].getAttribute('data-cat') === catVal;
+            chips[ch].classList.toggle('is-selected', isNowSelected);
+            chips[ch].setAttribute('aria-pressed', isNowSelected ? 'true' : 'false');
+          }
+        }
+        return;
+      }
 
       if (target.closest('[data-testid="check-worksheet-btn"]')) {
         state.checked = true;
@@ -1055,8 +1480,113 @@
   }
 
   /* ======================================================================
-     Mode 4: Lab Practice & Rubric (Supplementary Pillar from แผนปฏิบัติ)
+     Mode 4: Lab Practice & Rubric (System-Verified Step Gate)
      ====================================================================== */
+  function getPracticeDraftStore(unitId) {
+    if (!practiceDraftByUnit[unitId]) {
+      practiceDraftByUnit[unitId] = {
+        values: {},
+        feedback: {},
+        notes: {}
+      };
+    }
+    return practiceDraftByUnit[unitId];
+  }
+
+  function getStepVerifySpec(step) {
+    if (step && step.verify && typeof step.verify === 'object') {
+      return step.verify;
+    }
+    return {
+      type: 'evidence',
+      prompt: 'สรุปผลการลงมือปฏิบัติหรือบันทึกหลักฐานจากขั้นตอน "' + ((step && step.title) || '') + '" อย่างน้อย 15 ตัวอักษร',
+      placeholder: 'บันทึกผลลัพธ์ ค่าที่วัดได้ หรือขั้นตอนที่ปฏิบัติสำเร็จ...',
+      minLength: 15,
+      hint: 'กรุณาพิมพ์สรุปหลักฐานการปฏิบัติงานจริงอย่างน้อย 15 ตัวอักษร เพื่อให้ระบบตรวจสอบและปลดล็อกขั้นตอน'
+    };
+  }
+
+  function evaluatePracticeVerify(spec, rawVal) {
+    var type = spec && spec.type ? String(spec.type) : 'evidence';
+    var val = String(rawVal == null ? '' : rawVal);
+    var hintSuffix = spec && spec.hint ? ' คำแนะนำ: ' + spec.hint : '';
+
+    if (type === 'choice') {
+      var selected = normalizeAnswer(val);
+      if (!selected) {
+        return { ok: false, message: 'กรุณาเลือกคำตอบตรวจสอบก่อนกดยืนยัน' + hintSuffix };
+      }
+      var acceptedChoices = [];
+      if (spec.answer != null) acceptedChoices.push(spec.answer);
+      if (Array.isArray(spec.answers)) acceptedChoices = acceptedChoices.concat(spec.answers);
+      for (var c = 0; c < acceptedChoices.length; c++) {
+        if (normalizeAnswer(acceptedChoices[c]) === selected) {
+          return { ok: true, message: '✓ ระบบตรวจสอบหลักฐานผ่านแล้ว' };
+        }
+      }
+      return { ok: false, message: 'คำตอบยังไม่ถูกต้อง ยังไม่สามารถปลดล็อกขั้นตอนนี้ได้' + hintSuffix };
+    }
+
+    if (type === 'answer') {
+      var norm = normalizeAnswer(val);
+      if (!norm) {
+        return { ok: false, message: 'กรุณาพิมพ์คำตอบหรือหลักฐานที่ตรวจพบก่อนกดตรวจสอบ' + hintSuffix };
+      }
+      var exactList = [];
+      if (Array.isArray(spec.answers)) exactList = exactList.concat(spec.answers);
+      if (spec.answer != null) exactList.push(spec.answer);
+      if (Array.isArray(spec.acceptedAnswers)) exactList = exactList.concat(spec.acceptedAnswers);
+      for (var a = 0; a < exactList.length; a++) {
+        if (normalizeAnswer(exactList[a]) === norm) {
+          return { ok: true, message: '✓ ระบบตรวจสอบหลักฐานผ่านแล้ว' };
+        }
+      }
+      if (Array.isArray(spec.contains) && spec.contains.length) {
+        for (var k = 0; k < spec.contains.length; k++) {
+          var token = normalizeAnswer(spec.contains[k]);
+          if (token && norm.indexOf(token) !== -1) {
+            return { ok: true, message: '✓ ระบบตรวจสอบหลักฐานผ่านแล้ว' };
+          }
+        }
+      }
+      return { ok: false, message: 'หลักฐานหรือคำตอบยังไม่ตรงตามเกณฑ์ที่กำหนด ยังไม่ปลดล็อกขั้นตอนนี้' + hintSuffix };
+    }
+
+    /* Default: type === 'evidence' */
+    var trimmed = val.trim();
+    var minLen = Number(spec && spec.minLength) || 15;
+    if (!trimmed) {
+      return { ok: false, message: 'กรุณาบันทึกหลักฐานหรือสรุปผลการปฏิบัติจริงก่อนกดตรวจสอบ' + hintSuffix };
+    }
+    if (isRepeatedSingleChar(trimmed)) {
+      return { ok: false, message: 'ข้อความซ้ำตัวอักษรเดิมไม่สามารถใช้เป็นหลักฐานได้ กรุณาบันทึกผลการปฏิบัติจริง' + hintSuffix };
+    }
+    if (trimmed.length < minLen) {
+      return {
+        ok: false,
+        message: 'หลักฐานยังสั้นเกินไป (พิมพ์แล้ว ' + trimmed.length + ' / อย่างน้อย ' + minLen + ' ตัวอักษร)' + hintSuffix
+      };
+    }
+    if (Array.isArray(spec && spec.keywords) && spec.keywords.length > 0) {
+      var lower = trimmed.toLowerCase();
+      var foundKeyword = false;
+      for (var w = 0; w < spec.keywords.length; w++) {
+        var kw = String(spec.keywords[w] || '').trim().toLowerCase();
+        if (kw && lower.indexOf(kw) !== -1) {
+          foundKeyword = true;
+          break;
+        }
+      }
+      if (!foundKeyword) {
+        return {
+          ok: false,
+          message: 'ยังไม่พบคำสำคัญหรือรายละเอียดทางเทคนิคตามเกณฑ์ในบันทึกหลักฐาน' + hintSuffix
+        };
+      }
+    }
+    return { ok: true, message: '✓ ระบบตรวจสอบหลักฐานผ่านแล้ว' };
+  }
+
   function mountPracticeMode(bodyEl, unit, rootContainer) {
     var practices = NetLab.LAB_PRACTICES || {};
     var practice = practices[unit.id];
@@ -1077,6 +1607,7 @@
       .join('');
     var steps = Array.isArray(practice.steps) ? practice.steps : [];
     var rubrics = Array.isArray(practice.rubrics) ? practice.rubrics : [];
+    var draftStore = getPracticeDraftStore(unit.id);
 
     var rubricRowsHtml = rubrics
       .map(function (r) {
@@ -1119,7 +1650,7 @@
       '    <div class="practice-checklist-head">' +
       '      <div>' +
       '        <h2 class="section-title">Checklist ขั้นตอนการปฏิบัติงานหน้างาน</h2>' +
-      '        <p class="section-subtitle">ติ๊กขั้นตอนที่ลงมือปฏิบัติสำเร็จแล้ว ระบบบันทึกอัตโนมัติบนเบราว์เซอร์เครื่องนี้</p>' +
+      '        <p class="section-subtitle">ทำภารกิจตรวจสอบหลักฐานในแต่ละขั้นตอนให้ผ่าน ระบบจะปลดล็อกเครื่องหมาย ✓ และบันทึกความก้าวหน้าให้อัตโนมัติ (ไม่สามารถกดติ๊กข้ามเองได้)</p>' +
       '      </div>' +
       '      <button type="button" class="btn btn-secondary btn-sm" data-testid="practice-reset-btn">' +
       icon('refresh', 'nl-icon-sm') + '<span>ล้าง Checklist บทนี้</span>' +
@@ -1174,6 +1705,89 @@
     var calloutEl = bodyEl.querySelector('#practice-complete-callout');
     var listEl = bodyEl.querySelector('#practice-steps-list');
 
+    function findStepById(stepId) {
+      for (var i = 0; i < steps.length; i++) {
+        if (steps[i] && steps[i].id === stepId) return steps[i];
+      }
+      return null;
+    }
+
+    function renderVerifyGateHtml(step, isDone) {
+      var spec = getStepVerifySpec(step);
+      var draftVal = typeof draftStore.values[step.id] === 'string' ? draftStore.values[step.id] : '';
+      var fb = draftStore.feedback[step.id] || null;
+
+      if (isDone) {
+        var notePreview = draftStore.notes[step.id] || '';
+        return (
+          '<div class="practice-verify-box is-verified-box">' +
+          '  <div class="practice-verify-feedback is-ok" data-verify-feedback="' + esc(step.id) + '" role="status">' +
+          '    <span>✓ ระบบตรวจสอบหลักฐานผ่านแล้ว</span>' +
+          '  </div>' +
+          (notePreview
+            ? '  <div class="practice-note-preview"><strong>หลักฐานที่บันทึก:</strong> ' + esc(notePreview) + '</div>'
+            : '') +
+          '</div>'
+        );
+      }
+
+      var controlHtml = '';
+      var verifyType = spec.type || 'evidence';
+      if (verifyType === 'choice' && Array.isArray(spec.options)) {
+        var opts = getOrderedOptions({ id: step.id, options: spec.options });
+        controlHtml =
+          '<div class="quiz-options practice-verify-options">' +
+          opts.map(function (opt) {
+            var checkedAttr = draftVal === opt ? ' checked' : '';
+            return (
+              '<label class="quiz-option">' +
+              '  <input type="radio" name="pv-' + esc(step.id) + '" value="' + esc(opt) + '" data-verify-choice="' + esc(step.id) + '"' + checkedAttr + ' />' +
+              '  <span>' + esc(opt) + '</span>' +
+              '</label>'
+            );
+          }).join('') +
+          '</div>' +
+          '<div class="practice-verify-row">' +
+          '  <button type="button" class="btn btn-primary btn-sm" data-verify-submit="' + esc(step.id) + '">ตรวจหลักฐานเพื่อปลดล็อก ✓</button>' +
+          '</div>';
+      } else if (verifyType === 'answer') {
+        controlHtml =
+          '<div class="practice-verify-row">' +
+          '  <input type="text" class="quiz-input" data-verify-input="' + esc(step.id) + '"' +
+          ' placeholder="' + esc(spec.placeholder || 'พิมพ์คำตอบหรือหลักฐานที่ตรวจพบ...') + '"' +
+          ' value="' + esc(draftVal) + '" aria-label="คำตอบตรวจสอบขั้นตอนที่ ' + esc(step.num) + '" />' +
+          '  <button type="button" class="btn btn-primary btn-sm" data-verify-submit="' + esc(step.id) + '">ตรวจหลักฐานเพื่อปลดล็อก ✓</button>' +
+          '</div>';
+      } else {
+        var minLen = Number(spec.minLength) || 15;
+        var curLen = draftVal.trim().length;
+        controlHtml =
+          '<textarea class="quiz-textarea" rows="2" data-verify-evidence="' + esc(step.id) + '"' +
+          ' placeholder="' + esc(spec.placeholder || 'บันทึกหลักฐาน ค่าที่วัดได้ หรือสรุปผลการลงมือปฏิบัติ...') + '"' +
+          ' aria-label="บันทึกหลักฐานขั้นตอนที่ ' + esc(step.num) + '">' + esc(draftVal) + '</textarea>' +
+          '<div class="practice-verify-row">' +
+          '  <span class="practice-char-hint" data-verify-charcount="' + esc(step.id) + '">พิมพ์แล้ว ' + curLen + ' / อย่างน้อย ' + minLen + ' ตัวอักษร</span>' +
+          '  <button type="button" class="btn btn-primary btn-sm" data-verify-submit="' + esc(step.id) + '">ตรวจหลักฐานเพื่อปลดล็อก ✓</button>' +
+          '</div>';
+      }
+
+      var feedbackBlock =
+        '<div class="practice-verify-feedback' + (fb ? (fb.ok ? ' is-ok' : ' is-error') : '') + '" data-verify-feedback="' + esc(step.id) + '" role="status"' + (fb ? '' : ' hidden') + '>' +
+        (fb ? esc(fb.message) : '') +
+        '</div>';
+
+      return (
+        '<div class="practice-verify-box">' +
+        '  <div class="practice-verify-prompt">' +
+        icon('shield', 'nl-icon-sm') +
+        '    <span><strong>ภารกิจตรวจหลักฐาน:</strong> ' + esc(spec.prompt) + '</span>' +
+        '  </div>' +
+        controlHtml +
+        feedbackBlock +
+        '</div>'
+      );
+    }
+
     function renderChecklist() {
       var state = NetLab.progress && typeof NetLab.progress.getState === 'function'
         ? NetLab.progress.getState()
@@ -1184,7 +1798,7 @@
         : { done: 0, total: steps.length, pct: 0, allDone: false };
 
       if (progressEl) {
-        progressEl.textContent = 'ปฏิบัติครบ ' + summary.done + ' / ' + summary.total + ' ขั้นตอน (' + summary.pct + '%)';
+        progressEl.textContent = 'ระบบตรวจสอบผ่านแล้ว ' + summary.done + ' / ' + summary.total + ' ขั้นตอน (' + summary.pct + '%)';
       }
       if (fillEl) {
         fillEl.style.width = summary.pct + '%';
@@ -1193,7 +1807,7 @@
         if (summary.allDone) {
           calloutEl.hidden = false;
           calloutEl.innerHTML = icon('check-circle', 'nl-icon-sm') +
-            ' <span>ปฏิบัติครบทุกขั้นตอน (100%) แล้ว! บันทึกสถานะ <strong>✓ เรียนแล้ว</strong> บนเครื่องนี้เรียบร้อย</span>';
+            ' <span>ผ่านการตรวจสอบหลักฐานครบทุกขั้นตอน (100%) แล้ว! บันทึกสถานะ <strong>✓ เรียนแล้ว</strong> บนเครื่องนี้เรียบร้อย</span>';
         } else {
           calloutEl.hidden = true;
           calloutEl.innerHTML = '';
@@ -1203,17 +1817,25 @@
       if (listEl) {
         listEl.innerHTML = steps
           .map(function (step) {
-            var isChecked = Boolean(lessonChecklist[step.id]);
+            var isDone = Boolean(lessonChecklist[step.id]);
+            var statusPill = isDone
+              ? '<span class="badge badge-demo practice-status-badge is-verified" data-practice-status="' + esc(step.id) + '">✓ ผ่านการตรวจสอบแล้ว</span>'
+              : '<span class="badge practice-status-badge is-locked" data-practice-status="' + esc(step.id) + '">🔒 รอระบบตรวจสอบ</span>';
             return (
-              '<label class="practice-step-item' + (isChecked ? ' is-done' : '') + '">' +
-              '  <input type="checkbox" class="practice-step-checkbox" data-practice-step="' + esc(step.id) + '"' + (isChecked ? ' checked' : '') + ' />' +
-              '  <span class="practice-step-num">' + esc(step.num) + '</span>' +
-              '  <span class="practice-step-content">' +
-              '    <strong class="practice-step-title">' + esc(step.title) + '</strong>' +
-              '    <span class="practice-step-detail">' + esc(step.detail) + '</span>' +
-              '  </span>' +
-              '  <span class="badge practice-step-pts">' + esc(step.points) + '</span>' +
-              '</label>'
+              '<article class="practice-step-card' + (isDone ? ' is-done' : '') + '" data-practice-step="' + esc(step.id) + '" data-verified="' + (isDone ? 'true' : 'false') + '">' +
+              '  <div class="practice-step-header">' +
+              '    <span class="practice-step-num">' + esc(step.num) + '</span>' +
+              '    <div class="practice-step-content">' +
+              '      <strong class="practice-step-title">' + esc(step.title) + '</strong>' +
+              '      <span class="practice-step-detail">' + esc(step.detail) + '</span>' +
+              '    </div>' +
+              '    <div class="practice-step-badges">' +
+              '      <span class="badge practice-step-pts">' + esc(step.points) + '</span>' +
+              statusPill +
+              '    </div>' +
+              '  </div>' +
+              renderVerifyGateHtml(step, isDone) +
+              '</article>'
             );
           })
           .join('');
@@ -1221,21 +1843,108 @@
       syncWorkspaceProgressBadge(rootContainer, unit.id);
     }
 
+    function verifyPracticeStep(stepId) {
+      var step = findStepById(stepId);
+      if (!step) return;
+      var spec = getStepVerifySpec(step);
+      var val = typeof draftStore.values[stepId] === 'string' ? draftStore.values[stepId] : '';
+      var result = evaluatePracticeVerify(spec, val);
+
+      if (!result.ok) {
+        draftStore.feedback[stepId] = { ok: false, message: result.message };
+        var feedbackNodes = bodyEl.querySelectorAll('[data-verify-feedback]');
+        var updatedInPlace = false;
+        for (var i = 0; i < feedbackNodes.length; i++) {
+          if (feedbackNodes[i].getAttribute('data-verify-feedback') === stepId) {
+            feedbackNodes[i].hidden = false;
+            feedbackNodes[i].className = 'practice-verify-feedback is-error';
+            feedbackNodes[i].textContent = result.message;
+            updatedInPlace = true;
+            break;
+          }
+        }
+        if (!updatedInPlace) renderChecklist();
+        return;
+      }
+
+      draftStore.feedback[stepId] = { ok: true, message: result.message };
+      if ((spec.type || 'evidence') === 'evidence') {
+        draftStore.notes[stepId] = val.trim();
+      } else if (val.trim()) {
+        draftStore.notes[stepId] = val.trim();
+      }
+
+      if (NetLab.progress) {
+        if (typeof NetLab.progress.togglePracticeStep === 'function') {
+          NetLab.progress.togglePracticeStep(unit.id, stepId, true);
+        } else if (typeof NetLab.progress.toggleChecklistStep === 'function') {
+          NetLab.progress.toggleChecklistStep(unit.id, stepId, true);
+        }
+      }
+      renderChecklist();
+    }
+
+    function handleInput(evt) {
+      var target = evt.target;
+      if (!target) return;
+      var inputStepId = target.getAttribute('data-verify-input');
+      if (inputStepId) {
+        draftStore.values[inputStepId] = target.value;
+        return;
+      }
+      var evStepId = target.getAttribute('data-verify-evidence');
+      if (evStepId) {
+        draftStore.values[evStepId] = target.value;
+        var step = findStepById(evStepId);
+        var spec = getStepVerifySpec(step);
+        var minLen = Number(spec.minLength) || 15;
+        var counters = bodyEl.querySelectorAll('[data-verify-charcount]');
+        for (var i = 0; i < counters.length; i++) {
+          if (counters[i].getAttribute('data-verify-charcount') === evStepId) {
+            counters[i].textContent = 'พิมพ์แล้ว ' + target.value.trim().length + ' / อย่างน้อย ' + minLen + ' ตัวอักษร';
+            break;
+          }
+        }
+      }
+    }
+
     function handleChange(evt) {
       var target = evt.target;
       if (!target) return;
-      var stepId = target.getAttribute('data-practice-step');
-      if (!stepId) return;
-      if (NetLab.progress && typeof NetLab.progress.toggleChecklistStep === 'function') {
-        NetLab.progress.toggleChecklistStep(unit.id, stepId, Boolean(target.checked));
+      var choiceStepId = target.getAttribute('data-verify-choice');
+      if (choiceStepId) {
+        draftStore.values[choiceStepId] = target.value;
       }
-      renderChecklist();
+    }
+
+    function handleKeydown(evt) {
+      if (evt.key !== 'Enter') return;
+      var target = evt.target;
+      if (!target) return;
+      var inputStepId = target.getAttribute('data-verify-input');
+      if (inputStepId) {
+        evt.preventDefault();
+        draftStore.values[inputStepId] = target.value;
+        verifyPracticeStep(inputStepId);
+      }
     }
 
     function handleClick(evt) {
       var target = evt.target;
       if (!target || !target.closest) return;
+
+      var submitBtn = target.closest('[data-verify-submit]');
+      if (submitBtn) {
+        var stepId = submitBtn.getAttribute('data-verify-submit');
+        if (stepId) {
+          verifyPracticeStep(stepId);
+        }
+        return;
+      }
+
       if (target.closest('[data-testid="practice-reset-btn"]')) {
+        practiceDraftByUnit[unit.id] = { values: {}, feedback: {}, notes: {} };
+        draftStore = practiceDraftByUnit[unit.id];
         if (NetLab.progress && typeof NetLab.progress.resetUnitChecklist === 'function') {
           NetLab.progress.resetUnitChecklist(unit.id);
         }
@@ -1243,12 +1952,16 @@
       }
     }
 
+    bodyEl.addEventListener('input', handleInput);
     bodyEl.addEventListener('change', handleChange);
+    bodyEl.addEventListener('keydown', handleKeydown);
     bodyEl.addEventListener('click', handleClick);
     renderChecklist();
 
     return function () {
+      bodyEl.removeEventListener('input', handleInput);
       bodyEl.removeEventListener('change', handleChange);
+      bodyEl.removeEventListener('keydown', handleKeydown);
       bodyEl.removeEventListener('click', handleClick);
     };
   }

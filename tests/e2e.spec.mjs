@@ -994,7 +994,7 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     assertCleanGuards(errors, 'v2.6.0 theme & viewport matrix');
   });
 
-  test('14. R2 Lab Practice & Rubric: checklist persistence, unit/home/roadmap ✓ badges, reset, and rubric tables', async ({
+  test('14. R2 Lab Practice & Rubric (v2.7.3 System-Verified): anti-skip gate, persistence, unit/home/roadmap ✓ badges, reset, and rubric tables', async ({
     page,
   }) => {
     const errors = attachGuards(page);
@@ -1006,23 +1006,62 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     await expect(page.getByTestId('practice-panel')).toBeVisible();
 
     const checklist = page.getByTestId('practice-checklist');
-    const stepCheckboxes = checklist.locator('input[data-practice-step]');
-    const stepCount = await stepCheckboxes.count();
+    // Must have ZERO passive self-tick checkboxes
+    await expect(checklist.locator('input[type="checkbox"]')).toHaveCount(0);
+
+    const stepCards = checklist.locator('.practice-step-card[data-practice-step]');
+    const stepCount = await stepCards.count();
     expect(stepCount).toBe(5);
 
-    for (let i = 0; i < stepCount; i++) {
-      await stepCheckboxes.nth(i).check();
+    // Anti-skip check 1: submitting empty/wrong answer on w01-s1 keeps step locked
+    await checklist.locator('[data-verify-submit="w01-s1"]').click();
+    await expect(checklist.locator('[data-practice-step="w01-s1"]')).toHaveAttribute('data-verified', 'false');
+    await expect(checklist.locator('[data-verify-feedback="w01-s1"]')).toBeVisible();
+    await checklist.locator('[data-verify-input="w01-s1"]').fill('wrong_cmd');
+    await checklist.locator('[data-verify-submit="w01-s1"]').click();
+    await expect(checklist.locator('[data-practice-step="w01-s1"]')).toHaveAttribute('data-verified', 'false');
+    await expect(page.getByTestId('practice-progress')).toContainText('0 / 5 ขั้นตอน (0%)');
+
+    // Anti-skip check 2: repeated single-char spam on evidence step w01-s5 is rejected
+    await checklist.locator('[data-verify-evidence="w01-s5"]').fill('aaaaaaaaaaaaaaaaaaaaaaaaa');
+    await checklist.locator('[data-verify-submit="w01-s5"]').click();
+    await expect(checklist.locator('[data-practice-step="w01-s5"]')).toHaveAttribute('data-verified', 'false');
+    await expect(checklist.locator('[data-verify-feedback="w01-s5"]')).toContainText('ข้อความซ้ำ');
+
+    // Now verify all 5 steps legitimately through the UI
+    const stepsData = await page.evaluate(() => window.NetLab.LAB_PRACTICES.w01.steps);
+    for (const step of stepsData) {
+      const v = step.verify;
+      if (v.type === 'answer') {
+        await checklist.locator(`[data-verify-input="${step.id}"]`).fill(v.answers[0]);
+      } else if (v.type === 'choice') {
+        const radios = checklist.locator(`[data-verify-choice="${step.id}"]`);
+        for (const r of await radios.all()) {
+          if ((await r.inputValue()) === v.answer) {
+            await r.check();
+            break;
+          }
+        }
+      } else {
+        const kw = (v.keywords && v.keywords[0]) || 'sender';
+        await checklist
+          .locator(`[data-verify-evidence="${step.id}"]`)
+          .fill(`บันทึกหลักฐานการปฏิบัติจริงครบถ้วน: ${kw} และขั้นตอนการทำงาน`);
+      }
+      await checklist.locator(`[data-verify-submit="${step.id}"]`).click();
+      await expect(checklist.locator(`[data-practice-step="${step.id}"]`)).toHaveAttribute('data-verified', 'true');
+      await expect(checklist.locator(`[data-practice-status="${step.id}"]`)).toContainText('✓ ผ่านการตรวจสอบแล้ว');
     }
 
     await expect(page.getByTestId('practice-progress')).toContainText('5 / 5 ขั้นตอน (100%)');
     await expect(page.locator('#practice-complete-callout')).toBeVisible();
     await expect(page.getByTestId('unit-progress-badge')).toContainText('✓ เรียนแล้ว');
 
-    // Reload and verify checklist + badge persistence
+    // Reload and verify verified state + badge persistence
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(120);
     for (let i = 0; i < stepCount; i++) {
-      await expect(page.locator('input[data-practice-step]').nth(i)).toBeChecked();
+      await expect(page.locator('.practice-step-card[data-practice-step]').nth(i)).toHaveAttribute('data-verified', 'true');
     }
     await expect(page.getByTestId('unit-progress-badge')).toContainText('✓ เรียนแล้ว');
 
@@ -1035,13 +1074,13 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     await expect(page.getByTestId('roadmap-progress-w01')).toBeVisible();
     await expect(page.getByTestId('roadmap-progress-w01')).toContainText('✓ เรียนแล้ว');
 
-    // Reset checklist and confirm state clears
+    // Reset checklist and confirm state clears back to locked
     await gotoHash(page, '#/unit/w01/practice');
     await page.getByTestId('practice-reset-btn').click();
     await expect(page.getByTestId('practice-progress')).toContainText('0 / 5 ขั้นตอน (0%)');
     await expect(page.locator('#practice-complete-callout')).toBeHidden();
     for (let i = 0; i < stepCount; i++) {
-      await expect(page.locator('input[data-practice-step]').nth(i)).not.toBeChecked();
+      await expect(page.locator('.practice-step-card[data-practice-step]').nth(i)).toHaveAttribute('data-verified', 'false');
     }
 
     // Verify explicit rubric tables and total scores on w05, w08, w14, w17
@@ -1055,6 +1094,7 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
       await gotoHash(page, `#/unit/${item.unitId}/practice`);
       const panel = page.getByTestId('practice-panel');
       await expect(panel).toContainText(item.score);
+      await expect(page.getByTestId('practice-checklist').locator('input[type="checkbox"]')).toHaveCount(0);
       const rubricRows = page.getByTestId('practice-rubric').locator('tbody tr');
       expect(await rubricRows.count()).toBeGreaterThanOrEqual(4);
     }
@@ -1275,10 +1315,28 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     await expect(page.getByTestId('progress-row-w01')).toContainText('อ่านแล้ว');
     await expect(page.getByTestId('progress-row-w01')).toContainText('กำลังเรียน');
     await gotoHash(page, '#/unit/w01/practice');
-    const steps = page.locator('[data-practice-step]');
-    await expect(steps.first()).toBeVisible();
-    for (let i = 0, count = await steps.count(); i < count; i++) {
-      await steps.nth(i).check();
+    const checklist = page.getByTestId('practice-checklist');
+    await expect(checklist.locator('[data-practice-step]').first()).toBeVisible();
+    const w01Steps = await page.evaluate(() => window.NetLab.LAB_PRACTICES.w01.steps);
+    for (const step of w01Steps) {
+      const v = step.verify;
+      if (v.type === 'answer') {
+        await checklist.locator(`[data-verify-input="${step.id}"]`).fill(v.answers[0]);
+      } else if (v.type === 'choice') {
+        const radios = checklist.locator(`[data-verify-choice="${step.id}"]`);
+        for (const r of await radios.all()) {
+          if ((await r.inputValue()) === v.answer) {
+            await r.check();
+            break;
+          }
+        }
+      } else {
+        const kw = (v.keywords && v.keywords[0]) || 'sender';
+        await checklist
+          .locator(`[data-verify-evidence="${step.id}"]`)
+          .fill(`สรุปหลักฐานปฏิบัติการครบถ้วน: ${kw} และทิศทางสื่อสาร`);
+      }
+      await checklist.locator(`[data-verify-submit="${step.id}"]`).click();
     }
     await gotoHash(page, '#/progress');
     await expect(page.getByTestId('progress-row-w01')).toContainText('✓ เรียนแล้ว');
@@ -1522,5 +1580,112 @@ test.describe('Slide navigation accessibility', () => {
     await gotoHash(page, '#/unit/w01/study');
     await expect(page.getByText(/^ข้อที่ 3\. เมื่อพอร์ตเชื่อมต่อแบบ 1000BASE-T/)).toBeVisible();
     await expect(page.getByText(/โดยใช้สายทั้ง 4 คู่รับและส่งข้อมูล/)).toBeVisible();
+  });
+
+  test('21. v2.7.3 Creative 6-Format Worksheets (matching/ordering/classify/input/choice/analysis) & Mobile Light/Dark Matrix', async ({
+    page,
+  }) => {
+    const errors = attachGuards(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // w04 includes all 6 creative activity formats
+    await gotoHash(page, '#/unit/w04/study');
+    const quiz = page.getByTestId('worksheet-quiz');
+    await expect(quiz).toBeVisible();
+
+    // 1. Check empty submission shows 0/10, model answer & rubric checklist
+    await page.getByTestId('check-worksheet-btn').click();
+    await expect(page.getByTestId('worksheet-score-banner')).toContainText('ได้ 0 / 10 คะแนน (0%)');
+    await expect(quiz.locator('.quiz-analysis-rubric').first()).toBeVisible();
+    await expect(quiz.locator('.quiz-sample-answer').first()).toBeVisible();
+
+    // Reset and solve all 6 formats interactively via UI
+    await page.getByTestId('reset-worksheet-btn').click();
+    await expect(page.getByTestId('worksheet-score-banner')).toHaveCount(0);
+
+    const w04Items = await page.evaluate(() => window.NetLab.DEMO_UNITS.w04.worksheet.items);
+    const seenTypes = new Set(w04Items.map((it) => it.type));
+    for (const t of ['matching', 'ordering', 'classify', 'input', 'choice', 'analysis']) {
+      expect(seenTypes.has(t), `w04 must include format ${t}`).toBe(true);
+    }
+
+    for (const item of w04Items) {
+      if (item.type === 'choice') {
+        const radios = quiz.locator(`[data-quiz-choice="${item.id}"]`);
+        for (const r of await radios.all()) {
+          if ((await r.inputValue()) === item.answer) {
+            await r.check();
+            break;
+          }
+        }
+      } else if (item.type === 'input') {
+        await quiz.locator(`[data-quiz-input="${item.id}"]`).fill(item.answer);
+      } else if (item.type === 'matching') {
+        for (let pIdx = 0; pIdx < item.pairs.length; pIdx++) {
+          await quiz
+            .locator(`select[data-quiz-match="${item.id}"][data-match-idx="${pIdx}"]`)
+            .selectOption(item.pairs[pIdx].right);
+        }
+      } else if (item.type === 'classify') {
+        for (let cIdx = 0; cIdx < item.cases.length; cIdx++) {
+          const btn = quiz.locator(
+            `[data-quiz-classify="${item.id}"][data-case-idx="${cIdx}"][data-cat="${item.cases[cIdx].category}"]`
+          );
+          await btn.click();
+          await expect(btn).toHaveAttribute('aria-pressed', 'true');
+        }
+      } else if (item.type === 'ordering') {
+        const list = quiz.locator(`[data-ordering-list="${item.id}"]`);
+        for (let targetIdx = 0; targetIdx < item.correctOrder.length; targetIdx++) {
+          const wanted = item.correctOrder[targetIdx];
+          for (let guard = 0; guard < 15; guard++) {
+            const currentTexts = await list.locator('.quiz-order-text').allTextContents();
+            const curIdx = currentTexts.findIndex((txt) => txt.trim() === wanted.trim());
+            if (curIdx === targetIdx) break;
+            if (curIdx > targetIdx) {
+              await list
+                .locator(`button[data-quiz-order-move="${item.id}"][data-order-idx="${curIdx}"][data-order-dir="-1"]`)
+                .click();
+            } else {
+              await list
+                .locator(`button[data-quiz-order-move="${item.id}"][data-order-idx="${curIdx}"][data-order-dir="1"]`)
+                .click();
+            }
+          }
+        }
+      } else if (item.type === 'analysis') {
+        await quiz.locator(`[data-quiz-analysis="${item.id}"]`).fill(item.sampleAnswer);
+      }
+    }
+
+    await page.getByTestId('check-worksheet-btn').click();
+    const banner = page.getByTestId('worksheet-score-banner');
+    await expect(banner).toContainText('ได้ 10 / 10 คะแนน (100%)');
+    await expect(banner).toContainText('ผ่านเกณฑ์ร้อยละ 70');
+
+    // Score tamper guard must still revert DOM tampering
+    const originalBannerText = await banner.textContent();
+    await banner.evaluate((el) => {
+      el.textContent = 'HACKED 999 / 10';
+    });
+    await page.waitForTimeout(80);
+    await expect(banner).toContainText('ได้ 10 / 10 คะแนน (100%)');
+    expect(originalBannerText).toContain('10 / 10');
+
+    // Mobile 390x844 Light & Dark zero overflow check on both creative worksheet & verified practice
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t);
+      }, theme);
+      await gotoHash(page, '#/unit/w04/study');
+      await assertNoHorizontalOverflow(page, `Mobile 390px ${theme} w04 creative worksheet`);
+      await gotoHash(page, '#/unit/w08/practice');
+      await assertNoHorizontalOverflow(page, `Mobile 390px ${theme} w08 verified practice`);
+      const mobileInputBox = await page.locator('.practice-verify-row .quiz-input').first().boundingBox();
+      expect(mobileInputBox && mobileInputBox.height, `Mobile 390px ${theme} practice input height`).toBeLessThanOrEqual(80);
+    }
+
+    assertCleanGuards(errors, 'v2.7.3 Creative 6-Format Worksheets & Verified Practice Matrix');
   });
 });

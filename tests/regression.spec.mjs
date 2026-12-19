@@ -449,11 +449,13 @@ test.describe('Regression & Adversarial Edge Cases', () => {
     await expect(page.getByTestId('progress-panel')).toBeVisible();
     await expect(page.getByTestId('progress-table').locator('tbody tr')).toHaveCount(17);
 
-    // 3. Practice view single checklist click updates cleanly
+    // 3. Practice view single verification submission updates cleanly without stacked listeners
     await page.evaluate(() => { window.location.hash = '#/unit/w01/practice'; });
     await page.waitForTimeout(60);
-    const firstStep = page.locator('[data-practice-step="w01-s1"]');
-    await firstStep.check();
+    await expect(page.getByTestId('practice-checklist').locator('input[type="checkbox"]')).toHaveCount(0);
+    await page.locator('[data-verify-input="w01-s1"]').fill('ipconfig /all');
+    await page.locator('[data-verify-submit="w01-s1"]').click();
+    await expect(page.locator('[data-practice-step="w01-s1"]')).toHaveAttribute('data-verified', 'true');
     await expect(page.getByTestId('practice-progress')).toContainText('1 / 5 ขั้นตอน');
     await page.getByTestId('practice-reset-btn').click();
     await expect(page.getByTestId('practice-progress')).toContainText('0 / 5 ขั้นตอน');

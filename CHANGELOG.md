@@ -13,6 +13,18 @@
 
 ---
 
+## [v2.7.3] — 2026-12-19
+- **Patch Note ฉบับเต็ม:** [`PATCH_NOTES/v2.7.3.md`](./PATCH_NOTES/v2.7.3.md)
+- **Tag / Branch:** `v2.7.3` / `v2.7.3-verified-practice-worksheets` (และรวมเข้า `main`)
+
+### สรุปการเปลี่ยนแปลงสำคัญ (System-Verified Practice Checklist & 6-Format Creative Worksheets)
+- **Checklist ปฏิบัติการแบบตรวจสอบโดยระบบ (Anti-Skip — ครบ `88 / 88` ขั้นตอน 17 สัปดาห์):** ยกเลิกช่อง `<input type="checkbox">` ที่กดติ๊กข้ามเองได้ทั้งหมดใน `unit-workspace.js` และเพิ่มเกณฑ์ตรวจสอบจริง (`answer` 37, `choice` 31, `evidence` 20) ใน `practice-data.js` ป้องกันการข้ามและการพิมพ์ตัวอักษรซ้ำ ระบบปลดล็อก `✓` ให้เฉพาะเมื่อผ่านเกณฑ์จริงเท่านั้น
+- **ใบงานสร้างสรรค์ 6 รูปแบบครบ 17 สัปดาห์ (`94` ข้อใน `demo-content.js`, `content-u12.js`, `content-u34.js`, `content-u56.js`):** เพิ่มรูปแบบ **จับคู่ (`matching`)**, **เรียงลำดับ (`ordering` ด้วยปุ่ม ▲/▼)**, **จัดหมวดหมู่ (`classify` ด้วย Pill Chips)**, **ตอบสั้น/CLI (`input`)**, และ **วิเคราะห์ปลายเปิดเชิงปฏิบัติ (`analysis` พร้อมตรวจประเด็นหลักตาม Rubric + แนวคำตอบตัวอย่าง)** ลดข้อปรนัย 4 ตัวเลือกเหลือเพียง 7 ข้อทั้งภาคเรียน (ทุกสัปดาห์มี >= 5 รูปแบบ)
+- **CSS Light/Dark/Mobile & Progress Copy:** เพิ่มสไตล์รองรับทุกกิจกรรมใน `app.css` (ไม่ล้นจอ `390×844`, ปุ่ม >= 44px) และปรับข้อความเกณฑ์ใน `progress-view.js`
+- **Playwright Full Suite (`npm test`):** ผ่าน **`43 / 43 PASS`** (รวม Test 14, 18, 21, `learning-ux.spec.mjs`, `regression.spec.mjs R9`)
+
+---
+
 ## [v2.7.2] — 2026-12-19
 - **Patch Note ฉบับเต็ม:** [`PATCH_NOTES/v2.7.2.md`](./PATCH_NOTES/v2.7.2.md)
 - **Tag / Branch:** `v2.7.2` / `v2.7.2-full-visual-slides` (และรวมเข้า `main`)
