@@ -21,6 +21,7 @@
   />
   <link rel="stylesheet" href="assets/css/tokens.css" />
   <link rel="stylesheet" href="assets/css/app.css" />
+  <link rel="stylesheet" href="assets/css/reading-layout.css" />
 
   <script defer src="assets/js/icons.js"></script>
   <script defer src="assets/js/course-data.js"></script>
@@ -53,6 +54,7 @@
   <script defer src="assets/js/views/glossary-view.js"></script>
   <script defer src="assets/js/views/progress-view.js"></script>
   <script defer src="assets/js/security-guard.js"></script>
+  <script defer src="assets/js/reading-size.js"></script>
   <script defer src="assets/js/app.js"></script>
 </head>
 <body>
@@ -100,6 +102,18 @@
       </div>
 
       <div class="topbar-actions">
+      <details class="reading-size-control">
+        <summary aria-label="ขนาดตัวอักษร">
+          <span class="reading-size-mark" aria-hidden="true">กข</span>
+          <span class="reading-size-label">ขนาดตัวอักษร</span>
+        </summary>
+        <fieldset class="reading-size-panel">
+          <legend>ขนาดตัวอักษร</legend>
+          <label><input type="radio" name="reading-size" value="normal" checked /> ปกติ</label>
+          <label><input type="radio" name="reading-size" value="large" /> ใหญ่</label>
+          <label><input type="radio" name="reading-size" value="extra" /> ใหญ่มาก</label>
+        </fieldset>
+      </details>
         <button
           type="button"
           class="btn btn-ghost global-search-toggle"

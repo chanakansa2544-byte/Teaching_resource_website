@@ -14,8 +14,13 @@
 ---
 
 ## [v2.7.2] — 2026-12-19
+
 - **Patch Note ฉบับเต็ม:** [`PATCH_NOTES/v2.7.2.md`](./PATCH_NOTES/v2.7.2.md)
 - **Tag / Branch:** `v2.7.2` / `v2.7.2-full-visual-slides` (และรวมเข้า `main`)
+
+### งานปรับการอ่านในสาขา `v2.7.2-ux-ui-readability`
+
+เพิ่มขนาดข้อความและตัวเลือกขนาดการอ่าน ขยายพื้นที่ภาพแผนผัง เพิ่มการย่อขยายและการเลื่อนภาพบนจอแคบ พร้อมปรับแถบนำทาง ดู [แพตช์โน้ต UX/UI](./PATCH_NOTES/v2.7.2-ux-ui-readability.md)
 
 ### สรุปการเปลี่ยนแปลงสำคัญ (Full 17-Week Visual Slides 100% + 20 SVG Diagrams + Focus Mode & Diagram Lightbox)
 - **ขยายไดอะแกรม Vector SVG ครบทั้ง 17 สัปดาห์ (`12 → 20` ภาพ ใน `diagrams.js`):** เพิ่ม 8 ภาพใหม่ (`binary-8bit-weights`, `ipv6-compression`, `subnet-troubleshoot-flow`, `linux-chmod-ntfs`, `dns-resolution-flow`, `soho-rack-topology`, `cloud-321-backup`, `cyberlaw-papa-trends`) ฝังครบ 17/17 สัปดาห์ทั้งใน Slides และ Study รองรับ Light/Dark WCAG AA และ Offline 100%

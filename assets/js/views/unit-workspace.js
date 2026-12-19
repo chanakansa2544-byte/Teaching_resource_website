@@ -28,6 +28,7 @@
     activeLightbox = null;
     if (global.document) {
       global.document.removeEventListener('keydown', lb.onKeydown, true);
+      global.removeEventListener('resize', lb.onResize);
       if (global.document.body) {
         global.document.body.classList.remove('has-diagram-lightbox');
       }
@@ -61,11 +62,54 @@
       icon('close', 'nl-icon-sm') + '<span>ปิด</span>' +
       '    </button>' +
       '  </div>' +
-      '  <div class="diagram-lightbox-canvas">' + entry.renderSvg() + '</div>' +
+      '  <div class="diagram-zoom-tools" aria-label="ปรับขนาดแผนภาพ">' +
+      '    <button type="button" class="btn btn-secondary" data-diagram-scale="out" aria-label="ย่อภาพ">−</button>' +
+      '    <output class="diagram-zoom-level" aria-live="polite"></output>' +
+      '    <button type="button" class="btn btn-secondary" data-diagram-scale="in" aria-label="ขยายภาพ">+</button>' +
+      '    <button type="button" class="btn btn-secondary" data-diagram-scale="fit">พอดีหน้าจอ</button>' +
+      '  </div>' +
+      '  <p class="diagram-zoom-help">เลื่อนภาพเพื่อดูส่วนที่อยู่นอกกรอบได้</p>' +
+      '  <div class="diagram-lightbox-canvas" tabindex="0" role="region" aria-label="พื้นที่แผนภาพ">' + entry.renderSvg() + '</div>' +
       (entry.caption ? '  <p class="diagram-lightbox-caption">' + esc(entry.caption) + '</p>' : '') +
       '</div>';
 
+    var canvas = overlay.querySelector('.diagram-lightbox-canvas');
+    var svg = canvas.querySelector('svg');
+    var level = overlay.querySelector('.diagram-zoom-level');
+    var zoom = 1;
+    var fit = false;
+
+    function getBaseWidth() {
+      var viewBox = svg && svg.viewBox && svg.viewBox.baseVal;
+      var ratio = viewBox && viewBox.height ? viewBox.width / viewBox.height : 1.8;
+      var availableHeight = Math.max(320, global.innerHeight * 0.60 - 24);
+      return Math.max(1080, Math.min(canvas.clientWidth - 24, availableHeight * ratio));
+    }
+
+    function updateZoom() {
+      if (!svg || !canvas.clientWidth) return;
+      var width = fit ? Math.max(1, canvas.clientWidth - 24) : getBaseWidth() * zoom;
+      svg.style.width = width + 'px';
+      svg.style.height = 'auto';
+      level.textContent = fit ? 'พอดี' : Math.round(zoom * 100) + '%';
+      overlay.querySelector('[data-diagram-scale="out"]').disabled = fit || zoom <= 0.25;
+      overlay.querySelector('[data-diagram-scale="in"]').disabled = !fit && zoom >= 2;
+    }
+
     function onBackdropOrCloseClick(evt) {
+      var zoomButton = evt.target && evt.target.closest && evt.target.closest('[data-diagram-scale]');
+      if (zoomButton) {
+        var action = zoomButton.getAttribute('data-diagram-scale');
+        if (action === 'fit') {
+          fit = true;
+        } else {
+          if (fit) zoom = Math.max(0.1, (canvas.clientWidth - 24) / getBaseWidth());
+          fit = false;
+          zoom = Math.min(2, Math.max(0.25, Math.round((zoom + (action === 'in' ? 0.25 : -0.25)) * 100) / 100));
+        }
+        updateZoom();
+        return;
+      }
       if (evt.target === overlay || (evt.target && evt.target.closest && evt.target.closest('[data-testid="diagram-lightbox-close"]'))) {
         evt.preventDefault();
         closeDiagramLightbox(true);
@@ -73,6 +117,18 @@
     }
 
     function onKeydown(evt) {
+      if (evt.key === 'Tab') {
+        var items = Array.prototype.slice.call(overlay.querySelectorAll('button:not([disabled]), [tabindex="0"]'));
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (evt.shiftKey && global.document.activeElement === first) {
+          evt.preventDefault();
+          last.focus();
+        } else if (!evt.shiftKey && global.document.activeElement === last) {
+          evt.preventDefault();
+          first.focus();
+        }
+      }
       if (evt.key === 'Escape') {
         evt.preventDefault();
         evt.stopImmediatePropagation();
@@ -80,15 +136,19 @@
       }
     }
 
+    function onResize() { updateZoom(); }
+    global.addEventListener('resize', onResize);
     overlay.addEventListener('click', onBackdropOrCloseClick);
     global.document.addEventListener('keydown', onKeydown, true);
     global.document.body.classList.add('has-diagram-lightbox');
     global.document.body.appendChild(overlay);
+    updateZoom();
 
     activeLightbox = {
       el: overlay,
       triggerEl: triggerEl || null,
-      onKeydown: onKeydown
+      onKeydown: onKeydown,
+      onResize: onResize
     };
 
     var closeBtn = overlay.querySelector('[data-testid="diagram-lightbox-close"]');
@@ -729,7 +789,8 @@
       }
       if (evt.key !== 'ArrowLeft' && evt.key !== 'ArrowRight') return;
       var active = global.document && global.document.activeElement;
-      if (active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
+      if (active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ||
+        (active.matches && active.matches('.nl-diagram-canvas')))) return;
       var inBody = active && bodyEl.contains(active);
       if (!inBody && !isFocusMode) return;
       var control = active && active.matches && active.matches('.slide-outline-btn') ? 'outline'
