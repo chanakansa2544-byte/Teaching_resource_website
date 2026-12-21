@@ -9,11 +9,11 @@
   var NetLab = global.NetLab = global.NetLab || {};
 
   var SUPABASE_URL = 'https://oounpdqgimnvcoeoscos.supabase.co';
-  var SUPABASE_ANON_KEY = 'REPLACE_WITH_SUPABASE_ANON_KEY';
+  var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_yoWiqveE40gQzSBQbk1Z2A_CsThNMlh';
   var isConfigured = Boolean(
     SUPABASE_URL &&
-    SUPABASE_ANON_KEY &&
-    SUPABASE_ANON_KEY !== 'REPLACE_WITH_SUPABASE_ANON_KEY'
+    SUPABASE_PUBLISHABLE_KEY &&
+    SUPABASE_PUBLISHABLE_KEY.indexOf('REPLACE_WITH_') !== 0
   );
 
   NetLab.SUPABASE_CONFIG = Object.freeze({
@@ -22,7 +22,7 @@
   });
 
   if (global.supabase && typeof global.supabase.createClient === 'function') {
-    NetLab.db = global.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    NetLab.db = global.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
         flowType: 'pkce',
         persistSession: true,
