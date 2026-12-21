@@ -3,3 +3,21 @@ playwright-report/
 test-results/
 .DS_Store
 Thumbs.db
+
+# Environment & secret keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private student data
+*.xlsx
+*.xls
+*.csv
+private/
+
+# Local Supabase files (do NOT ignore supabase/migrations/)
+.supabase/
+supabase/.temp/
+
