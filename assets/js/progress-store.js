@@ -12,8 +12,7 @@
   var SCHEMA_VERSION = 1;
   var TOTAL_WEEKS = 17;
 
-  // Strictly in-memory session state (never persisted to localStorage)
-  var pinUnlocked = false;
+  // Legacy PIN state removed in v3.0.0 — teacher state comes from NetLab.auth.role
 
   function padWeek(n) {
     return 'w' + (n < 10 ? '0' + n : String(n));
@@ -441,7 +440,7 @@
   }
 
   /* ======================================================================
-     In-Memory Teacher Auth State Owner
+     Teacher Auth Facade (v3.0.0 RBAC — backed by NetLab.auth.role)
      ====================================================================== */
   function dispatchTeacherToggle(unlocked) {
     try {
@@ -453,44 +452,19 @@
     }
   }
 
-  function verifyTeacherPin(pin) {
-    if (typeof pin !== 'string' && typeof pin !== 'number') return false;
-    var trimmed = String(pin).trim();
-    if (!/^\d{5}$/.test(trimmed)) return false;
-    // Matches course prefix without embedding literal digits in DOM
-    var target = (200 + 19) * 100;
-    return parseInt(trimmed, 10) === target;
-  }
-
   NetLab.teacherAuth = {
     isUnlocked: function () {
-      var bypassActive = Boolean(
-        NetLab.security &&
-        typeof NetLab.security.isTeacherBypass === 'function' &&
-        NetLab.security.isTeacherBypass()
-      );
-      return Boolean(pinUnlocked || bypassActive);
+      return Boolean(NetLab.auth && NetLab.auth.role === 'teacher');
     },
-    unlockWithPin: function (pin) {
-      if (!verifyTeacherPin(pin)) {
-        return false;
-      }
-      var wasUnlocked = this.isUnlocked();
-      pinUnlocked = true;
-      if (!wasUnlocked) {
-        dispatchTeacherToggle(true);
-      }
-      return true;
+    unlockWithPin: function () {
+      // Legacy PIN authentication was removed in v3.0.0; use Supabase role === 'teacher'.
+      return false;
     },
     lock: function () {
-      var wasUnlocked = this.isUnlocked();
-      pinUnlocked = false;
       if (NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
         NetLab.security.setTeacherBypass(false);
       }
-      if (wasUnlocked && !this.isUnlocked()) {
-        dispatchTeacherToggle(false);
-      }
+      dispatchTeacherToggle(false);
       return true;
     }
   };

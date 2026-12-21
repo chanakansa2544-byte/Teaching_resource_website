@@ -80,7 +80,7 @@
 - **9 ไดอะแกรม Vector SVG (`assets/js/diagrams.js`):** ฝังประกอบสไลด์และใบเนื้อหาสำคัญ (`comm-duplex`, `network-scope`, `topology-types`, `osi-7-layers`, `t568ab-pinout`, `tcpip-encapsulation`, `subnet-cidr`, `dhcp-dora`, `firewall-dmz`) รองรับ Light/Dark Mode และ Responsive
 - **คลังคำศัพท์ & Flashcards 48 คำ (`#/glossary`):** คำศัพท์ ปวช.1 (8 คำ × 6 หน่วย) ใน `assets/js/content/glossary-data.js` และ `glossary-view.js` พร้อมโหมดพลิกการ์ด โหมดตาราง ตัวกรองหน่วย/สถานะ สุ่มลำดับ และบันทึกความจำลงเครื่อง
 - **Topbar Global Search & Responsive Unification (`<= 1024px`):** ค้นหาสัปดาห์ สไลด์ ใบเนื้อหา ปฏิบัติการ และคำศัพท์ได้ทันที (คีย์ลัด `/`) พร้อมสลับเป็นปุ่มค้นหามือถือและยุบเมนูเข้า Drawer ที่ `<= 1024px` ไม่ล้นจอ `390x844`
-- **หน้า "คู่มือครู & สถานะการเรียนเฉพาะเครื่อง" (`#/teacher-guide`) & `netlab-progress-v1`:** แสดงป้าย `✓ เรียนแล้ว` บนหน้าหลัก แผน 17 สัปดาห์ และหัวข้อบทเรียนแบบ Local-Only พร้อม **แผงควบคุมครูแบบล็อกเป็นค่าเริ่มต้น** (ปลดล็อกด้วยคีย์ลัด `Ctrl+Alt+Shift+D` หรือรหัสผ่านครู `21900` และไม่แสดงคีย์ลัดใน DOM ขณะล็อก)
+- **หน้า "คู่มือครู & สถานะการเรียนเฉพาะเครื่อง" (`#/teacher-guide`) & `netlab-progress-v1`:** แสดงป้าย `✓ เรียนแล้ว` บนหน้าหลัก แผน 17 สัปดาห์ และหัวข้อบทเรียนแบบ Local-Only พร้อม **แผงควบคุมครูแบบล็อกเป็นค่าเริ่มต้น** (เดิมใช้คีย์ลัด `Ctrl+Alt+Shift+D` หรือ PIN — ถูกยกเลิกใน `v3.0.0` และเปลี่ยนเป็น Supabase RBAC `role === 'teacher'`)
 - **คงขอบเขตตามนโยบาย & อัปเดตเอกสารครบชุด:** ยังไม่เปิดใช้โหมดสอบ (`w18`), ระบบล็อกอิน หรือฐานข้อมูลหลังบ้าน; คง `security-guard.js` และ `archive/v1.0-original/`; อัปเดต `package.json`, `DEVELOPMENT_PLAN.md`, `DEMO_SUMMARY.md`, `PATCH_NOTES/v2.6.0.md`, `CHANGELOG.md` และ `README.md` โดยระบุผู้จัดทำ **คุณ ชนกันต์ แสงขัติย์**
 
 ---

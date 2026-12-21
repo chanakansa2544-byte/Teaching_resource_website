@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { mockSupabase } from './helpers/mock-supabase.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -270,6 +271,10 @@ test.afterAll(async () => {
   }
 });
 
+test.beforeEach(async ({ page }) => {
+  await mockSupabase(page, { loggedIn: true, role: 'student' });
+});
+
 test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
   test('1. Desktop (1440x900), Tablet (1024x768) & Mobile (390x844) layout integrity, zero errors, theme toggle, drawer, and fallback routes', async ({
     page,
@@ -410,7 +415,7 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     assertCleanGuards(errors, 'Layout & navigation suite');
   });
 
-  test('2. Attribution (ชนกันต์ แสงขัติย์) & non-login scope notice + topbar button', async ({ page }) => {
+  test('2. Attribution (ชนกันต์ แสงขัติย์) & topbar sign-out button + authenticated lab access', async ({ page }) => {
     const errors = attachGuards(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoHash(page, '#/home');
@@ -419,30 +424,16 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     const footer = page.locator('footer');
     await expect(footer).toContainText('ชนกันต์ แสงขัติย์');
 
-    // Future plan inline notice visible without login blocker
-    const notice = page.getByTestId('future-plan-notice');
-    await expect(notice).toBeVisible();
+    // Topbar sign-out button visible when logged in
+    const signOutBtn = page.getByTestId('signout-btn');
+    await expect(signOutBtn).toBeVisible();
+    await expect(signOutBtn).toContainText('ออกจากระบบ');
 
-    // Topbar button "ระบบผู้เรียน (แผนเฟส 2)"
-    const futureBtn = page.getByRole('button', { name: /ระบบผู้เรียน.*แผนเฟส 2/i });
-    await expect(futureBtn).toBeVisible();
-    await futureBtn.click();
-
-    // Either a dialog opens (which must close on Escape) or it scrolls to future-plan-notice
-    const modal = page.locator('[aria-modal="true"]');
-    if ((await modal.count()) > 0 && (await modal.first().isVisible())) {
-      await expect(modal.first()).toContainText(/ล็อกอิน|เฟส 2|อนาคต/);
-      await page.keyboard.press('Escape');
-      await expect(modal.first()).toBeHidden();
-    } else {
-      await expect(notice).toBeInViewport();
-    }
-
-    // Direct lab access works with zero login gate
+    // Authenticated direct lab access works
     await gotoHash(page, '#/unit/w08/lab');
     await expect(page.getByTestId('lab-container')).toBeVisible();
 
-    assertCleanGuards(errors, 'Attribution & non-login suite');
+    assertCleanGuards(errors, 'Attribution & auth chrome suite');
   });
 
   test('3. Interactive Lab w04: OSI 7-Layer & Media Advisor interaction + feedback', async ({ page }) => {
@@ -938,10 +929,15 @@ test.describe('21900-1005 E-Learning Demo v2.0 Acceptance Suite', () => {
     const suspiciousRequests = [];
     page.on('request', (req) => {
       const url = req.url();
-      if (!url.startsWith(baseUrl) && !url.startsWith('data:') && !url.startsWith('https://fonts.')) {
+      if (
+        !url.startsWith(baseUrl) &&
+        !url.startsWith('data:') &&
+        !url.startsWith('https://fonts.') &&
+        !url.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/')
+      ) {
         suspiciousRequests.push(url);
       }
-      if (/\/(api|auth|login|oauth|sso|session)\b/i.test(url)) {
+      if (!url.startsWith(`${baseUrl}/assets/`) && /\/(api|auth|login|oauth|sso|session)\b/i.test(url)) {
         suspiciousRequests.push(url);
       }
     });

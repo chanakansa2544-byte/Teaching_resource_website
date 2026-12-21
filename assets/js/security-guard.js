@@ -104,8 +104,19 @@
     }
   }
 
+  function isTeacherRole() {
+    return Boolean(NetLab.auth && NetLab.auth.role === 'teacher');
+  }
+
   function setTeacherBypass(enabled, showToastNotice) {
     var next = Boolean(enabled);
+    if (next && !isTeacherRole()) {
+      teacherBypass = false;
+      if (showToastNotice) {
+        showSecurityToast('คีย์ลัดผู้สอนใช้งานได้เฉพาะบัญชีครูผู้สอนเท่านั้น', false);
+      }
+      return false;
+    }
     if (next === teacherBypass) return teacherBypass;
     teacherBypass = next;
     var overlay = document.getElementById('nl-devtools-overlay');

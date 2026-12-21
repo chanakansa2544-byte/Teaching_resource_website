@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { mockSupabase } from './helpers/mock-supabase.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,6 +74,10 @@ test.afterAll(async () => {
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test.beforeEach(async ({ page }) => {
+  await mockSupabase(page, { loggedIn: true, role: 'student' });
 });
 
 test.describe('Regression & Adversarial Edge Cases', () => {
@@ -317,7 +322,17 @@ test.describe('Regression & Adversarial Edge Cases', () => {
     await expect(scoreBanner).not.toContainText('HACKED');
     await expect(page.getByTestId('security-toast')).toContainText('คืนค่าคะแนนจริงอัตโนมัติ');
 
-    // 4. Verify Teacher Bypass shortcut (Ctrl+Alt+Shift+D) toggles protection cleanly
+    // 4. Verify Teacher Bypass shortcut (Ctrl+Alt+Shift+D) is BLOCKED for student role
+    expect(await page.evaluate(() => window.NetLab.security.isProtected())).toBe(true);
+    await page.keyboard.press('Control+Alt+Shift+D');
+    expect(await page.evaluate(() => window.NetLab.security.isProtected())).toBe(true);
+    await expect(page.getByTestId('security-toast')).toContainText('เฉพาะบัญชีครูผู้สอนเท่านั้น');
+
+    // 5. Verify teacher role CAN toggle bypass with Ctrl+Alt+Shift+D
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => window.NetLab.auth.role)).toBe('teacher');
     expect(await page.evaluate(() => window.NetLab.security.isProtected())).toBe(true);
     await page.keyboard.press('Control+Alt+Shift+D');
     expect(await page.evaluate(() => window.NetLab.security.isProtected())).toBe(false);

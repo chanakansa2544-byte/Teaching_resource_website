@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { mockSupabase } from './helpers/mock-supabase.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = {
@@ -39,6 +40,7 @@ test.afterAll(async () => {
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.abort());
   await page.route('https://fonts.gstatic.com/**', route => route.abort());
+  await mockSupabase(page, { loggedIn: true, role: 'student' });
 });
 
 test('resume the last activity and slide after a reload', async ({ page }) => {

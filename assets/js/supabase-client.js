@@ -1,0 +1,35 @@
+/* ==========================================================================
+   NetLab 21900-1005 — Supabase Client Singleton (v3.0.0)
+   PUBLIC anon key ONLY. NEVER place a service_role key in client-side code.
+   Real security is enforced by PostgreSQL RLS, triggers, and RPCs.
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var NetLab = global.NetLab = global.NetLab || {};
+
+  var SUPABASE_URL = 'https://oounpdqgimnvcoeoscos.supabase.co';
+  var SUPABASE_ANON_KEY = 'REPLACE_WITH_SUPABASE_ANON_KEY';
+  var isConfigured = Boolean(
+    SUPABASE_URL &&
+    SUPABASE_ANON_KEY &&
+    SUPABASE_ANON_KEY !== 'REPLACE_WITH_SUPABASE_ANON_KEY'
+  );
+
+  NetLab.SUPABASE_CONFIG = Object.freeze({
+    url: SUPABASE_URL,
+    isConfigured: isConfigured
+  });
+
+  if (global.supabase && typeof global.supabase.createClient === 'function') {
+    NetLab.db = global.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        flowType: 'pkce',
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    });
+  } else {
+    NetLab.db = null;
+  }
+})(window);

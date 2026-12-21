@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>21900-1005 เครือข่ายคอมพิวเตอร์ | สื่อการสอนอีเลิร์นนิง (v2.7.3)</title>
+  <title>21900-1005 เครือข่ายคอมพิวเตอร์ | สื่อการสอนอีเลิร์นนิง (v3.0.0)</title>
   <meta
     name="description"
     content="เว็บไซต์สื่อการสอนอีเลิร์นนิงรายวิชา 21900-1005 เครือข่ายคอมพิวเตอร์ ระดับ ปวช.1 สาขาวิชาเทคโนโลยีสารสนเทศ พร้อมแผนพัฒนา 17 สัปดาห์ สไลด์เนื้อหา ใบงาน และกิจกรรมทดลองโต้ตอบ"
@@ -48,7 +48,12 @@
   <script defer src="assets/js/diagrams.js"></script>
   <script defer src="assets/js/content/practice-data.js"></script>
   <script defer src="assets/js/content/glossary-data.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.min.js"></script>
+  <script defer src="assets/js/supabase-client.js"></script>
+  <script defer src="assets/js/auth-store.js"></script>
   <script defer src="assets/js/progress-store.js"></script>
+  <script defer src="assets/js/views/login-view.js"></script>
+  <script defer src="assets/js/views/teacher-view.js"></script>
   <script defer src="assets/js/views/unit-workspace.js"></script>
   <script defer src="assets/js/views/glossary-view.js"></script>
   <script defer src="assets/js/views/progress-view.js"></script>
@@ -63,7 +68,7 @@
       <a href="#/home" class="brand-link" aria-label="หน้าหลักรายวิชา 21900-1005 เครือข่ายคอมพิวเตอร์">
         <span class="brand-mark" id="brand-mark-icon"></span>
         <span class="brand-text">
-          <span class="brand-code">21900-1005 • v2.7.3</span>
+          <span class="brand-code">21900-1005 • v3.0.0</span>
           <span class="brand-title">เครือข่ายคอมพิวเตอร์</span>
         </span>
       </a>
@@ -74,6 +79,7 @@
         <a href="#/roadmap" class="nav-link" data-nav-route="roadmap">แผน 17 สัปดาห์</a>
         <a href="#/glossary" class="nav-link" data-nav-route="glossary">คลังคำศัพท์</a>
         <a href="#/progress" class="nav-link" data-nav-route="progress">ความก้าวหน้า</a>
+        <a href="#/teacher" class="nav-link" data-nav-route="teacher" data-teacher-only hidden>แดชบอร์ดครู</a>
       </nav>
 
       <div class="global-search-wrap" id="global-search-bar" data-testid="global-search-mobile-bar">
@@ -108,13 +114,15 @@
           aria-expanded="false"
           aria-label="เปิดช่องค้นหาบทเรียนและคำศัพท์"
         ></button>
+        <span class="auth-user-pill" data-auth-user data-testid="auth-user-badge" hidden></span>
         <button
           type="button"
-          class="btn btn-ghost btn-sm btn-future-desktop"
-          data-future-trigger
-          aria-haspopup="dialog"
+          class="btn btn-ghost btn-sm btn-auth-signout"
+          data-auth-signout
+          data-testid="signout-btn"
+          hidden
         >
-          ระบบผู้เรียน (แผนเฟส 2)
+          ออกจากระบบ
         </button>
         <button
           type="button"
@@ -159,33 +167,37 @@
       <a href="#/roadmap" class="nav-link" data-nav-route="roadmap" data-drawer-link>แผนการสอน 17 สัปดาห์</a>
       <a href="#/glossary" class="nav-link" data-nav-route="glossary" data-drawer-link>คลังคำศัพท์ &amp; Flashcards</a>
       <a href="#/progress" class="nav-link" data-nav-route="progress" data-drawer-link>ความก้าวหน้าการเรียน</a>
+      <a href="#/teacher" class="nav-link" data-nav-route="teacher" data-teacher-only data-drawer-link hidden>แดชบอร์ดครู</a>
     </nav>
-    <button
-      type="button"
-      class="btn btn-secondary btn-wrap"
-      data-future-trigger
-      data-drawer-link
-      aria-haspopup="dialog"
-    >
-      ระบบผู้เรียน (แผนเฟส 2)
-    </button>
+    <div class="drawer-auth-block">
+      <div class="auth-user-pill auth-user-pill-block" data-auth-user hidden></div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-wrap btn-auth-signout"
+        data-auth-signout
+        data-drawer-link
+        hidden
+      >
+        ออกจากระบบ
+      </button>
+    </div>
   </aside>
 
   <main id="app-main" class="app-main" tabindex="-1">
     <div class="container">
-      <div class="card">กำลังโหลดข้อมูลรายวิชา...</div>
+      <div class="card">กำลังตรวจสอบสถานะการเข้าสู่ระบบ...</div>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-brand">
-        <div class="footer-title">สื่อการสอนอีเลิร์นนิง รายวิชา 21900-1005 เครือข่ายคอมพิวเตอร์ (v2.7.3)</div>
+        <div class="footer-title">สื่อการสอนอีเลิร์นนิง รายวิชา 21900-1005 เครือข่ายคอมพิวเตอร์ (v3.0.0)</div>
         <div class="footer-meta">
           ผู้พัฒนาและเจ้าของผลงาน: <strong>คุณ ชนกันต์ แสงขัติย์</strong> (Chanakan) — สาขาวิชาเทคโนโลยีสารสนเทศ วิทยาลัยเทคโนโลยีโปลิเทคนิคลานนา เชียงใหม่
         </div>
         <div class="footer-meta">
-          เวอร์ชันระยะ A สำหรับงานวิจัยในชั้นเรียน (ปวช.1) ใช้งานได้ทันทีโดยไม่ติดกำแพง Login (บันทึกสถานะเฉพาะเครื่อง)
+          ระบบเข้าสู่ระบบและแยกสิทธิ์ครู/นักเรียนด้วย Supabase Auth และ Row Level Security (RLS)
         </div>
       </div>
       <div class="footer-links">

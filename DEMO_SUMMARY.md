@@ -41,7 +41,7 @@
 ### 1.3 คู่มือปลดล็อกแผงควบคุมครู (`#/teacher-guide`)
 สำหรับอาจารย์ผู้สอนเมื่อต้องการสาธิตหรือปรับสถานะบนเครื่องสอนในชั้นเรียน:
 - **วิธีที่ 1 (คีย์ลัดผู้สอน):** กด **`Ctrl+Alt+Shift+D`** (ใช้งานได้ทั้งแป้นภาษาอังกฤษและภาษาไทย) เพื่อสลับปลดล็อก/ล็อกแผงควบคุมครูและโหมด Bypass ของ `security-guard.js` พร้อมกัน
-- **วิธีที่ 2 (รหัสผ่านผู้สอน / PIN):** ไปที่หน้า `#/teacher-guide` → กดปุ่ม **"ปลดล็อกด้วยรหัสผ่านผู้สอน"** → กรอกรหัสผ่านเริ่มต้น **`21900`** (อ้างอิงจากรหัสวิชา `21900-1005`)
+- **วิธีที่ 2 (สิทธิ์ผู้สอน RBAC ใน `v3.0.0`):** เข้าสู่ระบบด้วยบัญชีครู (`role = 'teacher'`) ผ่าน Supabase Auth *(รหัสผ่าน/PIN รุ่นเก่าถูกยกเลิกแล้วใน `v3.0.0`)*
 - **เมื่อใช้งานเสร็จ:** กดปุ่ม **"ล็อกแผงควบคุมครูทันที"** หรือรีเฟรชหน้าเว็บ สถานะจะกลับไปล็อกปลอดภัยทันที
 - **ข้อมูลที่บันทึกในเครื่อง (`localStorage`):** มีเพียง 2 Key เท่านั้น คือ `'netlab-theme'` และ `'netlab-progress-v1'` (ไม่มี Key บัญชีผู้ใช้ รหัสผ่าน หรือข้อมูลส่วนบุคคล)
 
@@ -59,7 +59,7 @@
 | **โครงสร้างสื่อ E-Learning** | มีเฉพาะหน้าแล็บกดเล่น | **ครบ 3 เสาหลัก:** Slides ↔ Study/Worksheet ↔ Lab | **3 เสาหลัก + เสาเสริม 4 (`Practice & Rubric`)** + **9 SVG Diagrams** + **48 Flashcards** | คลังข้อสอบ Pre/Post-Test & ระบบแนะนำทบทวน |
 | **การค้นหาและการเข้าถึงเนื้อหา** | ค้นหาเฉพาะการ์ดหน้าแรก 4 ใบ | กรองตามหน่วยที่ 1–6 + Smart Unit Switcher | **Global Search บน Topbar** (ค้นสไลด์, ใบเนื้อหา, ปฏิบัติการ, คำศัพท์) + ปรับ Breakpoint `<= 1024px` | Search Analytics หัวข้อที่นักศึกษาค้นบ่อย |
 | **การติดตามความคืบหน้า** | ไม่มี | ตรวจคะแนนใบงานแบบ In-Memory เท่านั้น | **Local-Only `netlab-progress-v1`** (ป้าย `✓ เรียนแล้ว`, Checklist, Flashcards) | **Backend Persistence** บันทึกข้ามเครื่องลง Sheets/Firebase/LMS |
-| **เครื่องมือผู้สอนและป้องกันการโกง** | สุ่มเลขที่ + จับเวลา | เพิ่ม `security-guard.js` (`F12` Block + `MutationObserver` + `Ctrl+Alt+Shift+D`) | เพิ่ม **`#/teacher-guide` + Projector-Safe Locked Panel (`Ctrl+Alt+Shift+D` / PIN `21900`)** | **Teacher Analytics Dashboard** สำหรับสถิติวิจัย CAR (S.D., t-test, Export) |
+| **เครื่องมือผู้สอนและป้องกันการโกง** | สุ่มเลขที่ + จับเวลา | เพิ่ม `security-guard.js` (`F12` Block + `MutationObserver` + `Ctrl+Alt+Shift+D`) | เพิ่ม **`#/teacher-guide` + Projector-Safe Locked Panel (เดิมใช้ PIN — ยกเลิกใน `v3.0.0` เปลี่ยนเป็น RBAC)** | **Teacher Analytics Dashboard** สำหรับสถิติวิจัย CAR (S.D., t-test, Export) |
 | **ระบบสมาชิกและฐานข้อมูล** | ไม่มี | ไม่มี | **ไม่มี (Local-Only ตามขอบเขต R4/R5)** | **Login / Google Workspace SSO** ระดับวิทยาลัย |
 | **ชุดทดสอบอัตโนมัติ** | ไม่มี | Playwright E2E/Regression `17/17 PASS` | **Playwright E2E/Regression ครบทุกฟีเจอร์ `v2.6.0`** (1440px, 1024px, 390px, Light/Dark) | CI/CD Pipeline เชื่อม Backend Staging |
 
@@ -92,7 +92,7 @@ npm test
 - ความกว้างไม่ล้นกรอบ (`scrollWidth <= innerWidth`) และ Topbar ไม่ชนกันในหน้าจอ `1440x900`, `1024x768` และ `390x844` ทั้ง Light Mode และ Dark Mode
 - การทำงานของทั้ง 17 ห้องแล็บ (`w01`–`w17`), สไลด์, ใบเนื้อหา, ใบงานตรวจคำตอบ และเสาเสริม `practice` + Checklist
 - การแสดงผล 9 ไดอะแกรม SVG, คลังคำศัพท์ 48 คำ & Flashcards, และ Global Search (รวมทั้ง XSS Escaping)
-- การบันทึกสถานะ `netlab-progress-v1` (ป้าย `✓ เรียนแล้ว`), การล็อกแผงควบคุมครูโดยไม่เผยคีย์ลัดบน DOM และการปลดล็อกด้วยทั้ง `Ctrl+Alt+Shift+D` และ PIN `21900`
+- การบันทึกสถานะ `netlab-progress-v1` (ป้าย `✓ เรียนแล้ว`), การล็อกแผงควบคุมครูโดยไม่เผยคีย์ลัดบน DOM และสิทธิ์ครูผู้สอน (เดิมใช้ PIN — ยกเลิกใน `v3.0.0` เปลี่ยนเป็น RBAC `role === 'teacher'`)
 - ความปลอดภัยของ `security-guard.js` (`R5`) และยืนยันว่า `w18` ยังคงไม่เปิดระบบข้อสอบและไม่มีคีย์ Login/PII ใน `localStorage`
 
 ### 3.3 การเผยแพร่ผ่าน GitHub Pages

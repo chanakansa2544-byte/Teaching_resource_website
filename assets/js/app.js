@@ -407,6 +407,13 @@
         closeDrawer();
       }
 
+      if (target.closest('[data-auth-signout]')) {
+        if (NetLab.auth && typeof NetLab.auth.signOut === 'function') {
+          NetLab.auth.signOut();
+        }
+        return;
+      }
+
       if (target.closest('[data-future-trigger]')) {
         openFutureModal();
         return;
@@ -924,6 +931,51 @@
     return { route: parts[0], parts: parts };
   }
 
+  function updateAuthChrome() {
+    var auth = NetLab.auth || {};
+    var isLoggedIn = Boolean(auth.user);
+    var isTeacher = Boolean(isLoggedIn && auth.role === 'teacher');
+    var profile = auth.profile || {};
+    var userLabel = profile.full_name || profile.student_code || (isTeacher ? 'ครูผู้สอน' : 'นักเรียน');
+
+    document.body.classList.toggle('app-auth-locked', !isLoggedIn);
+
+    var userBadges = document.querySelectorAll('[data-auth-user]');
+    for (var i = 0; i < userBadges.length; i++) {
+      userBadges[i].hidden = !isLoggedIn;
+      userBadges[i].textContent = isLoggedIn ? userLabel : '';
+    }
+
+    var signOutBtns = document.querySelectorAll('[data-auth-signout]');
+    for (var j = 0; j < signOutBtns.length; j++) {
+      signOutBtns[j].hidden = !isLoggedIn;
+    }
+
+    var teacherEls = document.querySelectorAll('[data-teacher-only]');
+    for (var k = 0; k < teacherEls.length; k++) {
+      teacherEls[k].hidden = !isTeacher;
+    }
+  }
+
+  function guardRoute(route) {
+    var auth = NetLab.auth || {};
+    var isLoggedIn = Boolean(auth.user);
+
+    if (!isLoggedIn && route !== 'login') {
+      global.history.replaceState(null, '', '#/login');
+      return 'login';
+    }
+    if (isLoggedIn && route === 'login' && !auth.pendingWelcome) {
+      global.history.replaceState(null, '', '#/home');
+      return 'home';
+    }
+    if (route === 'teacher' && auth.role !== 'teacher') {
+      global.history.replaceState(null, '', '#/home');
+      return 'home';
+    }
+    return route;
+  }
+
   function handleRoute() {
     var main = document.getElementById('app-main');
     if (!main) return;
@@ -933,7 +985,31 @@
     closeGlobalSearch(false);
 
     var parsed = parseHash();
-    var route = parsed.route;
+    var route = guardRoute(parsed.route);
+
+    updateAuthChrome();
+
+    if (route === 'login') {
+      updateActiveNav('');
+      if (typeof NetLab.renderLoginView === 'function') {
+        activeController = new AbortController();
+        NetLab.renderLoginView(main, { signal: activeController.signal });
+      }
+      global.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
+    if (route === 'teacher') {
+      updateActiveNav('teacher');
+      if (typeof NetLab.renderTeacherView === 'function') {
+        activeController = new AbortController();
+        NetLab.renderTeacherView(main, { signal: activeController.signal });
+      } else {
+        renderPlannedFallback(main, '');
+      }
+      global.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
 
     if (route === 'home') {
       updateActiveNav('home');
@@ -1008,13 +1084,24 @@
     global.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  function boot() {
+  async function boot() {
     NetLab.initTheme();
     setupChromeIcons();
     setupGlobalListeners();
     initGlobalSearch();
 
-    if (!global.location.hash || global.location.hash === '#' || global.location.hash === '#/') {
+    if (NetLab.auth && typeof NetLab.auth.init === 'function') {
+      await NetLab.auth.init();
+      if (typeof NetLab.auth.onAuthChange === 'function') {
+        NetLab.auth.onAuthChange(updateAuthChrome);
+      }
+    }
+
+    updateAuthChrome();
+
+    if (!NetLab.auth || !NetLab.auth.user) {
+      global.history.replaceState(null, '', '#/login');
+    } else if (!global.location.hash || global.location.hash === '#' || global.location.hash === '#/') {
       global.history.replaceState(null, '', '#/home');
     }
 
