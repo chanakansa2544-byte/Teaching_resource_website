@@ -49,6 +49,22 @@
     return cleanRoom + '-' + rand;
   }
 
+  function genTempPassword(len) {
+    var length = len || 10;
+    var pwAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#';
+    var bytes = new Uint8Array(length);
+    if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+      global.crypto.getRandomValues(bytes);
+    } else {
+      throw new Error('เบราว์เซอร์ไม่รองรับการสร้างรหัสสุ่มที่ปลอดภัย');
+    }
+    var out = '';
+    for (var i = 0; i < bytes.length; i++) {
+      out += pwAlphabet[bytes[i] % pwAlphabet.length];
+    }
+    return out;
+  }
+
   function csvCell(val) {
     var str = String(val == null ? '' : val);
     // Neutralize CSV formula injection including leading newline or whitespace
@@ -329,6 +345,36 @@
         );
       }
 
+      if (m.type === 'reset-pw' && m.row) {
+        var valPw = m.draftPassword != null ? m.draftPassword : '';
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-reset-pw-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">รีเซ็ตรหัสผ่านนักเรียน (' + esc(m.row.student_code) + ')</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          (state.modalError ? '<div class="login-error" role="alert" data-testid="teacher-modal-error">' + esc(state.modalError) + '</div>' : '') +
+          '    <p>ตั้งรหัสผ่านชั่วคราวใหม่ให้ <strong>' + esc(m.row.full_name) + '</strong> (รหัส <code>' + esc(m.row.student_code) + '</code>)</p>' +
+          '    <p class="teacher-warning-box">การรีเซ็ตรหัสผ่านจะเปลี่ยนเฉพาะรหัสผ่านเข้าสู่ระบบเท่านั้น <strong>ความก้าวหน้าและคะแนนเดิมของนักเรียนจะยังคงอยู่ครบถ้วน</strong></p>' +
+          '    <form id="teacher-reset-pw-form" class="teacher-modal-form" novalidate>' +
+          '      <div class="form-group">' +
+          '        <label class="form-label" for="reset-new-password">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>' +
+          '        <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '          <input class="form-input" style="flex:1;min-width:180px;" id="reset-new-password" name="new_password" type="text" minlength="8" maxlength="128" autocomplete="off" placeholder="กรอกหรือสุ่มรหัสชั่วคราว" required value="' + esc(valPw) + '" />' +
+          '          <button type="button" class="btn btn-secondary btn-sm" id="teacher-gen-pw-btn" data-testid="teacher-gen-pw-btn">สุ่มรหัสชั่วคราว</button>' +
+          '        </div>' +
+          '      </div>' +
+          '      <div class="teacher-modal-actions">' +
+          '        <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '        <button type="submit" class="btn btn-primary" data-testid="teacher-reset-pw-confirm-btn"' + (state.busy ? ' disabled' : '') + '>บันทึกรหัสผ่านใหม่</button>' +
+          '      </div>' +
+          '    </form>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
       if (m.type === 'release' && m.row) {
         return (
           '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-release-modal" role="alertdialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
@@ -417,7 +463,8 @@
               '    <div class="teacher-row-actions">' +
               '      <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-code="' + esc(r.student_code) + '">แก้ไข</button>' +
               (isClaimed
-                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="release" data-code="' + esc(r.student_code) + '">ปลดบัญชี</button>' +
+                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="reset-pw" data-code="' + esc(r.student_code) + '">รีเซ็ตรหัส</button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-action="release" data-code="' + esc(r.student_code) + '">ปลดบัญชี</button>' +
                   '<button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete" data-code="' + esc(r.student_code) + '" disabled title="ต้องกดปลดบัญชีก่อนลบรายชื่อ">ลบ</button>'
                 : '<button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete" data-code="' + esc(r.student_code) + '">ลบ</button>') +
               '    </div>' +
@@ -683,6 +730,15 @@
           }
           return;
         }
+        if (action === 'reset-pw') {
+          var pwRow = findRosterRow(code);
+          if (pwRow && pwRow.claimed_by) {
+            state.modalError = '';
+            state.modal = { type: 'reset-pw', row: pwRow, draftPassword: '' };
+            render();
+          }
+          return;
+        }
         if (action === 'release') {
           var relRow = findRosterRow(code);
           if (relRow) {
@@ -727,6 +783,18 @@
           }
           return;
         }
+      }
+
+      if (target.closest('#teacher-gen-pw-btn') && state.modal && state.modal.type === 'reset-pw') {
+        try {
+          state.modal.draftPassword = genTempPassword(10);
+          state.modalError = '';
+          render();
+        } catch (err) {
+          state.modalError = err.message || 'ไม่สามารถสุ่มรหัสชั่วคราวได้';
+          render();
+        }
+        return;
       }
 
       if (target.closest('#teacher-release-confirm') && state.modal && state.modal.type === 'release' && state.modal.row) {
@@ -816,6 +884,8 @@
         state.modal.draftName = target.value || '';
       } else if (target.id === 'edit-class-name' && state.modal && state.modal.type === 'edit') {
         state.modal.draftClass = target.value || '';
+      } else if (target.id === 'reset-new-password' && state.modal && state.modal.type === 'reset-pw') {
+        state.modal.draftPassword = target.value || '';
       }
     }, listenerOpts);
 
@@ -899,6 +969,50 @@
           if (signal && signal.aborted) return;
           state.busy = false;
           state.modalError = err.message || 'แก้ไขรายชื่อไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+
+      if (form.id === 'teacher-reset-pw-form' && state.modal && state.modal.type === 'reset-pw' && state.modal.row) {
+        evt.preventDefault();
+        if (state.busy) return;
+        var resetCode = state.modal.row.student_code;
+        var pwInputEl = container.querySelector('#reset-new-password');
+        var nextPw = String((pwInputEl && pwInputEl.value) || '');
+        state.modal.draftPassword = nextPw;
+        if (nextPw.length < 8 || nextPw.length > 128) {
+          state.modalError = 'รหัสผ่านใหม่ต้องมีความยาว 8–128 ตัวอักษร';
+          render();
+          return;
+        }
+        state.busy = true;
+        render();
+        try {
+          if (!NetLab.db || !NetLab.db.functions || typeof NetLab.db.functions.invoke !== 'function') {
+            throw new Error('ระบบ Edge Function ยังไม่พร้อมใช้งาน');
+          }
+          var fnRes = await NetLab.db.functions.invoke('teacher-reset-password', {
+            body: { student_code: resetCode, new_password: nextPw }
+          });
+          if (signal && signal.aborted) return;
+          if (fnRes && fnRes.error) {
+            throw new Error('ไม่สามารถรีเซ็ตรหัสผ่านได้ กรุณาตรวจสอบสิทธิ์หรือสถานะบัญชี');
+          }
+          if (fnRes && fnRes.data && fnRes.data.error) {
+            throw new Error('รีเซ็ตรหัสผ่านไม่สำเร็จ (' + fnRes.data.error + ')');
+          }
+          state.modal = null;
+          state.modalError = '';
+          flashNotice('รีเซ็ตรหัสผ่านให้นักเรียนรหัส ' + resetCode + ' เรียบร้อยแล้ว (รหัสชั่วคราว: ' + nextPw + ') — ข้อมูลความก้าวหน้าและคะแนนเดิมยังอยู่ครบ');
+          state.busy = false;
+          render();
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.busy = false;
+          state.modalError = err.message || 'รีเซ็ตรหัสผ่านไม่สำเร็จ';
           render();
         } finally {
           state.busy = false;

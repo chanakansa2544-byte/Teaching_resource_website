@@ -5267,6 +5267,23 @@ body.app-auth-locked .footer-links {
   color: var(--ink-muted);
 }
 
+@media (max-width: 1180px) {
+  .topbar-actions .auth-user-pill {
+    max-width: 115px;
+  }
+
+  .global-search-wrap {
+    flex: 0 1 135px;
+    min-width: 105px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .topbar-actions .auth-user-pill {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .topbar-actions .auth-user-pill {
     display: none;

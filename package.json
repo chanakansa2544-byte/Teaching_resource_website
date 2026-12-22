@@ -1,6 +1,6 @@
 {
   "name": "network-elearning-21900-1005",
-  "version": "2.7.3",
+  "version": "3.0.0",
   "private": true,
   "description": "E-Learning prototype and interactive labs for 21900-1005 Computer Networks (Lanna Polytechnic)",
   "scripts": {

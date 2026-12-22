@@ -90,6 +90,7 @@ export async function mockSupabase(page, options = {}) {
     scoreRows: [],
     scoreInserts: [],
     releasedCodes: [],
+    passwordResets: [],
     failSync: Boolean(cfg.failSync),
   };
 
@@ -309,6 +310,30 @@ export async function mockSupabase(page, options = {}) {
           },
         },
         from: makeQuery,
+        functions: {
+          invoke: async function (fnName, opts) {
+            if (fnName === 'teacher-reset-password') {
+              if (!state.session || state.profiles[state.session.user.id]?.role !== 'teacher') {
+                return { data: null, error: { message: 'forbidden' } };
+              }
+              var body = (opts && opts.body) || {};
+              var code = String(body.student_code || '').trim().toLowerCase();
+              var pw = String(body.new_password || '');
+              if (pw.length < 8 || pw.length > 128) {
+                return { data: null, error: { message: 'invalid_password_length' } };
+              }
+              var targetRow = state.roster.find(function (r) {
+                return r.student_code.toLowerCase() === code && r.role === 'student' && r.claimed_by;
+              });
+              if (!targetRow) {
+                return { data: null, error: { message: 'student_not_claimed' } };
+              }
+              state.passwordResets.push({ student_code: targetRow.student_code });
+              return { data: { ok: true, student_code: targetRow.student_code }, error: null };
+            }
+            return { data: null, error: { message: 'Unknown function' } };
+          }
+        },
         rpc: async function (fn, args) {
           if (fn === 'teacher_latest_scores') {
             if (!state.session || state.profiles[state.session.user.id]?.role !== 'teacher') {

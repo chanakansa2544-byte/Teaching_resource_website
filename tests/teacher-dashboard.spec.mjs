@@ -209,4 +209,53 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     await page.getByTestId('teacher-add-roster-btn').click();
     await expect(page.locator('[data-student-row="TEST0077"]')).toBeVisible();
   });
+
+  test('8. Phase 6 password reset updates credentials via Edge Function without losing progress or scores', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+
+    const row1 = page.locator('[data-student-row="TEST0001"]');
+    await row1.locator('[data-action="reset-pw"]').click();
+    await expect(page.getByTestId('teacher-reset-pw-modal')).toBeVisible();
+    await expect(page.getByTestId('teacher-reset-pw-modal')).toContainText('ยังคงอยู่ครบถ้วน');
+
+    // Rejects < 8 chars inside modal
+    await page.locator('#reset-new-password').fill('short');
+    await page.getByTestId('teacher-reset-pw-confirm-btn').click();
+    await expect(page.getByTestId('teacher-modal-error')).toContainText('8–128');
+
+    // Random password generator + submit succeeds and keeps student progress/score
+    await page.getByTestId('teacher-gen-pw-btn').click();
+    const genVal = await page.locator('#reset-new-password').inputValue();
+    expect(genVal.length).toBeGreaterThanOrEqual(8);
+    await page.getByTestId('teacher-reset-pw-confirm-btn').click();
+
+    await expect(page.getByTestId('teacher-reset-pw-modal')).toHaveCount(0);
+    await expect(page.getByTestId('teacher-notice')).toContainText('รีเซ็ตรหัสผ่านให้นักเรียนรหัส TEST0001 เรียบร้อยแล้ว');
+    await expect(row1).toContainText('2 / 17');
+    await expect(row1).toContainText('w02: 9/10');
+    const resets = await page.evaluate(() => window.__mockSupabaseState.passwordResets);
+    expect(resets).toEqual([{ student_code: 'TEST0001' }]);
+  });
+
+  test('9. Medium-width desktop (960x844) keeps theme toggle inside viewport with zero overflow', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'student', fullName: 'นางสาวทดสอบ ระบบสอง' });
+    await page.setViewportSize({ width: 960, height: 844 });
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('signout-btn')).toBeVisible();
+
+    const metrics = await page.evaluate(() => {
+      const btn = document.querySelector('[data-theme-toggle]');
+      const rect = btn ? btn.getBoundingClientRect() : { right: 9999, width: 0 };
+      return {
+        scrollW: document.documentElement.scrollWidth,
+        clientW: document.documentElement.clientWidth,
+        btnRight: rect.right,
+        btnWidth: rect.width,
+      };
+    });
+    expect(metrics.scrollW).toBeLessThanOrEqual(metrics.clientW);
+    expect(metrics.btnWidth).toBeGreaterThan(0);
+    expect(metrics.btnRight).toBeLessThanOrEqual(960);
+  });
 });

@@ -5,11 +5,21 @@
 
 ---
 
+## [v3.0.0] — 2026-12-22
+- **Patch Note ฉบับเต็ม:** [`PATCH_NOTES/v3.0.0.md`](./PATCH_NOTES/v3.0.0.md)
+- **Branch:** `v3.0.0-auth-supabase`
+
+### สรุปการเปลี่ยนแปลงสำคัญ (Phases 0–6: Supabase Auth, RBAC, Cloud Sync, Teacher Dashboard & Password Reset)
+- **Authentication & RBAC (Phases 1–2):** บังคับล็อกอินทั้งแอปด้วยรหัสนักเรียนและรหัสห้อง (`sessionStorage` สำหรับเครื่องห้องแล็บ), ดึงชื่อ-ห้องจาก `roster` เท่านั้น, ลบ PIN เก่าออกจากระบบ, ใช้ `profiles.role` + RLS + Triggers + `AS RESTRICTIVE` policies บังคับสิทธิ์ที่ฐานข้อมูล
+- **Cloud Progress & Worksheet Scores (Phases 3–4):** ซิงก์ความก้าวหน้าข้ามอุปกรณ์ (`public.progress`), ล้างข้อมูลข้ามผู้ใช้ทั้ง Cache และ RAM 100%, บันทึกคะแนนใบงานลง `public.scores` (`append-only`)
+- **Teacher Dashboard & Password Reset (Phases 5–6):** แดชบอร์ดครู `#/teacher` จัดการรายชื่อ/รหัสห้อง/ปลดบัญชี/ส่งออก CSV (PDPA) + Edge Function `teacher-reset-password` รีเซ็ตรหัสผ่านนักเรียนโดยไม่ลบความก้าวหน้าพร้อม `password_reset_logs`
+
+---
+
 ## [Unreleased / Planned Roadmap]
 
-แผนพัฒนาต่อเนื่องตามเอกสาร [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md) (ยืนยันมติเจ้าของงาน 2026-12-19):
-- **`v3.0.0` (Phase 2 — Backend, Login & Assessment)** — ระบบล็อกอิน (Login/SSO), **ฐานข้อมูลจริงฝั่ง Backend** สำหรับเก็บคะแนน **Pre-test / Post-test**, และโหมดสอบปลายภาคสัปดาห์ที่ 18 (`w18`)
-- **`v3.0.0+` (เฟสหลัง — Teacher Panel & CAR Research)** — แผงควบคุมและคู่มือสำหรับครูผู้สอน การแยกสิทธิ์ การยินยอมเก็บข้อมูล (Consent) และ Teacher Analytics Dashboard สำหรับงานวิจัยในชั้นเรียน (CAR)
+แผนพัฒนาต่อเนื่องตามเอกสาร [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md):
+- **`v3.1.0` (Phase 7 — Pre-test, Post-test, W18 Exam & CAR Consent):** เพิ่มระบบสอบและตรวจคำตอบในฐานข้อมูล (`submit_test` + `answer_keys`) และหน้าขอความยินยอมสำหรับงานวิจัย CAR แยกต่างหาก
 
 ---
 

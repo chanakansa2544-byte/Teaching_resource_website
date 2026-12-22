@@ -21,5 +21,6 @@ insert into public.roster (student_code, full_name, class_name, role) values
   ('TEST0001', 'นายทดสอบ ระบบหนึ่ง', 'TEST',       'student'),
   ('TEST0002', 'นางสาวทดสอบ ระบบสอง', 'TEST',       'student'),
   ('TEST0003', 'นายทดสอบ ต่างห้อง',   'TEST_B',     'student'),
-  ('TTEST01',  'อาจารย์ทดสอบ ระบบ',   'STAFF_TEST', 'teacher')
+  ('TTEST01',  'อาจารย์ทดสอบ ระบบ',   'STAFF_TEST', 'teacher'),
+  ('TTEST02',  'อาจารย์ทดสอบ สอง',   'STAFF_TEST', 'teacher')
 on conflict (student_code) do nothing;
