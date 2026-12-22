@@ -14,7 +14,7 @@
   var SCHEMA_VERSION = 1;
   var TOTAL_WEEKS = 17;
   var SYNC_DEBOUNCE_MS = 1200;
-  var SCORE_DEDUPE_MS = 3000;
+  var SCORE_DEDUPE_MS = 10000;
 
   var syncTimer = null;
   var syncDirty = false;
@@ -708,6 +708,7 @@
     lesson.worksheetChecked = false;
     lesson.worksheetPassed = false;
     lesson.lastScore = null;
+    lastScoreSubmission = null;
     saveState(state);
     return lesson;
   }
