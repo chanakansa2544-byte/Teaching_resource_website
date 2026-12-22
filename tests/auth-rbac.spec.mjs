@@ -218,4 +218,21 @@ test.describe('v3.0.0 Phase 1 & 2: Auth Gate & RBAC', () => {
     await page.locator('[data-menu-toggle]').click();
     await expect(page.locator('#mobile-drawer .auth-user-pill-block')).toBeVisible();
   });
+
+  test('8. Signing out from post-signup Welcome Card clears card and shows sign-in form', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: false });
+    await page.goto(`${baseUrl}/index.html#/login`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('tab-signup').click();
+    await page.locator('#signup-class-code').fill('TEST-9K2M4');
+    await page.locator('#signup-student-code').fill('TEST0002');
+    await page.locator('#signup-password').fill('TestPass123!');
+    await page.locator('#signup-confirm-password').fill('TestPass123!');
+    await page.getByTestId('signup-consent').check();
+    await page.getByTestId('signup-submit-btn').click();
+    await expect(page.getByTestId('signup-welcome')).toBeVisible();
+
+    await page.getByTestId('signout-btn').click();
+    await expect(page.getByTestId('signup-welcome')).toHaveCount(0);
+    await expect(page.getByTestId('signin-form')).toBeVisible();
+  });
 });

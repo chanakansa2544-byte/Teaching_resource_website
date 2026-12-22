@@ -438,6 +438,9 @@
       if (signal && signal.aborted) return;
 
       var classes = getDistinctClasses();
+      if (state.filterClass !== 'all' && classes.indexOf(state.filterClass) === -1) {
+        state.filterClass = 'all';
+      }
       var classStats = computeClassStats();
       var filtered = getFilteredStudents();
       var totalStudents = 0;
@@ -513,7 +516,7 @@
         (state.error ? '<div class="login-error" role="alert" data-testid="teacher-error">' + esc(state.error) + '</div>' : '') +
         (state.notice ? '<div class="teacher-notice-box" role="status" data-testid="teacher-notice">' + esc(state.notice) + '</div>' : '') +
         (state.loading
-          ? '<p style="color: var(--ink-muted);">กำลังโหลดข้อมูลนักเรียนและรหัสห้อง...</p>'
+          ? '<p style="color: var(--ink-muted);">กำลังโหลดข้อมูลนักเรียนและรหัสห้อง...</p></section>'
           : (
             '    <div class="teacher-stats-grid" data-testid="teacher-stats-grid">' +
             '      <button type="button" class="card teacher-stat-card' + (state.filterClass === 'all' && state.filterStatus === 'all' ? ' is-active' : '') + '" data-quick-class="all">' +
@@ -716,6 +719,7 @@
             await loadDashboardData(false);
           } catch (err) {
             if (signal && signal.aborted) return;
+            state.busy = false;
             state.error = err.message || 'อัปเดตสถานะรหัสห้องไม่สำเร็จ';
             render();
           } finally {
@@ -740,6 +744,7 @@
           await loadDashboardData(false);
         } catch (err) {
           if (signal && signal.aborted) return;
+          state.busy = false;
           state.modal = null;
           state.error = err.message || 'ปลดบัญชีไม่สำเร็จ';
           render();
@@ -770,6 +775,7 @@
           await loadDashboardData(false);
         } catch (err) {
           if (signal && signal.aborted) return;
+          state.busy = false;
           state.modal = null;
           state.error = err.message || 'ลบรายชื่อไม่สำเร็จ';
           render();
@@ -857,6 +863,7 @@
           await loadDashboardData(false);
         } catch (err) {
           if (signal && signal.aborted) return;
+          state.busy = false;
           state.error = err.message || 'เพิ่มรายชื่อไม่สำเร็จ';
           render();
         } finally {
@@ -890,6 +897,7 @@
           await loadDashboardData(false);
         } catch (err) {
           if (signal && signal.aborted) return;
+          state.busy = false;
           state.modalError = err.message || 'แก้ไขรายชื่อไม่สำเร็จ';
           render();
         } finally {
@@ -924,6 +932,7 @@
           await loadDashboardData(false);
         } catch (err) {
           if (signal && signal.aborted) return;
+          state.busy = false;
           state.error = err.message || 'สร้างรหัสห้องไม่สำเร็จ';
           render();
         } finally {

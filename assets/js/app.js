@@ -584,7 +584,7 @@
       '        <div class="hero-badge-row">' +
       '          <span class="badge badge-primary">' + icon('compass', 'nl-icon-sm') + '<span>' + esc(meta.code) + ' • ' + esc(meta.level) + '</span></span>' +
       '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งาน ' + highlights.length + ' บทเรียนแล้ว • ซิงก์ความก้าวหน้าอัตโนมัติ</span></span>' +
-      '          <span class="badge badge-accent" data-testid="home-progress-summary">' + icon('award', 'nl-icon-sm') + '<span>ความคืบหน้าเครื่องนี้: ' + courseSummary.completedWeeks + ' / ' + courseSummary.totalWeeks + ' สัปดาห์</span></span>' +
+      '          <span class="badge badge-accent" data-testid="home-progress-summary">' + icon('award', 'nl-icon-sm') + '<span>ความคืบหน้าของคุณ: ' + courseSummary.completedWeeks + ' / ' + courseSummary.totalWeeks + ' สัปดาห์</span></span>' +
       '        </div>' +
       '        <h1 id="hero-heading" class="hero-heading">ห้องเรียนเครือข่ายคอมพิวเตอร์</h1>' +
       '        <p class="hero-lead">' +
@@ -984,6 +984,7 @@
     cleanupActiveView();
     closeDrawer();
     closeGlobalSearch(false);
+    closeFutureModal();
 
     var parsed = parseHash();
     var route = guardRoute(parsed.route);
@@ -1208,7 +1209,7 @@
               secToast.hidden = true;
             }
             var parsedNow = parseHash();
-            if (parsedNow.route !== 'login') {
+            if (parsedNow.route !== 'login' || document.querySelector('[data-testid="signup-welcome"]')) {
               global.history.replaceState(null, '', '#/login');
               handleRoute();
               renderMergePromptIfNeeded();

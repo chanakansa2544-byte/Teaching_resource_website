@@ -244,4 +244,46 @@ test.describe('v3.0.0 Phase 3 & 4: Progress Sync & Worksheet Scores', () => {
     expect(stateAfter.w03Complete).toBe(true);
     expect(stateAfter.owner).toBe('uuid-student-test');
   });
+
+  test('8. Preserves and syncs owned offline edits made before hydration on reconnect', async ({ page }) => {
+    const remoteProgress = {
+      version: 1,
+      lessons: {
+        w03: { slidesRead: true, studyRead: true, worksheetChecked: true, worksheetPassed: true, lastScore: { earned: 9, total: 10, pct: 90 }, checklist: {} },
+      },
+      flashcards: {},
+    };
+    const ownCached = {
+      version: 1,
+      lessons: {
+        w03: { slidesRead: true, studyRead: true, worksheetChecked: true, worksheetPassed: true, lastScore: { earned: 9, total: 10, pct: 90 }, checklist: {} },
+      },
+      flashcards: {},
+    };
+
+    await mockSupabase(page, { loggedIn: true, role: 'student', initialProgress: remoteProgress, failSync: true });
+    await page.addInitScript((data) => {
+      window.localStorage.setItem('netlab-progress-v1', JSON.stringify(data));
+      window.localStorage.setItem('netlab-progress-owner', 'uuid-student-test');
+    }, ownCached);
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('sync-status-notice')).toBeVisible();
+
+    await page.evaluate(() => {
+      window.NetLab.progress.markStudyVisited('w06');
+      window.__mockSupabaseState.failSync = false;
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await expect.poll(async () => {
+      return page.evaluate(() => window.__mockSupabaseState.progressUpserts.length);
+    }, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+
+    const synced = await page.evaluate(() => ({
+      w03Complete: window.NetLab.progress.isLessonComplete('w03'),
+      w06Study: Boolean(window.NetLab.progress.getState().lessons.w06?.studyRead),
+    }));
+    expect(synced.w03Complete).toBe(true);
+    expect(synced.w06Study).toBe(true);
+  });
 });

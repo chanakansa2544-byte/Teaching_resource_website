@@ -197,5 +197,16 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     await page.getByTestId('teacher-add-roster-btn').click();
     await expect(page.locator('[data-student-row="XSS0001"]')).toBeVisible();
     expect(await page.evaluate(() => Boolean(window.__teacherXss))).toBe(false);
+
+    // Duplicate add error must NOT leave submit button permanently disabled
+    await page.locator('#add-student-code').fill('TEST0001');
+    await page.locator('#add-full-name').fill('นายซ้ำ ทดสอบ');
+    await page.locator('#add-class-name').fill('TEST');
+    await page.getByTestId('teacher-add-roster-btn').click();
+    await expect(page.getByTestId('teacher-error')).toBeVisible();
+    await expect(page.getByTestId('teacher-add-roster-btn')).toBeEnabled();
+    await page.locator('#add-student-code').fill('TEST0077');
+    await page.getByTestId('teacher-add-roster-btn').click();
+    await expect(page.locator('[data-student-row="TEST0077"]')).toBeVisible();
   });
 });

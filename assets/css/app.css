@@ -5035,6 +5035,8 @@ body.app-auth-locked .topbar-nav,
 body.app-auth-locked #global-search-bar,
 body.app-auth-locked .global-search-toggle,
 body.app-auth-locked .menu-toggle-btn,
+body.app-auth-locked .topbar-actions > a.btn,
+body.app-auth-locked #lab-main,
 body.app-auth-locked .footer-links {
   display: none !important;
 }

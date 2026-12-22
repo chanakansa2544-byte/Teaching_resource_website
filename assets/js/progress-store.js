@@ -363,6 +363,9 @@
       }
       syncDirty = false;
       setSyncStatus('synced', '');
+      if (pendingScores.length > 0) {
+        flushPendingScores();
+      }
       return true;
     } catch (e) {
       var activeUserErr = getCurrentUser();
@@ -613,6 +616,9 @@
     var isOwnedAndReady = Boolean(user && user.id && hydratedUserId === user.id && !pendingMerge);
     if (pendingMerge && (!opts || !opts.skipRemote)) {
       mergeBaseDirty = true;
+    }
+    if ((!opts || !opts.skipRemote) && user && user.id && !pendingMerge && hydratedUserId !== user.id && readOwner() === user.id) {
+      syncDirty = true;
     }
     try {
       if (global.localStorage) {
@@ -955,6 +961,13 @@
         syncNow();
       }
     });
+    if (global.document && global.document.addEventListener) {
+      global.document.addEventListener('visibilitychange', function () {
+        if (global.document.visibilityState === 'hidden' && syncDirty && getCurrentUser() && NetLab.db && !pendingMerge) {
+          syncNow();
+        }
+      });
+    }
   }
 
   NetLab.progress = {
