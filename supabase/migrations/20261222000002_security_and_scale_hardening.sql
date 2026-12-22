@@ -28,30 +28,38 @@ revoke all on function public.handle_new_user() from public, anon, authenticated
 create unique index if not exists roster_student_code_lower_uidx
   on public.roster (lower(student_code));
 
--- 3) Granular RLS policies on roster (replace overly broad roster_teacher_all)
-drop policy if exists "roster_teacher_all" on public.roster;
+-- 3) Restrictive RLS policies on roster (AND-combined with roster_teacher_all)
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'roster' and policyname = 'roster_restrict_insert_student'
+  ) then
+    create policy "roster_restrict_insert_student" on public.roster
+      as restrictive for insert to authenticated
+      with check (role = 'student' and claimed_by is null and claimed_at is null);
+  end if;
 
-create policy "roster_teacher_select" on public.roster
-  for select to authenticated
-  using (public.is_teacher());
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'roster' and policyname = 'roster_restrict_update_student'
+  ) then
+    create policy "roster_restrict_update_student" on public.roster
+      as restrictive for update to authenticated
+      using (role = 'student')
+      with check (role = 'student');
+  end if;
 
-create policy "roster_teacher_insert" on public.roster
-  for insert to authenticated
-  with check (
-    public.is_teacher()
-    and role = 'student'
-    and claimed_by is null
-    and claimed_at is null
-  );
-
-create policy "roster_teacher_update" on public.roster
-  for update to authenticated
-  using (public.is_teacher() and role = 'student')
-  with check (public.is_teacher() and role = 'student');
-
-create policy "roster_teacher_delete" on public.roster
-  for delete to authenticated
-  using (public.is_teacher() and role = 'student' and claimed_by is null);
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'roster' and policyname = 'roster_restrict_delete_unclaimed_student'
+  ) then
+    create policy "roster_restrict_delete_unclaimed_student" on public.roster
+      as restrictive for delete to authenticated
+      using (role = 'student' and claimed_by is null);
+  end if;
+end;
+$$;
 
 -- 4) Protect claimed roster rows from identity/role/ownership desync
 create or replace function public.protect_roster_claimed_identity()
@@ -182,9 +190,7 @@ create trigger trg_prevent_netlab_email_change
   for each row execute function public.prevent_netlab_email_change();
 
 -- 8) Restrict scores_insert_own to worksheet <= 100
-drop policy if exists "scores_insert_own" on public.scores;
-create policy "scores_insert_own" on public.scores
-  for insert to authenticated
+alter policy "scores_insert_own" on public.scores
   with check (
     user_id = (select auth.uid())
     and kind = 'worksheet'
