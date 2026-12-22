@@ -5034,7 +5034,8 @@ body.has-diagram-lightbox {
 body.app-auth-locked .topbar-nav,
 body.app-auth-locked #global-search-bar,
 body.app-auth-locked .global-search-toggle,
-body.app-auth-locked .menu-toggle-btn {
+body.app-auth-locked .menu-toggle-btn,
+body.app-auth-locked .footer-links {
   display: none !important;
 }
 
@@ -5265,7 +5266,7 @@ body.app-auth-locked .menu-toggle-btn {
 }
 
 @media (max-width: 640px) {
-  .auth-user-pill {
+  .topbar-actions .auth-user-pill {
     display: none;
   }
 

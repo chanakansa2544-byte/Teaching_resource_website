@@ -583,7 +583,7 @@
       '      <div class="hero-copy">' +
       '        <div class="hero-badge-row">' +
       '          <span class="badge badge-primary">' + icon('compass', 'nl-icon-sm') + '<span>' + esc(meta.code) + ' • ' + esc(meta.level) + '</span></span>' +
-      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งาน ' + highlights.length + ' บทเรียนแล้ว ไม่ต้องล็อกอิน</span></span>' +
+      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งาน ' + highlights.length + ' บทเรียนแล้ว • ซิงก์ความก้าวหน้าอัตโนมัติ</span></span>' +
       '          <span class="badge badge-accent" data-testid="home-progress-summary">' + icon('award', 'nl-icon-sm') + '<span>ความคืบหน้าเครื่องนี้: ' + courseSummary.completedWeeks + ' / ' + courseSummary.totalWeeks + ' สัปดาห์</span></span>' +
       '        </div>' +
       '        <h1 id="hero-heading" class="hero-heading">ห้องเรียนเครือข่ายคอมพิวเตอร์</h1>' +
@@ -600,7 +600,7 @@
       '        </div>' +
       '        <div class="local-notice-banner" data-testid="home-local-notice">' +
       icon('info', 'nl-icon-sm') +
-      '          <span>บันทึกความก้าวหน้าบนเบราว์เซอร์เครื่องนี้</span>' +
+      '          <span>บันทึกความก้าวหน้าและคะแนนใบงานผูกกับบัญชีของคุณ (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)</span>' +
       '        </div>' +
       '      </div>' +
       '      <details class="quick-steps-card"' + (global.matchMedia('(min-width: 769px)').matches ? ' open' : '') + '>' +
@@ -652,10 +652,10 @@
       '    <div class="future-notice-bar" id="future-plan-notice" data-testid="future-plan-notice">' +
       '      <div class="future-notice-top">' +
       '        <div class="future-notice-copy">' +
-      '          <span class="badge badge-planned">' + icon('lock', 'nl-icon-sm') + '<span>แผนพัฒนาเฟส 2</span></span>' +
+      '          <span class="badge badge-planned">' + icon('lock', 'nl-icon-sm') + '<span>แผนพัฒนาขั้นถัดไป</span></span>' +
       '          <div>' +
-      '            <h2 id="future-plan-heading" class="future-bar-title">ระบบล็อกอินและการเก็บคะแนนผู้เรียน ยังไม่เปิดใช้งานในเวอร์ชันนี้</h2>' +
-      '            <p class="future-bar-desc">ปัจจุบันเน้นให้เนื้อหาภายใน สไลด์ ใบงาน และห้องแล็บสมบูรณ์พร้อมใช้งานจริงก่อน ส่วนระบบบัญชีและหลังบ้านจะพัฒนาต่อเป็นลำดับถัดไป</p>' +
+      '            <h2 id="future-plan-heading" class="future-bar-title">ระบบ Pre-test / Post-test และข้อสอบปลายภาค (W18)</h2>' +
+      '            <p class="future-bar-desc">ปัจจุบันเปิดใช้งานระบบบัญชีนักเรียน/ครู แดชบอร์ดครู และซิงก์ความก้าวหน้าผ่าน Supabase (v3.0.0) เรียบร้อยแล้ว ส่วนการตรวจข้อสอบฝั่งเซิร์ฟเวอร์จะพัฒนาต่อในเฟสถัดไป</p>' +
       '          </div>' +
       '        </div>' +
       '        <button type="button" class="btn btn-ghost btn-sm" data-future-trigger aria-haspopup="dialog">' + icon('info', 'nl-icon-sm') + '<span>ดูรายละเอียดเฟส 2</span></button>' +
@@ -969,7 +969,8 @@
       global.history.replaceState(null, '', '#/home');
       return 'home';
     }
-    if (route === 'teacher' && auth.role !== 'teacher') {
+    var isTeacher = typeof auth.isTeacher === 'function' ? Boolean(auth.isTeacher()) : (isLoggedIn && auth.role === 'teacher');
+    if (route === 'teacher' && !isTeacher) {
       global.history.replaceState(null, '', '#/home');
       return 'home';
     }
@@ -1181,7 +1182,7 @@
     global.addEventListener('netlab:progress-synced', function () {
       renderMergePromptIfNeeded();
       var parsed = parseHash();
-      if (parsed.route === 'home' || parsed.route === 'roadmap' || parsed.route === 'progress') {
+      if (parsed.route === 'home' || parsed.route === 'roadmap' || parsed.route === 'progress' || parsed.route === 'glossary') {
         handleRoute();
       }
     });
@@ -1194,6 +1195,26 @@
       await NetLab.auth.init();
       if (typeof NetLab.auth.onAuthChange === 'function') {
         NetLab.auth.onAuthChange(function () {
+          var isLoggedInNow = Boolean(NetLab.auth && NetLab.auth.user);
+          if (!isLoggedInNow) {
+            homeUnitFilter = 'all';
+            roadmapState.unit = 'all';
+            roadmapState.status = 'all';
+            roadmapState.query = '';
+            showSyncNotice('idle', '');
+            var secToast = document.getElementById('nl-security-toast');
+            if (secToast) {
+              secToast.classList.remove('is-visible');
+              secToast.hidden = true;
+            }
+            var parsedNow = parseHash();
+            if (parsedNow.route !== 'login') {
+              global.history.replaceState(null, '', '#/login');
+              handleRoute();
+              renderMergePromptIfNeeded();
+              return;
+            }
+          }
           updateAuthChrome();
           renderMergePromptIfNeeded();
         });

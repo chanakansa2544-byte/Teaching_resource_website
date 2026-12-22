@@ -163,4 +163,59 @@ test.describe('v3.0.0 Phase 1 & 2: Auth Gate & RBAC', () => {
       expect(btnBox.height).toBeGreaterThanOrEqual(48);
     }
   });
+
+  test('6. Hardening: frozen NetLab.auth, Thai keyboard DevTools block, workspace reset, cross-tab SIGNED_OUT & standalone lab gate', async ({ page }) => {
+    // 6a. Unauthenticated standalone lab redirects to #/login
+    await mockSupabase(page, { loggedIn: false });
+    await page.goto(`${baseUrl}/labs/w08-binary-subnet.html`, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/index\.html#\/login$/);
+    await expect(page.getByTestId('login-view')).toBeVisible();
+
+    // 6b. Logged-in student hardening checks
+    await mockSupabase(page, { loggedIn: true, role: 'student' });
+    await page.goto('about:blank');
+    await page.goto(`${baseUrl}/index.html#/unit/w01/study`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('signout-btn')).toBeVisible();
+
+    // Attempt mutating frozen NetLab.auth.role
+    const roleCheck = await page.evaluate(() => {
+      try { window.NetLab.auth.role = 'teacher'; } catch (e) {}
+      try { window.NetLab.auth.user = { id: 'fake' }; } catch (e) {}
+      return {
+        frozen: Object.isFrozen(window.NetLab.auth),
+        role: window.NetLab.auth.role,
+        isTeacher: window.NetLab.auth.isTeacher(),
+      };
+    });
+    expect(roleCheck.frozen).toBe(true);
+    expect(roleCheck.role).toBe('student');
+    expect(roleCheck.isTeacher).toBe(false);
+
+    // Thai keyboard layout Ctrl+Shift+KeyI ('ณ') must be blocked for students
+    const blockedThai = await page.evaluate(() => {
+      const before = window.NetLab.security.getTamperCount();
+      const evt = new KeyboardEvent('keydown', { key: 'ณ', code: 'KeyI', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+      document.dispatchEvent(evt);
+      return { prevented: evt.defaultPrevented, delta: window.NetLab.security.getTamperCount() - before };
+    });
+    expect(blockedThai.prevented).toBe(true);
+    expect(blockedThai.delta).toBe(1);
+
+    // Cross-tab SIGNED_OUT immediately clears protected view and redirects to #/login
+    await page.evaluate(() => {
+      window.__mockSupabaseState.session = null;
+      window.__mockSupabaseState.authListeners.forEach((fn) => fn('SIGNED_OUT', null));
+    });
+    await expect(page.getByTestId('login-view')).toBeVisible();
+    expect(page.url()).toContain('#/login');
+  });
+
+  test('7. Mobile 390px drawer keeps logged-in user badge visible while topbar pill hides', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'student' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('auth-user-badge')).toBeHidden();
+    await page.locator('[data-menu-toggle]').click();
+    await expect(page.locator('#mobile-drawer .auth-user-pill-block')).toBeVisible();
+  });
 });

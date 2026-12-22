@@ -50,6 +50,13 @@
         global.location.hash = targetHash;
       }, signal ? { signal: signal } : false);
     }
+    if (signal) {
+      signal.addEventListener('abort', function () {
+        if (NetLab.auth && typeof NetLab.auth.dismissWelcome === 'function') {
+          NetLab.auth.dismissWelcome();
+        }
+      }, { once: true });
+    }
   }
 
   NetLab.renderLoginView = function (container, ctx) {

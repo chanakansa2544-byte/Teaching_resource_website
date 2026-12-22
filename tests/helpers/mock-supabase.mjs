@@ -211,6 +211,13 @@ export async function mockSupabase(page, options = {}) {
           }
           if (mode === 'delete') {
             var scDel = filters.find(function (f) { return f[0] === 'student_code'; });
+            var targetDel = state.roster.find(function (r) { return scDel && r.student_code === scDel[1]; });
+            if (targetDel && targetDel.claimed_by) {
+              return Promise.resolve({ data: null, error: { message: 'Cannot delete claimed roster row' } }).then(resolve, reject);
+            }
+            if (targetDel && targetDel.role !== 'student') {
+              return Promise.resolve({ data: null, error: { message: 'Cannot delete teacher roster row' } }).then(resolve, reject);
+            }
             state.roster = state.roster.filter(function (r) { return !(scDel && r.student_code === scDel[1]); });
             return Promise.resolve({ data: null, error: null }).then(resolve, reject);
           }
@@ -303,6 +310,24 @@ export async function mockSupabase(page, options = {}) {
         },
         from: makeQuery,
         rpc: async function (fn, args) {
+          if (fn === 'teacher_latest_scores') {
+            if (!state.session || state.profiles[state.session.user.id]?.role !== 'teacher') {
+              return { data: null, error: { message: 'forbidden' } };
+            }
+            var byUser = {};
+            var out = [];
+            var sorted = state.scoreRows.slice().sort(function (a, b) {
+              return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+            });
+            for (var i = 0; i < sorted.length; i++) {
+              var sr = sorted[i];
+              if (sr.user_id && !byUser[sr.user_id]) {
+                byUser[sr.user_id] = true;
+                out.push(sr);
+              }
+            }
+            return { data: out, error: null };
+          }
           if (fn === 'teacher_release_student') {
             var target = String((args && args.p_student_code) || '').toLowerCase();
             var row = state.roster.find(function (r) { return r.student_code.toLowerCase() === target && r.role === 'student'; });

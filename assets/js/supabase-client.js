@@ -22,12 +22,20 @@
   });
 
   if (global.supabase && typeof global.supabase.createClient === 'function') {
-    NetLab.db = global.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: {
-        flowType: 'pkce',
-        persistSession: true,
-        autoRefreshToken: true
+    var authOpts = {
+      flowType: 'pkce',
+      persistSession: true,
+      autoRefreshToken: true
+    };
+    try {
+      if (global.sessionStorage) {
+        authOpts.storage = global.sessionStorage;
       }
+    } catch (e) {
+      /* ignore sessionStorage access errors */
+    }
+    NetLab.db = global.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: authOpts
     });
   } else {
     NetLab.db = null;

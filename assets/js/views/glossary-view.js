@@ -114,7 +114,7 @@
       '      <div>' +
       '        <span class="badge badge-primary">' + icon('book', 'nl-icon-sm') + '<span>คลังคำศัพท์มาตรฐาน ปวช.1 (หน่วยที่ 1–6)</span></span>' +
       '        <h1 class="page-title" style="margin-top: 10px;">คลังคำศัพท์ &amp; Flashcards เครือข่ายคอมพิวเตอร์</h1>' +
-      '        <p class="section-subtitle">ทบทวนคำศัพท์สำคัญทั้ง ' + allTerms.length + ' คำด้วยการพลิกการ์ด Flashcards หรือค้นหาในตารางคำศัพท์ (บันทึกสถานะเฉพาะเครื่องนี้)</p>' +
+      '        <p class="section-subtitle">ทบทวนคำศัพท์สำคัญทั้ง ' + allTerms.length + ' คำด้วยการพลิกการ์ด Flashcards หรือค้นหาในตารางคำศัพท์ (ซิงก์สถานะกับบัญชีของคุณอัตโนมัติ)</p>' +
       '      </div>' +
       '      <div class="glossary-stats-row" id="glossary-stats-row"></div>' +
       '    </div>' +

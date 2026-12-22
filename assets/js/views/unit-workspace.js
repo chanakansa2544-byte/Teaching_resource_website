@@ -15,6 +15,13 @@
   var cachedLab = null;
   var activeLightbox = null;
 
+  NetLab.resetWorkspaceSession = function () {
+    worksheetStateByUnit = {};
+    practiceDraftByUnit = {};
+    closeDiagramLightbox(false);
+    releaseCachedLab();
+  };
+
   function esc(str) {
     return NetLab.escapeHtml ? NetLab.escapeHtml(str) : String(str || '');
   }
@@ -1807,7 +1814,7 @@
         if (summary.allDone) {
           calloutEl.hidden = false;
           calloutEl.innerHTML = icon('check-circle', 'nl-icon-sm') +
-            ' <span>ผ่านการตรวจสอบหลักฐานครบทุกขั้นตอน (100%) แล้ว! บันทึกสถานะ <strong>✓ เรียนแล้ว</strong> บนเครื่องนี้เรียบร้อย</span>';
+            ' <span>ผ่านการตรวจสอบหลักฐานครบทุกขั้นตอน (100%) แล้ว! บันทึกสถานะ <strong>✓ เรียนแล้ว</strong> ลงบัญชีของคุณเรียบร้อย</span>';
         } else {
           calloutEl.hidden = true;
           calloutEl.innerHTML = '';

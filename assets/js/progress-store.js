@@ -1,7 +1,8 @@
 /* ==========================================================================
-   NetLab 21900-1005 — Local-Only Progress Store & Teacher Session Auth
-   Single localStorage key: 'netlab-progress-v1' (no login, no backend)
-   Teacher Auth state is strictly in-memory (resets to locked on reload)
+   NetLab 21900-1005 — Progress Store & Supabase Sync (v3.0.0)
+   Local cache keys: 'netlab-progress-v1' + 'netlab-progress-owner'
+   Debounced upsert to public.progress + worksheet insert to public.scores
+   Teacher Auth facade is backed by NetLab.auth.isTeacher() (RBAC)
    Owner: คุณ ชนกันต์ แสงขัติย์ (Chanakan)
    ========================================================================== */
 (function (global) {
@@ -13,6 +14,7 @@
   var SCHEMA_VERSION = 1;
   var TOTAL_WEEKS = 17;
   var SYNC_DEBOUNCE_MS = 1200;
+  var SCORE_DEDUPE_MS = 3000;
 
   var syncTimer = null;
   var syncDirty = false;
@@ -23,6 +25,9 @@
   var hydratePromise = null;
   var hydratePromiseUserId = null;
   var pendingMerge = null;
+  var pendingScores = [];
+  var lastScoreSubmission = null;
+  var mergeBaseDirty = false;
 
   // Legacy PIN state removed in v3.0.0 — teacher state comes from NetLab.auth.role
 
@@ -315,6 +320,9 @@
     }
     syncDirty = false;
     pendingMerge = null;
+    pendingScores = [];
+    lastScoreSubmission = null;
+    mergeBaseDirty = false;
     hydratedUserId = null;
     hydratePromise = null;
     hydratePromiseUserId = null;
@@ -403,8 +411,21 @@
     hydratePromiseUserId = reqUserId;
 
     var run = (async function () {
-      var localState = getState();
       var localOwner = readOwner();
+      // Shared-PC safety: NEVER offer or display another user's owned localStorage cache
+      if (localOwner && localOwner !== reqUserId) {
+        try {
+          if (global.localStorage) {
+            global.localStorage.removeItem(STORAGE_KEY);
+            global.localStorage.removeItem(OWNER_KEY);
+          }
+        } catch (e) {
+          /* ignore storage errors */
+        }
+        localOwner = null;
+      }
+      var localState = getState();
+      var hadUnsyncedOwnEdits = Boolean(localOwner === reqUserId && syncDirty && hasMeaningfulProgress(localState));
       var remoteState = createDefaultState();
       var hasRemote = false;
 
@@ -433,13 +454,14 @@
 
       hydratedUserId = reqUserId;
 
-      if (hasMeaningfulProgress(localState) && localOwner !== reqUserId) {
-        // Quarantine foreign localState in memory; display remoteState while user decides
+      // Only prompt for merge when local cache is unowned legacy v2.x data
+      if (hasMeaningfulProgress(localState) && !localOwner) {
         pendingMerge = {
           userId: reqUserId,
           localState: localState,
           remoteState: remoteState
         };
+        mergeBaseDirty = false;
         saveState(remoteState, { skipRemote: true, skipOwner: true });
         dispatchEvent('netlab:progress-merge-needed', {
           hasRemote: hasRemote
@@ -448,6 +470,15 @@
       }
 
       if (hasRemote) {
+        if (hadUnsyncedOwnEdits) {
+          var combined = mergeProgressStates(remoteState, localState);
+          saveState(combined, { skipRemote: true });
+          writeOwner(reqUserId);
+          syncDirty = true;
+          scheduleRemoteSync(combined);
+          dispatchEvent('netlab:progress-synced', { source: 'merged' });
+          return combined;
+        }
         saveState(remoteState, { skipRemote: true });
         writeOwner(reqUserId);
         dispatchEvent('netlab:progress-synced', { source: 'remote' });
@@ -455,6 +486,9 @@
       }
 
       writeOwner(reqUserId);
+      if (hadUnsyncedOwnEdits) {
+        scheduleRemoteSync(localState);
+      }
       return localState;
     })();
 
@@ -473,25 +507,58 @@
     if (!pendingMerge) return getState();
     var user = getCurrentUser();
     var ctx = pendingMerge;
+    var hadEditsDuringBanner = mergeBaseDirty;
     pendingMerge = null;
+    mergeBaseDirty = false;
 
-    var baseRemote = hasMeaningfulProgress(getState()) ? getState() : ctx.remoteState;
+    var current = getState();
+    var baseRemote = (hadEditsDuringBanner && hasMeaningfulProgress(current)) ? current : ctx.remoteState;
     var nextState = shouldMerge
       ? mergeProgressStates(baseRemote, ctx.localState)
-      : cloneState(ctx.remoteState);
+      : cloneState(baseRemote);
 
     saveState(nextState, { skipRemote: true });
     if (user && user.id) {
       writeOwner(user.id);
     }
 
-    if (shouldMerge) {
+    if (shouldMerge || hadEditsDuringBanner) {
       await upsertRemoteProgress(nextState);
     }
     dispatchEvent('netlab:progress-synced', {
       source: shouldMerge ? 'merged' : 'remote'
     });
     return nextState;
+  }
+
+  async function flushPendingScores() {
+    var user = getCurrentUser();
+    var db = NetLab.db;
+    if (!user || !db || typeof db.from !== 'function' || pendingScores.length === 0) return;
+    if (global.navigator && global.navigator.onLine === false) return;
+    var reqGen = syncGeneration;
+    var reqUserId = user.id;
+    var queue = pendingScores.slice();
+    pendingScores = [];
+    for (var i = 0; i < queue.length; i++) {
+      var item = queue[i];
+      if (!item || item.userId !== reqUserId) continue;
+      try {
+        var res = await db.from('scores').insert({
+          week: item.week,
+          kind: 'worksheet',
+          score: item.score,
+          max_score: item.maxScore
+        });
+        if (reqGen !== syncGeneration) return;
+        if (res && res.error) {
+          pendingScores.push(item);
+        }
+      } catch (e) {
+        if (reqGen !== syncGeneration) return;
+        pendingScores.push(item);
+      }
+    }
   }
 
   async function submitWorksheetScore(unitId, earned, total) {
@@ -505,6 +572,18 @@
     if (!Number.isFinite(score) || !Number.isFinite(maxScore) || maxScore <= 0 || score < 0 || score > maxScore) {
       return false;
     }
+    var nowMs = Date.now();
+    var dedupeKey = user.id + '|' + week + '|' + score + '|' + maxScore;
+    if (lastScoreSubmission && lastScoreSubmission.key === dedupeKey && (nowMs - lastScoreSubmission.ts) < SCORE_DEDUPE_MS) {
+      return false;
+    }
+    lastScoreSubmission = { key: dedupeKey, ts: nowMs };
+    var reqGen = syncGeneration;
+    if (global.navigator && global.navigator.onLine === false) {
+      pendingScores.push({ userId: user.id, week: week, score: score, maxScore: maxScore });
+      setSyncStatus('offline', 'ออฟไลน์: บันทึกคะแนนใบงานรอซิงก์เมื่อกลับมาออนไลน์');
+      return false;
+    }
     try {
       // NEVER send user_id from client — PostgreSQL default auth.uid() & RLS enforce owner
       var res = await db.from('scores').insert({
@@ -513,13 +592,17 @@
         score: score,
         max_score: maxScore
       });
+      if (reqGen !== syncGeneration) return false;
       if (res && res.error) {
-        setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว');
+        pendingScores.push({ userId: user.id, week: week, score: score, maxScore: maxScore });
+        setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว (จะลองส่งใหม่อัตโนมัติ)');
         return false;
       }
       return true;
     } catch (e) {
-      setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว');
+      if (reqGen !== syncGeneration) return false;
+      pendingScores.push({ userId: user.id, week: week, score: score, maxScore: maxScore });
+      setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว (จะลองส่งใหม่อัตโนมัติ)');
       return false;
     }
   }
@@ -528,6 +611,9 @@
     var safe = cloneState(state);
     var user = getCurrentUser();
     var isOwnedAndReady = Boolean(user && user.id && hydratedUserId === user.id && !pendingMerge);
+    if (pendingMerge && (!opts || !opts.skipRemote)) {
+      mergeBaseDirty = true;
+    }
     try {
       if (global.localStorage) {
         global.localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
@@ -831,7 +917,10 @@
 
   NetLab.teacherAuth = {
     isUnlocked: function () {
-      return Boolean(NetLab.auth && NetLab.auth.role === 'teacher');
+      if (NetLab.auth && typeof NetLab.auth.isTeacher === 'function') {
+        return Boolean(NetLab.auth.isTeacher());
+      }
+      return Boolean(NetLab.auth && NetLab.auth.user && NetLab.auth.role === 'teacher');
     },
     unlockWithPin: function () {
       // Legacy PIN authentication was removed in v3.0.0; use Supabase role === 'teacher'.
@@ -848,6 +937,20 @@
 
   if (global.addEventListener) {
     global.addEventListener('online', function () {
+      var u = getCurrentUser();
+      if (!u || !NetLab.db) return;
+      if (hydratedUserId !== u.id) {
+        hydrateFromRemote().then(function () {
+          flushPendingScores();
+        });
+        return;
+      }
+      if (syncDirty && !pendingMerge) {
+        syncNow();
+      }
+      flushPendingScores();
+    });
+    global.addEventListener('pagehide', function () {
       if (syncDirty && getCurrentUser() && NetLab.db && !pendingMerge) {
         syncNow();
       }

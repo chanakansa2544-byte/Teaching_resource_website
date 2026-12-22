@@ -66,6 +66,7 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     const row1 = page.locator('[data-student-row="TEST0001"]');
     await expect(row1).toContainText('2 / 17');
     await expect(row1).toContainText('w02: 9/10');
+    await expect(row1.locator('[data-action="delete"]')).toBeDisabled();
 
     await page.getByTestId('teacher-show-unclaimed-btn').click();
     await expect(page.locator('[data-student-row="TEST0001"]')).toHaveCount(0);

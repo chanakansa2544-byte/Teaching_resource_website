@@ -4,6 +4,7 @@
      - profiles.role ('student' | 'teacher')
      - roster.{student_code, full_name, class_name}
    Synthetic email domain '@netlab.local' MUST match handle_new_user() trigger.
+   Security: state lives in closure; NetLab.auth is frozen with read-only getters.
    Owner: คุณ ชนกันต์ แสงขัติย์ (Chanakan)
    ========================================================================== */
 (function (global) {
@@ -19,14 +20,24 @@
   var initPromise = null;
   var loadSessionPromise = null;
   var sessionGeneration = 0;
+  var authFlowInProgress = false;
 
-  var auth = {
+  var state = {
     user: null,
     role: null,
     profile: null,
     initialized: false,
     pendingWelcome: false
   };
+
+  var auth = {};
+  Object.defineProperties(auth, {
+    user: { enumerable: true, get: function () { return state.user; } },
+    role: { enumerable: true, get: function () { return state.role; } },
+    profile: { enumerable: true, get: function () { return state.profile; } },
+    initialized: { enumerable: true, get: function () { return state.initialized; } },
+    pendingWelcome: { enumerable: true, get: function () { return state.pendingWelcome; } }
+  });
 
   function normalizeCode(val) {
     return String(val || '').replace(/\s/g, '').toLowerCase();
@@ -46,11 +57,11 @@
 
   function notify() {
     var snapshot = {
-      user: auth.user,
-      role: auth.role,
-      profile: auth.profile,
-      initialized: auth.initialized,
-      pendingWelcome: auth.pendingWelcome
+      user: state.user,
+      role: state.role,
+      profile: state.profile,
+      initialized: state.initialized,
+      pendingWelcome: state.pendingWelcome
     };
     for (var i = 0; i < listeners.length; i++) {
       try {
@@ -74,12 +85,33 @@
   }
 
   function clearAuthState() {
-    auth.user = null;
-    auth.role = null;
-    auth.profile = null;
-    auth.pendingWelcome = false;
+    state.user = null;
+    state.role = null;
+    state.profile = null;
+    state.pendingWelcome = false;
     if (NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
       NetLab.security.setTeacherBypass(false);
+    }
+    if (typeof NetLab.resetWorkspaceSession === 'function') {
+      try {
+        NetLab.resetWorkspaceSession();
+      } catch (e) {
+        /* ignore workspace reset errors */
+      }
+    }
+  }
+
+  function clearLegacyOrForeignCacheIfNoSession() {
+    // Only clear owned cache when unauthenticated (preserve unowned legacy v2.x cache for first-login merge prompt)
+    try {
+      var owner = global.localStorage.getItem(PROGRESS_OWNER_KEY);
+      if (owner) {
+        clearProgressCache();
+      } else if (NetLab.progress && typeof NetLab.progress.cancelPendingSync === 'function') {
+        NetLab.progress.cancelPendingSync();
+      }
+    } catch (e) {
+      clearProgressCache();
     }
   }
 
@@ -109,7 +141,8 @@
     var db = getDb();
     if (!db || !db.auth) {
       clearAuthState();
-      auth.initialized = true;
+      clearLegacyOrForeignCacheIfNoSession();
+      state.initialized = true;
       notify();
       return null;
     }
@@ -117,52 +150,53 @@
     var run = (async function () {
       try {
         var sessionRes = await db.auth.getSession();
-        if (myGen !== sessionGeneration) return auth.role;
+        if (myGen !== sessionGeneration) return state.role;
         var session = sessionRes && sessionRes.data ? sessionRes.data.session : null;
         if (!session || !session.user) {
           clearAuthState();
-          auth.initialized = true;
+          clearLegacyOrForeignCacheIfNoSession();
+          state.initialized = true;
           notify();
           return null;
         }
 
-        auth.user = session.user;
+        state.user = session.user;
 
         var role = null;
         try {
           var profileRes = await db
             .from('profiles')
             .select('role')
-            .eq('id', auth.user.id)
+            .eq('id', state.user.id)
             .single();
-          if (myGen !== sessionGeneration) return auth.role;
+          if (myGen !== sessionGeneration) return state.role;
           if (profileRes && !profileRes.error && profileRes.data && profileRes.data.role) {
             role = profileRes.data.role === 'teacher' ? 'teacher' : 'student';
           }
         } catch (e) {
           role = null;
         }
-        if (myGen !== sessionGeneration) return auth.role;
-        auth.role = role || 'student';
+        if (myGen !== sessionGeneration) return state.role;
+        state.role = role || 'student';
 
         var rosterRow = null;
         try {
           var rosterRes = await db
             .from('roster')
             .select('student_code, full_name, class_name')
-            .eq('claimed_by', auth.user.id)
+            .eq('claimed_by', state.user.id)
             .single();
-          if (myGen !== sessionGeneration) return auth.role;
+          if (myGen !== sessionGeneration) return state.role;
           if (rosterRes && !rosterRes.error && rosterRes.data) {
             rosterRow = rosterRes.data;
           }
         } catch (e) {
           rosterRow = null;
         }
-        if (myGen !== sessionGeneration) return auth.role;
-        auth.profile = rosterRow;
+        if (myGen !== sessionGeneration) return state.role;
+        state.profile = rosterRow;
 
-        if (auth.role !== 'teacher' && NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
+        if (state.role !== 'teacher' && NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
           NetLab.security.setTeacherBypass(false);
         }
 
@@ -172,16 +206,17 @@
           } catch (e) {
             /* non-fatal hydration error */
           }
-          if (myGen !== sessionGeneration) return auth.role;
+          if (myGen !== sessionGeneration) return state.role;
         }
 
-        auth.initialized = true;
+        state.initialized = true;
         notify();
-        return auth.role;
+        return state.role;
       } catch (e) {
-        if (myGen !== sessionGeneration) return auth.role;
+        if (myGen !== sessionGeneration) return state.role;
         clearAuthState();
-        auth.initialized = true;
+        clearLegacyOrForeignCacheIfNoSession();
+        state.initialized = true;
         notify();
         return null;
       } finally {
@@ -203,7 +238,7 @@
   };
 
   auth.refreshSession = function () {
-    return loadSession();
+    return loadSession(true);
   };
 
   auth.signIn = async function (studentCode, password) {
@@ -219,16 +254,20 @@
       throw new Error('กรุณากรอกรหัสผ่าน');
     }
 
-    var res = await db.auth.signInWithPassword({
-      email: toEmail(sid),
-      password: String(password)
-    });
-    if (res && res.error) {
-      throw mapSignInError(res.error);
+    authFlowInProgress = true;
+    try {
+      var res = await db.auth.signInWithPassword({
+        email: toEmail(sid),
+        password: String(password)
+      });
+      if (res && res.error) {
+        throw mapSignInError(res.error);
+      }
+      state.pendingWelcome = false;
+      return await loadSession(true);
+    } finally {
+      authFlowInProgress = false;
     }
-
-    auth.pendingWelcome = false;
-    return loadSession();
   };
 
   auth.signUp = async function (opts) {
@@ -260,23 +299,29 @@
       throw new Error('กรุณายอมรับข้อตกลงการเก็บข้อมูลก่อนสมัครสมาชิก');
     }
 
-    // NEVER send role or full_name from browser — database trigger reads them from roster.
-    var res = await db.auth.signUp({
-      email: toEmail(sid),
-      password: password,
-      options: {
-        data: {
-          student_code: sid,
-          class_code: classCode
+    authFlowInProgress = true;
+    try {
+      // NEVER send role or full_name from browser — database trigger reads them from roster.
+      var res = await db.auth.signUp({
+        email: toEmail(sid),
+        password: password,
+        options: {
+          data: {
+            student_code: sid,
+            class_code: classCode
+          }
         }
+      });
+      if (res && res.error) {
+        throw mapSignUpError(res.error);
       }
-    });
-    if (res && res.error) {
-      throw mapSignUpError(res.error);
-    }
 
-    var signedUpUser = res && res.data ? res.data.user : null;
-    if (signedUpUser && signedUpUser.id) {
+      var signedUpUser = res && res.data ? res.data.user : null;
+      var signedUpSession = res && res.data ? res.data.session : null;
+      if (!signedUpUser || !signedUpUser.id || !signedUpSession) {
+        throw new Error('สมัครสมาชิกไม่สำเร็จ กรุณาตรวจสอบว่าปิดการยืนยันอีเมลในระบบ Auth แล้ว หรือติดต่อครูผู้สอน');
+      }
+
       var consentTs = new Date().toISOString();
       var consentSaved = false;
       for (var attempt = 0; attempt < 2 && !consentSaved; attempt++) {
@@ -299,44 +344,52 @@
           /* ignore */
         }
       }
-    }
 
-    auth.pendingWelcome = true;
-    await loadSession(false);
-    return {
-      role: auth.role,
-      profile: auth.profile
-    };
+      state.pendingWelcome = true;
+      await loadSession(true);
+      return {
+        role: state.role,
+        profile: state.profile
+      };
+    } finally {
+      authFlowInProgress = false;
+    }
   };
 
   auth.dismissWelcome = function () {
-    auth.pendingWelcome = false;
+    if (!state.pendingWelcome) return;
+    state.pendingWelcome = false;
     notify();
   };
 
   auth.signOut = async function () {
     sessionGeneration++;
     loadSessionPromise = null;
+    authFlowInProgress = true;
     var db = getDb();
     clearAuthState();
     clearProgressCache();
-    notify();
-    if (db && db.auth && typeof db.auth.signOut === 'function') {
-      try {
-        await db.auth.signOut();
-      } catch (e) {
-        /* local state already cleared */
-      }
-    }
     global.location.hash = '#/login';
+    notify();
+    try {
+      if (db && db.auth && typeof db.auth.signOut === 'function') {
+        try {
+          await db.auth.signOut();
+        } catch (e) {
+          /* local state already cleared */
+        }
+      }
+    } finally {
+      authFlowInProgress = false;
+    }
   };
 
   auth.getRole = function () {
-    return auth.role;
+    return state.role;
   };
 
   auth.isTeacher = function () {
-    return Boolean(auth.user && auth.role === 'teacher');
+    return Boolean(state.user && state.role === 'teacher');
   };
 
   auth.onAuthChange = function (fn) {
@@ -359,6 +412,7 @@
   var dbInstance = getDb();
   if (dbInstance && dbInstance.auth && typeof dbInstance.auth.onAuthStateChange === 'function') {
     dbInstance.auth.onAuthStateChange(function (event) {
+      if (authFlowInProgress) return;
       if (event === 'SIGNED_OUT') {
         sessionGeneration++;
         loadSessionPromise = null;
@@ -367,11 +421,11 @@
         notify();
         return;
       }
-      if (auth.initialized && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
+      if (state.initialized && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
         loadSession(false);
       }
     });
   }
 
-  NetLab.auth = auth;
+  NetLab.auth = Object.freeze(auth);
 })(window);

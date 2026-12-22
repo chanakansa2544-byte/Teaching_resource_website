@@ -209,7 +209,7 @@ test.describe('v3.0.0 Phase 3 & 4: Progress Sync & Worksheet Scores', () => {
     await expect(page.getByTestId('sync-status-notice')).toBeVisible();
   });
 
-  test('7. Quarantines foreign localStorage behind merge prompt (does not display foreign data)', async ({ page }) => {
+  test('7. Purges foreign-owned localStorage immediately with NO merge prompt', async ({ page }) => {
     const remoteProgress = {
       version: 1,
       lessons: {
@@ -231,14 +231,17 @@ test.describe('v3.0.0 Phase 3 & 4: Progress Sync & Worksheet Scores', () => {
       window.localStorage.setItem('netlab-progress-owner', 'uuid-other-student');
     }, foreignLocal);
     await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('progress-merge-prompt')).toBeVisible();
+    await expect(page.getByTestId('signout-btn')).toBeVisible();
+    await expect(page.getByTestId('progress-merge-prompt')).toHaveCount(0);
 
-    // Foreign w01 must NOT be displayed while merge prompt is unresolved
-    const beforeDecision = await page.evaluate(() => ({
+    // Foreign w01 must be purged immediately and NOT displayed or offered for merge
+    const stateAfter = await page.evaluate(() => ({
       w01Complete: window.NetLab.progress.isLessonComplete('w01'),
       w03Complete: window.NetLab.progress.isLessonComplete('w03'),
+      owner: window.localStorage.getItem('netlab-progress-owner'),
     }));
-    expect(beforeDecision.w01Complete).toBe(false);
-    expect(beforeDecision.w03Complete).toBe(true);
+    expect(stateAfter.w01Complete).toBe(false);
+    expect(stateAfter.w03Complete).toBe(true);
+    expect(stateAfter.owner).toBe('uuid-student-test');
   });
 });

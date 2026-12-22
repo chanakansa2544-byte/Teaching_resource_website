@@ -15,10 +15,13 @@
   <link rel="stylesheet" href="../assets/css/tokens.css" />
   <link rel="stylesheet" href="../assets/css/app.css" />
   <script defer src="../assets/js/icons.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.min.js"></script>
+  <script defer src="../assets/js/supabase-client.js"></script>
+  <script defer src="../assets/js/auth-store.js"></script>
   <script defer src="../assets/js/security-guard.js"></script>
   <script defer src="../assets/js/labs/w15-firewall-phishing-lab.js"></script>
 </head>
-<body>
+<body class="app-auth-locked">
   <a href="#lab-main" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
 
   <header class="topbar">
@@ -90,9 +93,18 @@
   </footer>
 
   <script>
-    document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('DOMContentLoaded', async function () {
       if (!window.NetLab) return;
       window.NetLab.initTheme();
+
+      if (window.NetLab.auth && typeof window.NetLab.auth.init === 'function') {
+        await window.NetLab.auth.init();
+      }
+      if (!window.NetLab.auth || !window.NetLab.auth.user) {
+        window.location.replace('../index.html#/login');
+        return;
+      }
+      document.body.classList.remove('app-auth-locked');
 
       var brandMark = document.getElementById('brand-mark-icon');
       if (brandMark && window.NetLab.icons) brandMark.innerHTML = window.NetLab.icons.svg('shield', 'nl-icon');

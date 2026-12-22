@@ -105,7 +105,10 @@
   }
 
   function isTeacherRole() {
-    return Boolean(NetLab.auth && NetLab.auth.role === 'teacher');
+    if (NetLab.auth && typeof NetLab.auth.isTeacher === 'function') {
+      return Boolean(NetLab.auth.isTeacher());
+    }
+    return Boolean(NetLab.auth && NetLab.auth.user && NetLab.auth.role === 'teacher');
   }
 
   function setTeacherBypass(enabled, showToastNotice) {
@@ -158,11 +161,20 @@
 
     if (teacherBypass) return;
 
-    var isF12 = key === 'f12' || code === 123;
+    var evtCode = evt.code || '';
+    var isF12 = key === 'f12' || evtCode === 'F12' || code === 123;
+    var isDevToolsKey =
+      key === 'i' || key === 'j' || key === 'c' || key === 'k' ||
+      evtCode === 'KeyI' || evtCode === 'KeyJ' || evtCode === 'KeyC' || evtCode === 'KeyK';
+    var isDevToolsMacKey =
+      key === 'i' || key === 'j' || key === 'c' ||
+      evtCode === 'KeyI' || evtCode === 'KeyJ' || evtCode === 'KeyC';
     var isDevToolsCombo =
-      (ctrlOrMeta && evt.shiftKey && (key === 'i' || key === 'j' || key === 'c' || key === 'k')) ||
-      (evt.metaKey && evt.altKey && (key === 'i' || key === 'j' || key === 'c'));
-    var isViewSourceOrSave = ctrlOrMeta && !evt.shiftKey && !evt.altKey && (key === 'u' || key === 's');
+      (ctrlOrMeta && evt.shiftKey && isDevToolsKey) ||
+      (evt.metaKey && evt.altKey && isDevToolsMacKey);
+    var isViewSourceOrSave =
+      ctrlOrMeta && !evt.shiftKey && !evt.altKey &&
+      (key === 'u' || key === 's' || evtCode === 'KeyU' || evtCode === 'KeyS');
 
     if (isF12 || isDevToolsCombo || isViewSourceOrSave) {
       evt.preventDefault();

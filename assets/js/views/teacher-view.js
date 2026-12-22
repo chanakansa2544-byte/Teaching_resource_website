@@ -90,11 +90,6 @@
       var id = 'w' + (w < 10 ? '0' + w : String(w));
       var l = progressData.lessons[id];
       if (!l || typeof l !== 'object') continue;
-      if (l.manualOverride === true) {
-        completed += 1;
-        continue;
-      }
-      if (l.manualOverride === false) continue;
       if (l.worksheetPassed === true) {
         completed += 1;
         continue;
@@ -242,7 +237,9 @@
           db.from('roster').select('student_code, full_name, class_name, role, claimed_by, claimed_at').order('class_name', { ascending: true }).order('student_code', { ascending: true }),
           db.from('class_codes').select('code, class_name, active, created_at').order('class_name', { ascending: true }).order('code', { ascending: true }),
           db.from('progress').select('user_id, data, updated_at'),
-          db.from('scores').select('user_id, week, kind, score, max_score, created_at').order('created_at', { ascending: false })
+          typeof db.rpc === 'function'
+            ? db.rpc('teacher_latest_scores')
+            : db.from('scores').select('user_id, week, kind, score, max_score, created_at').order('created_at', { ascending: false })
         ]);
         if ((signal && signal.aborted) || mySeq !== state.loadSeq) return;
 
@@ -344,7 +341,7 @@
           '    <p class="teacher-warning-box"><strong>คำเตือน:</strong> การปลดบัญชีจะ<strong>ลบถาวร</strong>เฉพาะบัญชี Auth, โปรไฟล์, ความก้าวหน้า และคะแนนของบัญชีนี้ เพื่อเปิดให้เจ้าของรหัสตัวจริงสมัครสมาชิกใหม่ได้</p>' +
           '    <div class="teacher-modal-actions">' +
           '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
-          '      <button type="button" class="btn btn-danger" id="teacher-release-confirm" data-testid="teacher-release-confirm-btn">ยืนยันปลดบัญชี (ลบข้อมูลถาวร)</button>' +
+          '      <button type="button" class="btn btn-danger" id="teacher-release-confirm" data-testid="teacher-release-confirm-btn"' + (state.busy ? ' disabled' : '') + '>ยืนยันปลดบัญชี (ลบข้อมูลถาวร)</button>' +
           '    </div>' +
           '  </div>' +
           '</div>'
@@ -365,7 +362,7 @@
             : '') +
           '    <div class="teacher-modal-actions">' +
           '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
-          '      <button type="button" class="btn btn-danger" id="teacher-delete-confirm" data-testid="teacher-delete-confirm-btn">ยืนยันลบรายชื่อ</button>' +
+          '      <button type="button" class="btn btn-danger" id="teacher-delete-confirm" data-testid="teacher-delete-confirm-btn"' + (state.busy || m.row.claimed_by ? ' disabled' : '') + '>ยืนยันลบรายชื่อ</button>' +
           '    </div>' +
           '  </div>' +
           '</div>'
@@ -420,9 +417,9 @@
               '    <div class="teacher-row-actions">' +
               '      <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-code="' + esc(r.student_code) + '">แก้ไข</button>' +
               (isClaimed
-                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="release" data-code="' + esc(r.student_code) + '">ปลดบัญชี</button>'
-                : '') +
-              '      <button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete" data-code="' + esc(r.student_code) + '">ลบ</button>' +
+                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="release" data-code="' + esc(r.student_code) + '">ปลดบัญชี</button>' +
+                  '<button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete" data-code="' + esc(r.student_code) + '" disabled title="ต้องกดปลดบัญชีก่อนลบรายชื่อ">ลบ</button>'
+                : '<button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete" data-code="' + esc(r.student_code) + '">ลบ</button>') +
               '    </div>' +
               '  </td>' +
               '</tr>'
@@ -695,6 +692,11 @@
         if (action === 'delete') {
           var delRow = findRosterRow(code);
           if (delRow) {
+            if (delRow.claimed_by) {
+              state.error = 'กรุณากด "ปลดบัญชี" ก่อนลบรายชื่อที่สมัครบัญชีแล้ว';
+              render();
+              return;
+            }
             state.modalError = '';
             state.modal = { type: 'delete', row: delRow };
             render();
@@ -749,6 +751,12 @@
 
       if (target.closest('#teacher-delete-confirm') && state.modal && state.modal.type === 'delete' && state.modal.row) {
         if (state.busy) return;
+        if (state.modal.row.claimed_by) {
+          state.modal = null;
+          state.error = 'กรุณากด "ปลดบัญชี" ก่อนลบรายชื่อที่สมัครบัญชีแล้ว';
+          render();
+          return;
+        }
         var delCode = state.modal.row.student_code;
         state.busy = true;
         try {
@@ -819,7 +827,7 @@
       if (form.id === 'teacher-add-roster-form') {
         evt.preventDefault();
         if (state.busy) return;
-        var sCode = String(container.querySelector('#add-student-code').value || '').trim();
+        var sCode = String(container.querySelector('#add-student-code').value || '').trim().toUpperCase();
         var sName = String(container.querySelector('#add-full-name').value || '').trim();
         var sClass = String(container.querySelector('#add-class-name').value || '').trim();
         state.draftAdd = { code: sCode, name: sName, className: sClass };

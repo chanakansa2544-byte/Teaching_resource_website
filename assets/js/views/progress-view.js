@@ -82,19 +82,19 @@
     container.innerHTML =
       '<div class="container teacher-guide-panel" id="progress-root" data-testid="progress-panel">' +
       '  <section class="page-header-card">' +
-      '    <span class="badge badge-primary">' + icon('award', 'nl-icon-sm') + '<span>สรุปความก้าวหน้าการเรียนเฉพาะเครื่อง (Local-Only)</span></span>' +
+      '    <span class="badge badge-primary">' + icon('award', 'nl-icon-sm') + '<span>ซิงก์ความก้าวหน้ากับบัญชีของคุณ</span></span>' +
       '    <h1 class="page-title" style="margin-top: 10px;">ความก้าวหน้าการเรียนของฉัน</h1>' +
       '    <p class="section-subtitle">ติดตามผลการเปิดอ่านสไลด์ ใบเนื้อหา คะแนนใบงาน และ Checklist ปฏิบัติการครบทั้ง 17 สัปดาห์ของรายวิชา 21900-1005</p>' +
       '    <div class="local-notice-banner" data-testid="local-only-notice">' +
       icon('info', 'nl-icon-sm') +
-      '      <span>บันทึกสถานะเฉพาะบนเบราว์เซอร์เครื่องนี้เท่านั้น (Local-Only — ไม่ใช้ระบบ Login หรือฐานข้อมูลหลังบ้าน)</span>' +
+      '      <span>บันทึกความก้าวหน้าและคะแนนใบงานผูกกับบัญชีของคุณผ่าน Supabase (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)</span>' +
       '    </div>' +
       '  </section>' +
 
       '  <section class="card">' +
       '    <div class="teacher-summary-head">' +
       '      <div>' +
-      '        <h2 class="section-title">สรุปความก้าวหน้าบนเครื่องนี้</h2>' +
+      '        <h2 class="section-title">สรุปความก้าวหน้าการเรียนทั้ง 17 สัปดาห์</h2>' +
       '        <p class="section-subtitle">บทเรียนจะขึ้นเครื่องหมาย ✓ เรียนแล้ว เมื่อตรวจใบงานผ่าน &ge; 70% หรือผ่านการตรวจสอบ Checklist ปฏิบัติการครบ 100%</p>' +
       '      </div>' +
       '      <div class="teacher-meter-box">' +
