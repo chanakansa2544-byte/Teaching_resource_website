@@ -12,6 +12,8 @@ export async function mockSupabase(page, options = {}) {
     studentCode = role === 'teacher' ? 'TTEST01' : 'TEST0001',
     fullName = role === 'teacher' ? 'อาจารย์ทดสอบ ระบบ' : 'นายทดสอบ ระบบหนึ่ง',
     className = role === 'teacher' ? 'STAFF_TEST' : 'TEST',
+    initialProgress = null,
+    failSync = false,
   } = options;
 
   const initConfig = JSON.stringify({
@@ -20,6 +22,8 @@ export async function mockSupabase(page, options = {}) {
     studentCode,
     fullName,
     className,
+    initialProgress,
+    failSync,
   });
 
   const mockScript = `
@@ -69,7 +73,16 @@ export async function mockSupabase(page, options = {}) {
     },
     authListeners: [],
     lastConsentAt: null,
+    progressRows: {},
+    progressUpserts: [],
+    scoreInserts: [],
+    failSync: Boolean(cfg.failSync),
   };
+
+  if (cfg.initialProgress) {
+    var initUid = cfg.role === 'teacher' ? 'uuid-teacher-test' : 'uuid-student-test';
+    state.progressRows[initUid] = { user_id: initUid, data: cfg.initialProgress, updated_at: '2026-12-22T01:00:00Z' };
+  }
 
   window.__mockSupabaseState = state;
 
@@ -102,7 +115,21 @@ export async function mockSupabase(page, options = {}) {
           });
           return found ? { data: found, error: null } : { data: null, error: { message: 'Not found' } };
         }
+        if (table === 'progress') {
+          var uidFilter = filters.find(function (f) { return f[0] === 'user_id'; });
+          var pRow = uidFilter ? state.progressRows[uidFilter[1]] : null;
+          return pRow ? { data: pRow, error: null } : { data: null, error: { message: 'Not found' } };
+        }
         return { data: null, error: null };
+      },
+      maybeSingle: async function () {
+        if (table === 'progress') {
+          if (state.failSync) return { data: null, error: { message: 'Network error' } };
+          var uidFilter = filters.find(function (f) { return f[0] === 'user_id'; });
+          var pRow = uidFilter ? state.progressRows[uidFilter[1]] : null;
+          return { data: pRow || null, error: null };
+        }
+        return builder.single();
       },
       then: function (resolve, reject) {
         if (mode === 'update' && table === 'profiles') {
@@ -112,6 +139,23 @@ export async function mockSupabase(page, options = {}) {
             state.lastConsentAt = payload.consent_at;
           }
           return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+        }
+        if (mode === 'upsert' && table === 'progress') {
+          if (state.failSync) {
+            return Promise.resolve({ data: null, error: { message: 'Sync failed' } }).then(resolve, reject);
+          }
+          state.progressUpserts.push(payload);
+          if (payload && payload.user_id) {
+            state.progressRows[payload.user_id] = payload;
+          }
+          return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
+        }
+        if (mode === 'insert' && table === 'scores') {
+          if (state.failSync) {
+            return Promise.resolve({ data: null, error: { message: 'Insert failed' } }).then(resolve, reject);
+          }
+          state.scoreInserts.push(payload);
+          return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
         }
         return Promise.resolve({ data: [], error: null }).then(resolve, reject);
       },

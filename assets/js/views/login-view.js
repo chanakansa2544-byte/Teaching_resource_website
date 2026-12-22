@@ -166,12 +166,16 @@
       signinBtn.textContent = 'กำลังเข้าสู่ระบบ...';
       try {
         var role = await NetLab.auth.signIn(sid, pw);
+        if (signal && signal.aborted) return;
         global.location.hash = role === 'teacher' ? '#/teacher' : '#/home';
       } catch (err) {
+        if (signal && signal.aborted) return;
         showError(err && err.message ? err.message : 'ไม่สามารถเข้าสู่ระบบได้');
       } finally {
-        signinBtn.disabled = false;
-        signinBtn.textContent = 'เข้าสู่ระบบ';
+        if (!signal || !signal.aborted) {
+          signinBtn.disabled = false;
+          signinBtn.textContent = 'เข้าสู่ระบบ';
+        }
       }
     }, listenerOpts);
 
@@ -194,12 +198,16 @@
           confirmPassword: confirmPw,
           consentAccepted: consentAccepted
         });
+        if (signal && signal.aborted) return;
         renderWelcomeCard(container, signal);
       } catch (err) {
+        if (signal && signal.aborted) return;
         showError(err && err.message ? err.message : 'สมัครสมาชิกไม่สำเร็จ');
       } finally {
-        signupBtn.disabled = false;
-        signupBtn.textContent = 'สมัครสมาชิก';
+        if (!signal || !signal.aborted) {
+          signupBtn.disabled = false;
+          signupBtn.textContent = 'สมัครสมาชิก';
+        }
       }
     }, listenerOpts);
   };

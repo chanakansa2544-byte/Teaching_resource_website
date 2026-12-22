@@ -9,8 +9,20 @@
 
   var NetLab = global.NetLab = global.NetLab || {};
   var STORAGE_KEY = 'netlab-progress-v1';
+  var OWNER_KEY = 'netlab-progress-owner';
   var SCHEMA_VERSION = 1;
   var TOTAL_WEEKS = 17;
+  var SYNC_DEBOUNCE_MS = 1200;
+
+  var syncTimer = null;
+  var syncDirty = false;
+  var syncStatus = 'idle'; // 'idle' | 'syncing' | 'synced' | 'offline' | 'error'
+  var syncListeners = [];
+  var syncGeneration = 0;
+  var hydratedUserId = null;
+  var hydratePromise = null;
+  var hydratePromiseUserId = null;
+  var pendingMerge = null;
 
   // Legacy PIN state removed in v3.0.0 — teacher state comes from NetLab.auth.role
 
@@ -159,14 +171,375 @@
     }
   }
 
-  function saveState(state) {
+  function setSyncStatus(status, message) {
+    syncStatus = status || 'idle';
+    var detail = { status: syncStatus, message: message || '' };
+    for (var i = 0; i < syncListeners.length; i++) {
+      try {
+        syncListeners[i](detail);
+      } catch (e) {
+        /* ignore subscriber errors */
+      }
+    }
+    try {
+      global.dispatchEvent(new global.CustomEvent('netlab:sync-status', { detail: detail }));
+    } catch (e) {
+      /* ignore CustomEvent errors */
+    }
+  }
+
+  function dispatchEvent(name, detail) {
+    try {
+      global.dispatchEvent(new global.CustomEvent(name, { detail: detail || {} }));
+    } catch (e) {
+      /* ignore CustomEvent errors */
+    }
+  }
+
+  function getCurrentUser() {
+    return NetLab.auth && NetLab.auth.user ? NetLab.auth.user : null;
+  }
+
+  function readOwner() {
+    try {
+      return global.localStorage ? global.localStorage.getItem(OWNER_KEY) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeOwner(userId) {
+    try {
+      if (!global.localStorage) return;
+      if (userId) {
+        global.localStorage.setItem(OWNER_KEY, String(userId));
+      } else {
+        global.localStorage.removeItem(OWNER_KEY);
+      }
+    } catch (e) {
+      /* ignore storage errors */
+    }
+  }
+
+  function hasMeaningfulProgress(state) {
     var safe = cloneState(state);
+    if (safe.flashcards && Object.keys(safe.flashcards).length > 0) return true;
+    var lKeys = Object.keys(safe.lessons || {});
+    for (var i = 0; i < lKeys.length; i++) {
+      var l = safe.lessons[lKeys[i]];
+      if (!l) continue;
+      if (
+        l.slidesRead ||
+        l.studyRead ||
+        l.worksheetChecked ||
+        l.worksheetPassed ||
+        l.manualOverride !== null ||
+        l.lastScore !== null ||
+        (Array.isArray(l.slideVisits) && l.slideVisits.length > 0) ||
+        (l.checklist && Object.keys(l.checklist).length > 0)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function mergeLesson(remoteL, localL) {
+    var r = normalizeLesson(remoteL);
+    var l = normalizeLesson(localL);
+    var out = createEmptyLesson();
+    out.slidesRead = r.slidesRead || l.slidesRead;
+    out.studyRead = r.studyRead || l.studyRead;
+    out.worksheetChecked = r.worksheetChecked || l.worksheetChecked;
+    out.worksheetPassed = r.worksheetPassed || l.worksheetPassed;
+
+    var visits = r.slideVisits.concat(l.slideVisits).filter(function (n, idx, all) {
+      return Number.isInteger(n) && n >= 0 && n < 500 && all.indexOf(n) === idx;
+    });
+    visits.sort(function (a, b) { return a - b; });
+    out.slideVisits = visits;
+    out.lastSlide = Math.max(r.lastSlide || 0, l.lastSlide || 0);
+
+    var checklist = {};
+    var rk = Object.keys(r.checklist);
+    for (var i = 0; i < rk.length; i++) {
+      if (r.checklist[rk[i]] === true) checklist[rk[i]] = true;
+    }
+    var lk = Object.keys(l.checklist);
+    for (var j = 0; j < lk.length; j++) {
+      if (l.checklist[lk[j]] === true) checklist[lk[j]] = true;
+    }
+    out.checklist = checklist;
+
+    out.manualOverride = r.manualOverride !== null ? r.manualOverride : l.manualOverride;
+
+    if (r.lastScore && l.lastScore) {
+      out.lastScore = l.lastScore.pct > r.lastScore.pct ? l.lastScore : r.lastScore;
+    } else {
+      out.lastScore = r.lastScore || l.lastScore || null;
+    }
+    return out;
+  }
+
+  function mergeProgressStates(remoteState, localState) {
+    var r = cloneState(remoteState);
+    var l = cloneState(localState);
+    var merged = createDefaultState();
+    merged.lastActivity = r.lastActivity || l.lastActivity || null;
+
+    var ids = {};
+    Object.keys(r.lessons).forEach(function (k) { ids[k] = true; });
+    Object.keys(l.lessons).forEach(function (k) { ids[k] = true; });
+    Object.keys(ids).forEach(function (wk) {
+      merged.lessons[wk] = mergeLesson(r.lessons[wk], l.lessons[wk]);
+    });
+
+    var fIds = {};
+    Object.keys(r.flashcards).forEach(function (k) { fIds[k] = true; });
+    Object.keys(l.flashcards).forEach(function (k) { fIds[k] = true; });
+    Object.keys(fIds).forEach(function (tid) {
+      var rv = r.flashcards[tid];
+      var lv = l.flashcards[tid];
+      if (rv === 'mastered' || lv === 'mastered') merged.flashcards[tid] = 'mastered';
+      else if (rv === 'review' || lv === 'review') merged.flashcards[tid] = 'review';
+    });
+
+    return merged;
+  }
+
+  function cancelPendingSync() {
+    syncGeneration++;
+    if (syncTimer) {
+      global.clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    syncDirty = false;
+    pendingMerge = null;
+    hydratedUserId = null;
+    hydratePromise = null;
+    hydratePromiseUserId = null;
+    syncStatus = 'idle';
+  }
+
+  async function upsertRemoteProgress(stateSnapshot) {
+    var user = getCurrentUser();
+    var db = NetLab.db;
+    if (!user || !db || typeof db.from !== 'function') return false;
+    if (hydratedUserId !== user.id || pendingMerge) return false;
+    var reqUserId = user.id;
+    var reqGen = syncGeneration;
+    if (global.navigator && global.navigator.onLine === false) {
+      syncDirty = true;
+      setSyncStatus('offline', 'ออฟไลน์: บันทึกไว้ในเครื่องแล้ว จะซิงก์เมื่อกลับมาออนไลน์');
+      return false;
+    }
+    setSyncStatus('syncing', 'กำลังซิงก์ความก้าวหน้า...');
+    try {
+      var safe = cloneState(stateSnapshot || getState());
+      var res = await db
+        .from('progress')
+        .upsert(
+          {
+            user_id: reqUserId,
+            data: safe,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'user_id' }
+        );
+      var activeUser = getCurrentUser();
+      if (reqGen !== syncGeneration || !activeUser || activeUser.id !== reqUserId) return false;
+      if (res && res.error) {
+        syncDirty = true;
+        setSyncStatus('error', 'ซิงก์ความก้าวหน้าไม่สำเร็จชั่วคราว (ข้อมูลยังอยู่ในเครื่องและจะลองใหม่)');
+        return false;
+      }
+      syncDirty = false;
+      setSyncStatus('synced', '');
+      return true;
+    } catch (e) {
+      var activeUserErr = getCurrentUser();
+      if (reqGen !== syncGeneration || !activeUserErr || activeUserErr.id !== reqUserId) return false;
+      syncDirty = true;
+      setSyncStatus('error', 'ซิงก์ความก้าวหน้าไม่สำเร็จชั่วคราว (ข้อมูลยังอยู่ในเครื่องและจะลองใหม่)');
+      return false;
+    }
+  }
+
+  function scheduleRemoteSync(stateSnapshot) {
+    var user = getCurrentUser();
+    if (!user || !NetLab.db) return;
+    // CRITICAL (shared-PC safety): never upload before hydration finishes or while merge prompt is open
+    if (hydratedUserId !== user.id || pendingMerge) return;
+    syncDirty = true;
+    if (syncTimer) {
+      global.clearTimeout(syncTimer);
+    }
+    syncTimer = global.setTimeout(function () {
+      syncTimer = null;
+      upsertRemoteProgress(stateSnapshot);
+    }, SYNC_DEBOUNCE_MS);
+  }
+
+  async function syncNow() {
+    if (syncTimer) {
+      global.clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    var user = getCurrentUser();
+    if (!user || !NetLab.db) return false;
+    if (hydratedUserId !== user.id || pendingMerge) return false;
+    return upsertRemoteProgress(getState());
+  }
+
+  async function hydrateFromRemote() {
+    var user = getCurrentUser();
+    var db = NetLab.db;
+    if (!user || !db || typeof db.from !== 'function') return null;
+    if (hydratedUserId === user.id) return getState();
+    if (hydratePromise && hydratePromiseUserId === user.id) return hydratePromise;
+
+    var reqUserId = user.id;
+    var reqGen = syncGeneration;
+    hydratePromiseUserId = reqUserId;
+
+    var run = (async function () {
+      var localState = getState();
+      var localOwner = readOwner();
+      var remoteState = createDefaultState();
+      var hasRemote = false;
+
+      try {
+        var res = await db
+          .from('progress')
+          .select('data, updated_at')
+          .eq('user_id', reqUserId)
+          .maybeSingle();
+        var activeUser = getCurrentUser();
+        if (reqGen !== syncGeneration || !activeUser || activeUser.id !== reqUserId) return null;
+        if (res && res.error) {
+          setSyncStatus('error', 'ไม่สามารถโหลดความก้าวหน้าจากเซิร์ฟเวอร์ได้ในขณะนี้');
+          return createDefaultState();
+        }
+        if (res && res.data && res.data.data) {
+          remoteState = cloneState(res.data.data);
+          hasRemote = hasMeaningfulProgress(remoteState);
+        }
+      } catch (e) {
+        var activeUserErr = getCurrentUser();
+        if (reqGen !== syncGeneration || !activeUserErr || activeUserErr.id !== reqUserId) return null;
+        setSyncStatus('error', 'ไม่สามารถโหลดความก้าวหน้าจากเซิร์ฟเวอร์ได้ในขณะนี้');
+        return createDefaultState();
+      }
+
+      hydratedUserId = reqUserId;
+
+      if (hasMeaningfulProgress(localState) && localOwner !== reqUserId) {
+        // Quarantine foreign localState in memory; display remoteState while user decides
+        pendingMerge = {
+          userId: reqUserId,
+          localState: localState,
+          remoteState: remoteState
+        };
+        saveState(remoteState, { skipRemote: true, skipOwner: true });
+        dispatchEvent('netlab:progress-merge-needed', {
+          hasRemote: hasRemote
+        });
+        return remoteState;
+      }
+
+      if (hasRemote) {
+        saveState(remoteState, { skipRemote: true });
+        writeOwner(reqUserId);
+        dispatchEvent('netlab:progress-synced', { source: 'remote' });
+        return remoteState;
+      }
+
+      writeOwner(reqUserId);
+      return localState;
+    })();
+
+    hydratePromise = run;
+    try {
+      return await run;
+    } finally {
+      if (hydratePromise === run) {
+        hydratePromise = null;
+        hydratePromiseUserId = null;
+      }
+    }
+  }
+
+  async function resolvePendingMerge(shouldMerge) {
+    if (!pendingMerge) return getState();
+    var user = getCurrentUser();
+    var ctx = pendingMerge;
+    pendingMerge = null;
+
+    var baseRemote = hasMeaningfulProgress(getState()) ? getState() : ctx.remoteState;
+    var nextState = shouldMerge
+      ? mergeProgressStates(baseRemote, ctx.localState)
+      : cloneState(ctx.remoteState);
+
+    saveState(nextState, { skipRemote: true });
+    if (user && user.id) {
+      writeOwner(user.id);
+    }
+
+    if (shouldMerge) {
+      await upsertRemoteProgress(nextState);
+    }
+    dispatchEvent('netlab:progress-synced', {
+      source: shouldMerge ? 'merged' : 'remote'
+    });
+    return nextState;
+  }
+
+  async function submitWorksheetScore(unitId, earned, total) {
+    var user = getCurrentUser();
+    var db = NetLab.db;
+    if (!user || !db || typeof db.from !== 'function') return false;
+    var week = String(unitId || '');
+    var score = Number(earned);
+    var maxScore = Number(total);
+    if (!/^w(0[1-9]|1[0-8])$/.test(week)) return false;
+    if (!Number.isFinite(score) || !Number.isFinite(maxScore) || maxScore <= 0 || score < 0 || score > maxScore) {
+      return false;
+    }
+    try {
+      // NEVER send user_id from client — PostgreSQL default auth.uid() & RLS enforce owner
+      var res = await db.from('scores').insert({
+        week: week,
+        kind: 'worksheet',
+        score: score,
+        max_score: maxScore
+      });
+      if (res && res.error) {
+        setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว');
+        return false;
+      }
+      return true;
+    } catch (e) {
+      setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว');
+      return false;
+    }
+  }
+
+  function saveState(state, opts) {
+    var safe = cloneState(state);
+    var user = getCurrentUser();
+    var isOwnedAndReady = Boolean(user && user.id && hydratedUserId === user.id && !pendingMerge);
     try {
       if (global.localStorage) {
         global.localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+        if (isOwnedAndReady && (!opts || !opts.skipOwner)) {
+          global.localStorage.setItem(OWNER_KEY, String(user.id));
+        }
       }
     } catch (e) {
       /* Ignore storage quota or private mode errors */
+    }
+    if (!opts || !opts.skipRemote) {
+      scheduleRemoteSync(safe);
     }
     return safe;
   }
@@ -217,8 +590,11 @@
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return null;
-    var numEarned = Math.max(0, Number(earned) || 0);
     var numTotal = Math.max(0, Number(total) || 0);
+    var numEarned = Math.max(0, Number(earned) || 0);
+    if (numTotal > 0 && numEarned > numTotal) {
+      numEarned = numTotal;
+    }
     var pct = numTotal > 0 ? Math.round((numEarned / numTotal) * 100) : 0;
     lesson.studyRead = true;
     lesson.worksheetChecked = true;
@@ -229,6 +605,7 @@
     };
     lesson.worksheetPassed = numTotal > 0 && pct >= 70;
     saveState(state);
+    submitWorksheetScore(unitId, numEarned, numTotal);
     return lesson;
   }
 
@@ -469,8 +846,17 @@
     }
   };
 
+  if (global.addEventListener) {
+    global.addEventListener('online', function () {
+      if (syncDirty && getCurrentUser() && NetLab.db && !pendingMerge) {
+        syncNow();
+      }
+    });
+  }
+
   NetLab.progress = {
     STORAGE_KEY: STORAGE_KEY,
+    OWNER_KEY: OWNER_KEY,
     getState: getState,
     setLastActivity: setLastActivity,
     markSlideVisited: markSlideVisited,
@@ -489,6 +875,20 @@
     setManualOverride: setManualOverride,
     markAllComplete: markAllComplete,
     resetAllChecklists: resetAllChecklists,
-    resetAllProgress: resetAllProgress
+    resetAllProgress: resetAllProgress,
+    hydrateFromRemote: hydrateFromRemote,
+    resolvePendingMerge: resolvePendingMerge,
+    hasPendingMerge: function () { return Boolean(pendingMerge); },
+    cancelPendingSync: cancelPendingSync,
+    syncNow: syncNow,
+    getSyncStatus: function () { return syncStatus; },
+    onSyncChange: function (fn) {
+      if (typeof fn !== 'function') return function () {};
+      syncListeners.push(fn);
+      return function () {
+        var idx = syncListeners.indexOf(fn);
+        if (idx !== -1) syncListeners.splice(idx, 1);
+      };
+    }
   };
 })(window);

@@ -11,11 +11,14 @@
 
   var NetLab = global.NetLab = global.NetLab || {};
   var PROGRESS_STORAGE_KEY = 'netlab-progress-v1';
+  var PROGRESS_OWNER_KEY = 'netlab-progress-owner';
   var ID_RE = /^[a-z0-9]{3,20}$/;
   var MIN_PASSWORD_LENGTH = 8;
 
   var listeners = [];
   var initPromise = null;
+  var loadSessionPromise = null;
+  var sessionGeneration = 0;
 
   var auth = {
     user: null,
@@ -59,8 +62,12 @@
   }
 
   function clearProgressCache() {
+    if (NetLab.progress && typeof NetLab.progress.cancelPendingSync === 'function') {
+      NetLab.progress.cancelPendingSync();
+    }
     try {
       global.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+      global.localStorage.removeItem(PROGRESS_OWNER_KEY);
     } catch (e) {
       /* ignore storage errors */
     }
@@ -94,7 +101,11 @@
     );
   }
 
-  async function loadSession() {
+  async function loadSession(forceFresh) {
+    if (loadSessionPromise && !forceFresh) {
+      return loadSessionPromise;
+    }
+    var myGen = ++sessionGeneration;
     var db = getDb();
     if (!db || !db.auth) {
       clearAuthState();
@@ -103,61 +114,85 @@
       return null;
     }
 
-    try {
-      var sessionRes = await db.auth.getSession();
-      var session = sessionRes && sessionRes.data ? sessionRes.data.session : null;
-      if (!session || !session.user) {
+    var run = (async function () {
+      try {
+        var sessionRes = await db.auth.getSession();
+        if (myGen !== sessionGeneration) return auth.role;
+        var session = sessionRes && sessionRes.data ? sessionRes.data.session : null;
+        if (!session || !session.user) {
+          clearAuthState();
+          auth.initialized = true;
+          notify();
+          return null;
+        }
+
+        auth.user = session.user;
+
+        var role = null;
+        try {
+          var profileRes = await db
+            .from('profiles')
+            .select('role')
+            .eq('id', auth.user.id)
+            .single();
+          if (myGen !== sessionGeneration) return auth.role;
+          if (profileRes && !profileRes.error && profileRes.data && profileRes.data.role) {
+            role = profileRes.data.role === 'teacher' ? 'teacher' : 'student';
+          }
+        } catch (e) {
+          role = null;
+        }
+        if (myGen !== sessionGeneration) return auth.role;
+        auth.role = role || 'student';
+
+        var rosterRow = null;
+        try {
+          var rosterRes = await db
+            .from('roster')
+            .select('student_code, full_name, class_name')
+            .eq('claimed_by', auth.user.id)
+            .single();
+          if (myGen !== sessionGeneration) return auth.role;
+          if (rosterRes && !rosterRes.error && rosterRes.data) {
+            rosterRow = rosterRes.data;
+          }
+        } catch (e) {
+          rosterRow = null;
+        }
+        if (myGen !== sessionGeneration) return auth.role;
+        auth.profile = rosterRow;
+
+        if (auth.role !== 'teacher' && NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
+          NetLab.security.setTeacherBypass(false);
+        }
+
+        if (NetLab.progress && typeof NetLab.progress.hydrateFromRemote === 'function') {
+          try {
+            await NetLab.progress.hydrateFromRemote();
+          } catch (e) {
+            /* non-fatal hydration error */
+          }
+          if (myGen !== sessionGeneration) return auth.role;
+        }
+
+        auth.initialized = true;
+        notify();
+        return auth.role;
+      } catch (e) {
+        if (myGen !== sessionGeneration) return auth.role;
         clearAuthState();
         auth.initialized = true;
         notify();
         return null;
-      }
-
-      auth.user = session.user;
-
-      var role = null;
-      try {
-        var profileRes = await db
-          .from('profiles')
-          .select('role')
-          .eq('id', auth.user.id)
-          .single();
-        if (profileRes && !profileRes.error && profileRes.data && profileRes.data.role) {
-          role = profileRes.data.role === 'teacher' ? 'teacher' : 'student';
+      } finally {
+        if (myGen === sessionGeneration) {
+          loadSessionPromise = null;
         }
-      } catch (e) {
-        role = null;
       }
-      auth.role = role || 'student';
+    })();
 
-      var rosterRow = null;
-      try {
-        var rosterRes = await db
-          .from('roster')
-          .select('student_code, full_name, class_name')
-          .eq('claimed_by', auth.user.id)
-          .single();
-        if (rosterRes && !rosterRes.error && rosterRes.data) {
-          rosterRow = rosterRes.data;
-        }
-      } catch (e) {
-        rosterRow = null;
-      }
-      auth.profile = rosterRow;
-
-      if (auth.role !== 'teacher' && NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
-        NetLab.security.setTeacherBypass(false);
-      }
-
-      auth.initialized = true;
-      notify();
-      return auth.role;
-    } catch (e) {
-      clearAuthState();
-      auth.initialized = true;
-      notify();
-      return null;
-    }
+    loadSessionPromise = run;
+    return run;
   }
 
   auth.init = function () {
@@ -242,18 +277,32 @@
 
     var signedUpUser = res && res.data ? res.data.user : null;
     if (signedUpUser && signedUpUser.id) {
-      try {
-        await db
-          .from('profiles')
-          .update({ consent_at: new Date().toISOString() })
-          .eq('id', signedUpUser.id);
-      } catch (e) {
-        /* non-fatal if session is pending; consent timestamp attempted */
+      var consentTs = new Date().toISOString();
+      var consentSaved = false;
+      for (var attempt = 0; attempt < 2 && !consentSaved; attempt++) {
+        try {
+          var cRes = await db
+            .from('profiles')
+            .update({ consent_at: consentTs })
+            .eq('id', signedUpUser.id);
+          if (!cRes || !cRes.error) consentSaved = true;
+        } catch (e) {
+          consentSaved = false;
+        }
+      }
+      if (!consentSaved) {
+        try {
+          global.dispatchEvent(new global.CustomEvent('netlab:sync-status', {
+            detail: { status: 'error', message: 'บันทึกเวลาการยินยอมไม่สำเร็จชั่วคราว กรุณาแจ้งครูผู้สอนหากพบปัญหา' }
+          }));
+        } catch (e) {
+          /* ignore */
+        }
       }
     }
 
     auth.pendingWelcome = true;
-    await loadSession();
+    await loadSession(false);
     return {
       role: auth.role,
       profile: auth.profile
@@ -266,17 +315,19 @@
   };
 
   auth.signOut = async function () {
+    sessionGeneration++;
+    loadSessionPromise = null;
     var db = getDb();
+    clearAuthState();
+    clearProgressCache();
+    notify();
     if (db && db.auth && typeof db.auth.signOut === 'function') {
       try {
         await db.auth.signOut();
       } catch (e) {
-        /* clear local state even if network fails */
+        /* local state already cleared */
       }
     }
-    clearAuthState();
-    clearProgressCache();
-    notify();
     global.location.hash = '#/login';
   };
 
@@ -309,13 +360,15 @@
   if (dbInstance && dbInstance.auth && typeof dbInstance.auth.onAuthStateChange === 'function') {
     dbInstance.auth.onAuthStateChange(function (event) {
       if (event === 'SIGNED_OUT') {
+        sessionGeneration++;
+        loadSessionPromise = null;
         clearAuthState();
         clearProgressCache();
         notify();
         return;
       }
       if (auth.initialized && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
-        loadSession();
+        loadSession(false);
       }
     });
   }

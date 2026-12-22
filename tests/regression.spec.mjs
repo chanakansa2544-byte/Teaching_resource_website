@@ -267,7 +267,11 @@ test.describe('Regression & Adversarial Edge Cases', () => {
       }
       return { keys, progress: parsed };
     });
-    expect(storageCheck.keys.every((k) => k === 'netlab-theme' || k === 'netlab-progress-v1')).toBe(true);
+    expect(
+      storageCheck.keys.every(
+        (k) => k === 'netlab-theme' || k === 'netlab-progress-v1' || k === 'netlab-progress-owner'
+      )
+    ).toBe(true);
     expect(storageCheck.keys.some((k) => /auth|token|user|login|email|password|pin|student/i.test(k))).toBe(false);
     expect(storageCheck.progress).toBeTruthy();
     expect(storageCheck.progress.version).toBe(1);

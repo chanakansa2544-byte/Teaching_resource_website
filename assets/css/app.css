@@ -5277,3 +5277,84 @@ body.app-auth-locked .menu-toggle-btn {
     min-height: 48px;
   }
 }
+
+/* ==========================================================================
+   v3.0.0 Phase 3: Legacy Progress Merge Prompt & Sync Status Notice
+   ========================================================================== */
+
+.progress-merge-banner {
+  border-bottom: 1px solid var(--border);
+  background-color: rgba(15, 118, 110, 0.08);
+  padding: 12px 0;
+}
+
+[data-theme="dark"] .progress-merge-banner {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+
+.progress-merge-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.progress-merge-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  flex: 1 1 280px;
+}
+
+.progress-merge-copy span {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.progress-merge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-status-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 900;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+.sync-status-notice.is-error {
+  border-color: #f43f5e;
+  background-color: #fff1f2;
+  color: #be123c;
+}
+
+[data-theme="dark"] .sync-status-notice.is-error {
+  background-color: #4c0519;
+  color: #fda4af;
+}
+
+@media (max-width: 640px) {
+  .progress-merge-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .progress-merge-actions .btn {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+}

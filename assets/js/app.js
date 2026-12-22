@@ -1084,16 +1084,119 @@
     global.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  var syncNoticeTimer = null;
+
+  function renderMergePromptIfNeeded() {
+    var existing = document.getElementById('nl-progress-merge-banner');
+    var shouldShow = Boolean(
+      NetLab.auth &&
+      NetLab.auth.user &&
+      NetLab.progress &&
+      typeof NetLab.progress.hasPendingMerge === 'function' &&
+      NetLab.progress.hasPendingMerge()
+    );
+
+    if (!shouldShow) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+
+    var main = document.getElementById('app-main');
+    if (!main || !main.parentNode) return;
+
+    var banner = document.createElement('div');
+    banner.id = 'nl-progress-merge-banner';
+    banner.className = 'progress-merge-banner';
+    banner.setAttribute('data-testid', 'progress-merge-prompt');
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-label', 'พบความก้าวหน้าการเรียนเดิมในเครื่องนี้');
+    banner.innerHTML =
+      '<div class="container progress-merge-inner">' +
+      '  <div class="progress-merge-copy">' +
+      '    <strong>พบความก้าวหน้าการเรียนเดิมในเครื่องนี้</strong>' +
+      '    <span>ต้องการนำความก้าวหน้าในเครื่องนี้มารวมเข้ากับบัญชีของคุณหรือไม่? (หากเป็นเครื่องที่ใช้ร่วมกันกับเพื่อน กรุณาเลือก &ldquo;ไม่นำเข้า&rdquo;)</span>' +
+      '  </div>' +
+      '  <div class="progress-merge-actions">' +
+      '    <button type="button" class="btn btn-primary btn-sm" id="nl-merge-confirm" data-testid="merge-confirm-btn">นำความก้าวหน้าเข้าบัญชี</button>' +
+      '    <button type="button" class="btn btn-secondary btn-sm" id="nl-merge-discard" data-testid="merge-discard-btn">ไม่นำเข้า (ใช้ข้อมูลของบัญชี)</button>' +
+      '  </div>' +
+      '</div>';
+
+    main.parentNode.insertBefore(banner, main);
+
+    var confirmBtn = banner.querySelector('#nl-merge-confirm');
+    var discardBtn = banner.querySelector('#nl-merge-discard');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', async function () {
+        confirmBtn.disabled = true;
+        if (discardBtn) discardBtn.disabled = true;
+        await NetLab.progress.resolvePendingMerge(true);
+        banner.remove();
+      });
+    }
+    if (discardBtn) {
+      discardBtn.addEventListener('click', async function () {
+        discardBtn.disabled = true;
+        if (confirmBtn) confirmBtn.disabled = true;
+        await NetLab.progress.resolvePendingMerge(false);
+        banner.remove();
+      });
+    }
+  }
+
+  function showSyncNotice(status, message) {
+    if (!document.body) return;
+    var el = document.getElementById('nl-sync-status-notice');
+    if (!message || status === 'idle' || status === 'synced' || status === 'syncing') {
+      if (el) el.hidden = true;
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'nl-sync-status-notice';
+      el.className = 'sync-status-notice';
+      el.setAttribute('data-testid', 'sync-status-notice');
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.classList.toggle('is-error', status === 'error' || status === 'offline');
+    el.hidden = false;
+    if (syncNoticeTimer) global.clearTimeout(syncNoticeTimer);
+    syncNoticeTimer = global.setTimeout(function () {
+      if (el) el.hidden = true;
+      syncNoticeTimer = null;
+    }, 6000);
+  }
+
   async function boot() {
     NetLab.initTheme();
     setupChromeIcons();
     setupGlobalListeners();
     initGlobalSearch();
 
+    global.addEventListener('netlab:progress-merge-needed', renderMergePromptIfNeeded);
+    global.addEventListener('netlab:progress-synced', function () {
+      renderMergePromptIfNeeded();
+      var parsed = parseHash();
+      if (parsed.route === 'home' || parsed.route === 'roadmap' || parsed.route === 'progress') {
+        handleRoute();
+      }
+    });
+    global.addEventListener('netlab:sync-status', function (evt) {
+      var detail = evt && evt.detail ? evt.detail : {};
+      showSyncNotice(detail.status, detail.message);
+    });
+
     if (NetLab.auth && typeof NetLab.auth.init === 'function') {
       await NetLab.auth.init();
       if (typeof NetLab.auth.onAuthChange === 'function') {
-        NetLab.auth.onAuthChange(updateAuthChrome);
+        NetLab.auth.onAuthChange(function () {
+          updateAuthChrome();
+          renderMergePromptIfNeeded();
+        });
       }
     }
 
@@ -1107,6 +1210,7 @@
 
     global.addEventListener('hashchange', handleRoute);
     handleRoute();
+    renderMergePromptIfNeeded();
   }
 
   if (document.readyState === 'loading') {
