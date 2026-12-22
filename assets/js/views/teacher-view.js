@@ -1,24 +1,144 @@
 /* ==========================================================================
-   NetLab 21900-1005 — Teacher Dashboard View (#/teacher) (v3.0.0 Phase 2 Shell)
-   Full roster, class codes, release account, and CSV export land in Phase 5.
-   Access is enforced by PostgreSQL RLS; route guard is UX only.
+   NetLab 21900-1005 — Teacher Dashboard View (#/teacher) (v3.0.0 Phase 5)
+   Full teacher console:
+     - Per-class registration summary (สมัครแล้ว X / ทั้งหมด Y) & unclaimed filter
+     - Student roster table with claimed_at, completed weeks, and latest score
+     - Add / Edit / Delete roster rows with confirmation warnings
+     - Release student account RPC (teacher_release_student) with delete warning
+     - Class code management (list, open/close toggle, crypto random generator)
+     - CSV export with PDPA warning modal + formula-injection neutralization
+   NOTE: Real security is enforced by PostgreSQL RLS & SECURITY DEFINER RPCs.
    Owner: คุณ ชนกันต์ แสงขัติย์ (Chanakan)
    ========================================================================== */
 (function (global) {
   'use strict';
 
   var NetLab = global.NetLab = global.NetLab || {};
+  var ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Excludes ambiguous O/0, I/1
+  var STUDENT_CODE_RE = /^[A-Za-z0-9]{3,20}$/;
+  var TOTAL_WEEKS = 17;
 
   function esc(str) {
-    return NetLab.escapeHtml ? NetLab.escapeHtml(str) : String(str || '');
+    if (NetLab.escapeHtml) return NetLab.escapeHtml(str);
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function icon(name, cls) {
     return NetLab.icons && NetLab.icons.svg ? NetLab.icons.svg(name, cls) : '';
   }
 
-  NetLab.renderTeacherView = function (container) {
+  function genClassCode(roomKey, len) {
+    var length = len || 5;
+    var cleanRoom = String(roomKey || 'ROOM').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!cleanRoom) cleanRoom = 'ROOM';
+    var bytes = new Uint8Array(length);
+    if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+      global.crypto.getRandomValues(bytes);
+    } else {
+      throw new Error('เบราว์เซอร์ไม่รองรับการสร้างรหัสสุ่มที่ปลอดภัย');
+    }
+    var rand = '';
+    for (var i = 0; i < bytes.length; i++) {
+      rand += ALPHABET[bytes[i] % ALPHABET.length];
+    }
+    return cleanRoom + '-' + rand;
+  }
+
+  function csvCell(val) {
+    var str = String(val == null ? '' : val);
+    // Neutralize CSV formula injection including leading newline or whitespace
+    if (/^[\t\r\n]|^\s*[=+\-@]/.test(str)) {
+      str = "'" + str;
+    }
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+
+  function getLocalDateTag() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+
+  function formatThaiDateTime(iso) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '-';
+    try {
+      return d.toLocaleString('th-TH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (e) {
+      return d.toISOString().slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  function countCompletedWeeks(progressData) {
+    if (!progressData || typeof progressData !== 'object' || !progressData.lessons) return 0;
+    var practices = NetLab.LAB_PRACTICES || {};
+    var completed = 0;
+    for (var w = 1; w <= TOTAL_WEEKS; w++) {
+      var id = 'w' + (w < 10 ? '0' + w : String(w));
+      var l = progressData.lessons[id];
+      if (!l || typeof l !== 'object') continue;
+      if (l.manualOverride === true) {
+        completed += 1;
+        continue;
+      }
+      if (l.manualOverride === false) continue;
+      if (l.worksheetPassed === true) {
+        completed += 1;
+        continue;
+      }
+      var practice = practices[id];
+      var steps = practice && Array.isArray(practice.steps) ? practice.steps : [];
+      if (steps.length > 0 && l.checklist && typeof l.checklist === 'object') {
+        var allDone = true;
+        for (var i = 0; i < steps.length; i++) {
+          var sid = steps[i] && steps[i].id;
+          if (!sid || l.checklist[sid] !== true) {
+            allDone = false;
+            break;
+          }
+        }
+        if (allDone) completed += 1;
+      }
+    }
+    return completed;
+  }
+
+  function formatScoreText(scoreRow) {
+    if (!scoreRow) return '-';
+    return scoreRow.week + ': ' + scoreRow.score + '/' + scoreRow.max_score;
+  }
+
+  function triggerCsvDownload(filename, csvContent) {
+    var blob = new global.Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    var url = global.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    global.setTimeout(function () {
+      global.URL.revokeObjectURL(url);
+    }, 5000);
+  }
+
+  NetLab.renderTeacherView = function (container, ctx) {
     if (!container) return;
+    var signal = ctx && ctx.signal;
+    var listenerOpts = signal ? { signal: signal } : false;
     var auth = NetLab.auth || {};
     var profile = auth.profile || {};
     var teacherName = profile.full_name || 'ครูผู้สอน';
@@ -26,38 +146,792 @@
 
     document.title = 'แดชบอร์ดครู | ' + (NetLab.COURSE_META ? NetLab.COURSE_META.code : '21900-1005');
 
-    container.innerHTML =
-      '<div class="container">' +
-      '  <section class="card teacher-shell" data-testid="teacher-view">' +
-      '    <div class="teacher-shell-head">' +
-      '      <div>' +
-      '        <span class="badge badge-primary">สิทธิ์ผู้สอน (role: teacher)</span>' +
-      '        <h1 class="section-title" style="margin-top: 8px;">แดชบอร์ดครูผู้สอน</h1>' +
-      '        <p style="color: var(--ink-muted); margin-top: 4px;">' +
-      '          ลงชื่อเข้าใช้โดย <strong>' + esc(teacherName) + '</strong> (รหัส ' + esc(teacherCode) + ')' +
-      '        </p>' +
-      '      </div>' +
-      '      <a href="#/home" class="btn btn-secondary">' + icon('arrow-left', 'nl-icon-sm') + '<span>กลับหน้าหลักบทเรียน</span></a>' +
-      '    </div>' +
-      '    <div class="teacher-phase-grid">' +
-      '      <div class="card">' +
-      '        <h3>ตารางรายชื่อและสถานะการสมัคร</h3>' +
-      '        <p>กำลังพัฒนาในขั้นที่ 5: กรองตามห้อง (IT.1101 / IT.1102 / IT.1103), ตัวนับสมัครแล้ว/ทั้งหมด และรายชื่อคนที่ยังไม่สมัคร</p>' +
-      '      </div>' +
-      '      <div class="card">' +
-      '        <h3>จัดการรหัสห้องเรียน</h3>' +
-      '        <p>กำลังพัฒนาในขั้นที่ 5: เปิด/ปิดรหัสห้อง และสุ่มสร้างรหัสใหม่รูปแบบ <code>ชื่อห้อง-XXXXX</code></p>' +
-      '      </div>' +
-      '      <div class="card">' +
-      '        <h3>ปลดบัญชี &amp; รีเซ็ตรหัสผ่าน</h3>' +
-      '        <p>กำลังพัฒนาในขั้นที่ 5–6: ปลดบัญชีนักเรียนที่สมัครสวมรหัส และ Edge Function รีเซ็ตรหัสผ่านโดยไม่ลบความก้าวหน้า</p>' +
-      '      </div>' +
-      '      <div class="card">' +
-      '        <h3>ส่งออกข้อมูล CSV</h3>' +
-      '        <p>กำลังพัฒนาในขั้นที่ 5: ส่งออกสรุปความก้าวหน้าและคะแนนพร้อมคำเตือนข้อมูลส่วนบุคคล</p>' +
-      '      </div>' +
-      '    </div>' +
-      '  </section>' +
-      '</div>';
+    if (!auth.user || auth.role !== 'teacher') {
+      container.innerHTML =
+        '<div class="container"><section class="card teacher-shell" data-testid="teacher-denied">' +
+        '  <h1>ไม่มีสิทธิ์เข้าถึงหน้านี้</h1>' +
+        '  <p>หน้านี้สำหรับบัญชีครูผู้สอนเท่านั้น</p>' +
+        '  <a href="#/home" class="btn btn-primary">กลับหน้าหลัก</a>' +
+        '</section></div>';
+      return;
+    }
+
+    var state = {
+      loading: true,
+      error: '',
+      notice: '',
+      modalError: '',
+      busy: false,
+      loadSeq: 0,
+      roster: [],
+      classCodes: [],
+      progressByUser: Object.create(null),
+      latestScoreByUser: Object.create(null),
+      filterClass: 'all',
+      filterStatus: 'all', // 'all' | 'claimed' | 'unclaimed'
+      searchQuery: '',
+      draftAdd: { code: '', name: '', className: '' },
+      draftGenClass: '',
+      modal: null // { type: 'edit' | 'delete' | 'release' | 'export', row?: object, draftName?: string, draftClass?: string }
+    };
+
+    function getDistinctClasses() {
+      var map = Object.create(null);
+      for (var i = 0; i < state.roster.length; i++) {
+        var r = state.roster[i];
+        if (r.role === 'student' && r.class_name) {
+          map[r.class_name] = true;
+        }
+      }
+      for (var j = 0; j < state.classCodes.length; j++) {
+        var cc = state.classCodes[j];
+        if (cc.class_name && cc.class_name.indexOf('STAFF') !== 0) {
+          map[cc.class_name] = true;
+        }
+      }
+      return Object.keys(map).sort();
+    }
+
+    function getFilteredStudents() {
+      var q = state.searchQuery.trim().toLowerCase();
+      return state.roster.filter(function (r) {
+        if (r.role !== 'student') return false;
+        if (state.filterClass !== 'all' && r.class_name !== state.filterClass) return false;
+        var isClaimed = Boolean(r.claimed_by);
+        if (state.filterStatus === 'claimed' && !isClaimed) return false;
+        if (state.filterStatus === 'unclaimed' && isClaimed) return false;
+        if (q) {
+          var codeMatch = String(r.student_code || '').toLowerCase().indexOf(q) !== -1;
+          var nameMatch = String(r.full_name || '').toLowerCase().indexOf(q) !== -1;
+          if (!codeMatch && !nameMatch) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeClassStats() {
+      var stats = Object.create(null);
+      for (var i = 0; i < state.roster.length; i++) {
+        var r = state.roster[i];
+        if (r.role !== 'student') continue;
+        var cls = r.class_name || 'ไม่ระบุห้อง';
+        if (!stats[cls]) stats[cls] = { className: cls, total: 0, claimed: 0 };
+        stats[cls].total += 1;
+        if (r.claimed_by) stats[cls].claimed += 1;
+      }
+      return Object.keys(stats).sort().map(function (k) { return stats[k]; });
+    }
+
+    async function loadDashboardData(clearNotice) {
+      if (signal && signal.aborted) return;
+      var db = NetLab.db;
+      if (!db || typeof db.from !== 'function') {
+        state.loading = false;
+        state.error = 'ระบบฐานข้อมูลยังไม่พร้อมใช้งาน';
+        render();
+        return;
+      }
+      var mySeq = ++state.loadSeq;
+      state.loading = true;
+      state.error = '';
+      if (clearNotice) state.notice = '';
+      render();
+
+      try {
+        var results = await Promise.all([
+          db.from('roster').select('student_code, full_name, class_name, role, claimed_by, claimed_at').order('class_name', { ascending: true }).order('student_code', { ascending: true }),
+          db.from('class_codes').select('code, class_name, active, created_at').order('class_name', { ascending: true }).order('code', { ascending: true }),
+          db.from('progress').select('user_id, data, updated_at'),
+          db.from('scores').select('user_id, week, kind, score, max_score, created_at').order('created_at', { ascending: false })
+        ]);
+        if ((signal && signal.aborted) || mySeq !== state.loadSeq) return;
+
+        if (results[0] && results[0].error) throw new Error('ไม่สามารถโหลดรายชื่อนักเรียนได้');
+        if (results[1] && results[1].error) throw new Error('ไม่สามารถโหลดรหัสห้องได้');
+
+        state.roster = (results[0] && Array.isArray(results[0].data)) ? results[0].data : [];
+        state.classCodes = (results[1] && Array.isArray(results[1].data)) ? results[1].data : [];
+
+        var partialWarnings = [];
+        var progMap = Object.create(null);
+        if (results[2] && results[2].error) {
+          partialWarnings.push('ความก้าวหน้า');
+        } else {
+          var progRows = (results[2] && Array.isArray(results[2].data)) ? results[2].data : [];
+          for (var i = 0; i < progRows.length; i++) {
+            if (progRows[i].user_id) progMap[progRows[i].user_id] = progRows[i];
+          }
+        }
+        state.progressByUser = progMap;
+
+        var scoreMap = Object.create(null);
+        if (results[3] && results[3].error) {
+          partialWarnings.push('คะแนน');
+        } else {
+          var scoreRows = (results[3] && Array.isArray(results[3].data)) ? results[3].data : [];
+          for (var j = 0; j < scoreRows.length; j++) {
+            var sr = scoreRows[j];
+            if (sr.user_id && !scoreMap[sr.user_id]) {
+              scoreMap[sr.user_id] = sr;
+            }
+          }
+        }
+        state.latestScoreByUser = scoreMap;
+        if (partialWarnings.length > 0) {
+          state.error = 'โหลดข้อมูลบางส่วนไม่สำเร็จ (' + partialWarnings.join(', ') + ') กรุณากดรีเฟรช';
+        }
+        state.loading = false;
+        render();
+      } catch (err) {
+        if ((signal && signal.aborted) || mySeq !== state.loadSeq) return;
+        state.loading = false;
+        state.error = (err && err.message) ? err.message : 'เกิดข้อผิดพลาดในการโหลดข้อมูล';
+        render();
+      }
+    }
+
+    function flashNotice(msg) {
+      state.notice = msg || '';
+      state.error = '';
+    }
+
+    function renderModalHtml() {
+      var m = state.modal;
+      if (!m) return '';
+
+      if (m.type === 'edit' && m.row) {
+        var valName = m.draftName != null ? m.draftName : m.row.full_name;
+        var valClass = m.draftClass != null ? m.draftClass : m.row.class_name;
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-edit-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">แก้ไขข้อมูลรายชื่อ (' + esc(m.row.student_code) + ')</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          (state.modalError ? '<div class="login-error" role="alert" data-testid="teacher-modal-error">' + esc(state.modalError) + '</div>' : '') +
+          (m.row.claimed_by
+            ? '<p class="teacher-warning-box">หมายเหตุ: รหัสนี้ถูกใช้สมัครบัญชีแล้ว การเปลี่ยนห้องอาจไม่ตรงกับรหัสห้องที่ใช้ตอนสมัคร แต่บัญชีเดิมยังเข้าใช้งานได้ตามปกติ</p>'
+            : '') +
+          '    <form id="teacher-edit-form" class="teacher-modal-form">' +
+          '      <div class="form-group">' +
+          '        <label class="form-label" for="edit-full-name">ชื่อ-สกุล</label>' +
+          '        <input class="form-input" id="edit-full-name" name="full_name" type="text" maxlength="120" required value="' + esc(valName) + '" />' +
+          '      </div>' +
+          '      <div class="form-group">' +
+          '        <label class="form-label" for="edit-class-name">ห้องเรียน</label>' +
+          '        <input class="form-input" id="edit-class-name" name="class_name" type="text" maxlength="32" required value="' + esc(valClass) + '" />' +
+          '      </div>' +
+          '      <div class="teacher-modal-actions">' +
+          '        <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '        <button type="submit" class="btn btn-primary" data-testid="teacher-edit-save-btn"' + (state.busy ? ' disabled' : '') + '>บันทึกการแก้ไข</button>' +
+          '      </div>' +
+          '    </form>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      if (m.type === 'release' && m.row) {
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-release-modal" role="alertdialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">ยืนยันการปลดบัญชีนักเรียน</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          '    <p>ต้องการปลดบัญชีของ <strong>' + esc(m.row.full_name) + '</strong> (รหัส <code>' + esc(m.row.student_code) + '</code>) หรือไม่?</p>' +
+          '    <p class="teacher-warning-box"><strong>คำเตือน:</strong> การปลดบัญชีจะ<strong>ลบถาวร</strong>เฉพาะบัญชี Auth, โปรไฟล์, ความก้าวหน้า และคะแนนของบัญชีนี้ เพื่อเปิดให้เจ้าของรหัสตัวจริงสมัครสมาชิกใหม่ได้</p>' +
+          '    <div class="teacher-modal-actions">' +
+          '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '      <button type="button" class="btn btn-danger" id="teacher-release-confirm" data-testid="teacher-release-confirm-btn">ยืนยันปลดบัญชี (ลบข้อมูลถาวร)</button>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      if (m.type === 'delete' && m.row) {
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">ยืนยันการลบรายชื่อ</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          '    <p>ต้องการลบ <strong>' + esc(m.row.full_name) + '</strong> (รหัส <code>' + esc(m.row.student_code) + '</code>) ออกจากตารางรายชื่อหรือไม่?</p>' +
+          (m.row.claimed_by
+            ? '<p class="teacher-warning-box"><strong>คำเตือน:</strong> นักเรียนคนนี้สมัครบัญชีแล้ว หากต้องการลบข้อมูลบัญชีทั้งหมด กรุณาใช้ปุ่ม &ldquo;ปลดบัญชี&rdquo; แทนการลบแถวรายชื่ออย่างเดียว</p>'
+            : '') +
+          '    <div class="teacher-modal-actions">' +
+          '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '      <button type="button" class="btn btn-danger" id="teacher-delete-confirm" data-testid="teacher-delete-confirm-btn">ยืนยันลบรายชื่อ</button>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      if (m.type === 'export') {
+        var count = getFilteredStudents().length;
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-export-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">คำเตือนข้อมูลส่วนบุคคล (PDPA)</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          '    <p>กำลังจะส่งออกข้อมูลนักเรียนจำนวน <strong>' + count + ' รายการ</strong> เป็นไฟล์ CSV (UTF-8)</p>' +
+          '    <p class="teacher-warning-box">ไฟล์นี้มี<strong>รหัสนักเรียนและชื่อ-สกุลจริง</strong> ซึ่งเป็นข้อมูลส่วนบุคคล กรุณาจัดเก็บอย่างปลอดภัย จำกัดผู้เข้าถึง ไม่นำขึ้น GitHub และลบไฟล์ออกเมื่อหมดความจำเป็น</p>' +
+          '    <div class="teacher-modal-actions">' +
+          '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '      <button type="button" class="btn btn-primary" id="teacher-export-confirm" data-testid="teacher-export-confirm-btn">รับทราบและดาวน์โหลด CSV</button>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      return '';
+    }
+
+    function buildRosterRowsHtml(filtered) {
+      return filtered.length === 0
+        ? '<tr><td colspan="8" class="teacher-empty-cell">ไม่พบรายชื่อนักเรียนที่ตรงกับเงื่อนไข</td></tr>'
+        : filtered.map(function (r) {
+            var isClaimed = Boolean(r.claimed_by);
+            var progRow = isClaimed ? state.progressByUser[r.claimed_by] : null;
+            var weeksDone = progRow ? countCompletedWeeks(progRow.data) : 0;
+            var scoreRow = isClaimed ? state.latestScoreByUser[r.claimed_by] : null;
+            return (
+              '<tr data-student-row="' + esc(r.student_code) + '">' +
+              '  <td><code>' + esc(r.student_code) + '</code></td>' +
+              '  <td>' + esc(r.full_name) + '</td>' +
+              '  <td>' + esc(r.class_name) + '</td>' +
+              '  <td>' +
+              (isClaimed
+                ? '<span class="badge badge-success">สมัครแล้ว</span>'
+                : '<span class="badge badge-planned">ยังไม่สมัคร</span>') +
+              '  </td>' +
+              '  <td>' + esc(isClaimed ? formatThaiDateTime(r.claimed_at) : '-') + '</td>' +
+              '  <td>' + (isClaimed ? weeksDone + ' / ' + TOTAL_WEEKS : '-') + '</td>' +
+              '  <td>' + esc(isClaimed ? formatScoreText(scoreRow) : '-') + '</td>' +
+              '  <td>' +
+              '    <div class="teacher-row-actions">' +
+              '      <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-code="' + esc(r.student_code) + '">แก้ไข</button>' +
+              (isClaimed
+                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="release" data-code="' + esc(r.student_code) + '">ปลดบัญชี</button>'
+                : '') +
+              '      <button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete" data-code="' + esc(r.student_code) + '">ลบ</button>' +
+              '    </div>' +
+              '  </td>' +
+              '</tr>'
+            );
+          }).join('');
+    }
+
+    function updateRosterTableOnly() {
+      var tbody = container.querySelector('#teacher-roster-tbody');
+      if (tbody) {
+        tbody.innerHTML = buildRosterRowsHtml(getFilteredStudents());
+      }
+    }
+
+    function render() {
+      if (signal && signal.aborted) return;
+
+      var classes = getDistinctClasses();
+      var classStats = computeClassStats();
+      var filtered = getFilteredStudents();
+      var totalStudents = 0;
+      var totalClaimed = 0;
+      var unclaimedList = [];
+      for (var i = 0; i < state.roster.length; i++) {
+        var row = state.roster[i];
+        if (row.role === 'student') {
+          totalStudents += 1;
+          if (row.claimed_by) totalClaimed += 1;
+          else unclaimedList.push(row);
+        }
+      }
+
+      var statsCardsHtml = classStats.map(function (st) {
+        var pct = st.total > 0 ? Math.round((st.claimed / st.total) * 100) : 0;
+        var active = state.filterClass === st.className ? ' is-active' : '';
+        return (
+          '<button type="button" class="card teacher-stat-card' + active + '" data-quick-class="' + esc(st.className) + '" data-testid="class-stat-' + esc(st.className) + '">' +
+          '  <span class="teacher-stat-room">' + esc(st.className) + '</span>' +
+          '  <strong class="teacher-stat-value">สมัครแล้ว ' + st.claimed + ' / ทั้งหมด ' + st.total + '</strong>' +
+          '  <span class="teacher-stat-sub">ยังไม่สมัคร ' + (st.total - st.claimed) + ' คน (' + pct + '%)</span>' +
+          '</button>'
+        );
+      }).join('');
+
+      var classOptionsHtml = '<option value="all">ทุกห้อง (' + totalStudents + ')</option>' +
+        classes.map(function (c) {
+          return '<option value="' + esc(c) + '"' + (state.filterClass === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+        }).join('');
+
+      var tableRowsHtml = buildRosterRowsHtml(filtered);
+
+      var classCodeRowsHtml = state.classCodes.length === 0
+        ? '<tr><td colspan="4" class="teacher-empty-cell">ยังไม่มีรหัสห้องในระบบ</td></tr>'
+        : state.classCodes.map(function (cc) {
+            var isActive = Boolean(cc.active);
+            return (
+              '<tr data-class-code-row="' + esc(cc.code) + '">' +
+              '  <td><code>' + esc(cc.code) + '</code></td>' +
+              '  <td>' + esc(cc.class_name) + '</td>' +
+              '  <td>' +
+              (isActive
+                ? '<span class="badge badge-success">เปิดรับสมัคร</span>'
+                : '<span class="badge badge-planned">ปิดแล้ว</span>') +
+              '  </td>' +
+              '  <td class="teacher-row-actions">' +
+              '    <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-code" data-code="' + esc(cc.code) + '" data-active="' + (isActive ? '1' : '0') + '">' +
+              (isActive ? 'ปิดรหัส' : 'เปิดรหัส') +
+              '    </button>' +
+              '  </td>' +
+              '</tr>'
+            );
+          }).join('');
+
+      container.innerHTML =
+        '<div class="container teacher-page" data-testid="teacher-view">' +
+        '  <section class="card teacher-shell">' +
+        '    <div class="teacher-shell-head">' +
+        '      <div>' +
+        '        <span class="badge badge-primary">สิทธิ์ผู้สอน (role: teacher)</span>' +
+        '        <h1 class="section-title" style="margin-top: 8px;">แดชบอร์ดครูผู้สอน</h1>' +
+        '        <p style="color: var(--ink-muted); margin-top: 4px;">' +
+        '          ลงชื่อเข้าใช้โดย <strong>' + esc(teacherName) + '</strong> (รหัส ' + esc(teacherCode) + ') — สมัครแล้วรวม <strong>' + totalClaimed + ' / ' + totalStudents + '</strong> คน' +
+        '        </p>' +
+        '      </div>' +
+        '      <div class="teacher-head-actions">' +
+        '        <button type="button" class="btn btn-secondary" id="teacher-refresh-btn">' + icon('refresh', 'nl-icon-sm') + '<span>รีเฟรช</span></button>' +
+        '        <button type="button" class="btn btn-primary" id="teacher-export-csv-btn" data-testid="teacher-export-csv-btn">' + icon('download', 'nl-icon-sm') + '<span>ส่งออก CSV</span></button>' +
+        '        <a href="#/home" class="btn btn-ghost">' + icon('arrow-left', 'nl-icon-sm') + '<span>กลับหน้าหลัก</span></a>' +
+        '      </div>' +
+        '    </div>' +
+        (state.error ? '<div class="login-error" role="alert" data-testid="teacher-error">' + esc(state.error) + '</div>' : '') +
+        (state.notice ? '<div class="teacher-notice-box" role="status" data-testid="teacher-notice">' + esc(state.notice) + '</div>' : '') +
+        (state.loading
+          ? '<p style="color: var(--ink-muted);">กำลังโหลดข้อมูลนักเรียนและรหัสห้อง...</p>'
+          : (
+            '    <div class="teacher-stats-grid" data-testid="teacher-stats-grid">' +
+            '      <button type="button" class="card teacher-stat-card' + (state.filterClass === 'all' && state.filterStatus === 'all' ? ' is-active' : '') + '" data-quick-class="all">' +
+            '        <span class="teacher-stat-room">รวมทุกห้อง</span>' +
+            '        <strong class="teacher-stat-value">สมัครแล้ว ' + totalClaimed + ' / ทั้งหมด ' + totalStudents + '</strong>' +
+            '        <span class="teacher-stat-sub">ยังไม่สมัคร ' + unclaimedList.length + ' คน</span>' +
+            '      </button>' +
+            statsCardsHtml +
+            '    </div>' +
+            (unclaimedList.length > 0
+              ? '<div class="teacher-unclaimed-bar">' +
+                '  <span>รายชื่อที่ยังไม่สมัคร: <strong>' + unclaimedList.length + ' คน</strong></span>' +
+                '  <button type="button" class="btn btn-secondary btn-sm" id="teacher-show-unclaimed-btn" data-testid="teacher-show-unclaimed-btn">แสดงเฉพาะคนที่ยังไม่สมัคร</button>' +
+                '</div>'
+              : '') +
+            '    <div class="teacher-toolbar">' +
+            '      <select class="form-input" id="teacher-filter-class" data-testid="teacher-filter-class" aria-label="กรองตามห้อง">' + classOptionsHtml + '</select>' +
+            '      <select class="form-input" id="teacher-filter-status" data-testid="teacher-filter-status" aria-label="กรองตามสถานะ">' +
+            '        <option value="all"' + (state.filterStatus === 'all' ? ' selected' : '') + '>ทุกสถานะ</option>' +
+            '        <option value="claimed"' + (state.filterStatus === 'claimed' ? ' selected' : '') + '>สมัครแล้ว</option>' +
+            '        <option value="unclaimed"' + (state.filterStatus === 'unclaimed' ? ' selected' : '') + '>ยังไม่สมัคร</option>' +
+            '      </select>' +
+            '      <input type="search" class="form-input" id="teacher-search-input" data-testid="teacher-search-input" placeholder="ค้นหารหัสหรือชื่อ-สกุล..." aria-label="ค้นหารหัสหรือชื่อนักเรียน" value="' + esc(state.searchQuery) + '" />' +
+            '    </div>' +
+            '    <div class="teacher-table-wrap">' +
+            '      <table class="teacher-table" data-testid="teacher-roster-table">' +
+            '        <thead>' +
+            '          <tr>' +
+            '            <th>รหัสนักเรียน</th>' +
+            '            <th>ชื่อ-สกุล</th>' +
+            '            <th>ห้อง</th>' +
+            '            <th>สถานะ</th>' +
+            '            <th>เวลาที่สมัคร</th>' +
+            '            <th>สัปดาห์ที่เรียนแล้ว</th>' +
+            '            <th>คะแนนล่าสุด</th>' +
+            '            <th>การจัดการ</th>' +
+            '          </tr>' +
+            '        </thead>' +
+            '        <tbody id="teacher-roster-tbody">' + tableRowsHtml + '</tbody>' +
+            '      </table>' +
+            '    </div>' +
+            '  </section>' +
+            '  <section class="card teacher-shell">' +
+            '    <h2 class="teacher-section-title">เพิ่มรายชื่อนักเรียน (ย้ายเข้า / ตกหล่น)</h2>' +
+            '    <form id="teacher-add-roster-form" data-testid="teacher-add-roster-form" class="teacher-inline-form">' +
+            '      <input class="form-input" id="add-student-code" maxlength="20" placeholder="รหัสนักเรียน (3-20 ตัว)" value="' + esc(state.draftAdd.code) + '" required />' +
+            '      <input class="form-input" id="add-full-name" maxlength="120" placeholder="ชื่อ-สกุล (มีคำนำหน้า)" value="' + esc(state.draftAdd.name) + '" required />' +
+            '      <input class="form-input" id="add-class-name" maxlength="32" placeholder="ห้อง เช่น IT.1101" value="' + esc(state.draftAdd.className) + '" required />' +
+            '      <button type="submit" class="btn btn-primary" data-testid="teacher-add-roster-btn"' + (state.busy ? ' disabled' : '') + '>เพิ่มรายชื่อ</button>' +
+            '    </form>' +
+            '  </section>' +
+            '  <section class="card teacher-shell">' +
+            '    <h2 class="teacher-section-title">จัดการรหัสห้องเรียน (class_codes)</h2>' +
+            '    <form id="teacher-gen-code-form" data-testid="teacher-gen-code-form" class="teacher-inline-form">' +
+            '      <input class="form-input" id="gen-class-name" maxlength="32" placeholder="ชื่อห้อง เช่น IT.1101 หรือ TEST" value="' + esc(state.draftGenClass) + '" required />' +
+            '      <button type="submit" class="btn btn-primary" data-testid="teacher-gen-code-btn"' + (state.busy ? ' disabled' : '') + '>สร้างรหัสสุ่มใหม่</button>' +
+            '    </form>' +
+            '    <div class="teacher-table-wrap">' +
+            '      <table class="teacher-table" data-testid="teacher-class-codes-table">' +
+            '        <thead>' +
+            '          <tr>' +
+            '            <th>รหัสห้อง</th>' +
+            '            <th>ห้องเรียน</th>' +
+            '            <th>สถานะ</th>' +
+            '            <th>การจัดการ</th>' +
+            '          </tr>' +
+            '        </thead>' +
+            '        <tbody>' + classCodeRowsHtml + '</tbody>' +
+            '      </table>' +
+            '    </div>' +
+            '  </section>'
+          )
+        ) +
+        '</div>' +
+        renderModalHtml();
+    }
+
+    function findRosterRow(code) {
+      for (var i = 0; i < state.roster.length; i++) {
+        if (state.roster[i].student_code === code) return state.roster[i];
+      }
+      return null;
+    }
+
+    function handleExportCsv() {
+      var rows = getFilteredStudents();
+      var header = ['student_code', 'full_name', 'class_name', 'status', 'claimed_at', 'completed_weeks', 'latest_score'];
+      var lines = [header.map(csvCell).join(',')];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var isClaimed = Boolean(r.claimed_by);
+        var progRow = isClaimed ? state.progressByUser[r.claimed_by] : null;
+        var weeksDone = progRow ? countCompletedWeeks(progRow.data) : 0;
+        var scoreRow = isClaimed ? state.latestScoreByUser[r.claimed_by] : null;
+        lines.push([
+          r.student_code,
+          r.full_name,
+          r.class_name,
+          isClaimed ? 'สมัครแล้ว' : 'ยังไม่สมัคร',
+          isClaimed ? (r.claimed_at || '') : '',
+          isClaimed ? weeksDone : 0,
+          (isClaimed && scoreRow) ? formatScoreText(scoreRow) : ''
+        ].map(csvCell).join(','));
+      }
+      var dateTag = getLocalDateTag();
+      triggerCsvDownload('netlab-roster-report-' + dateTag + '.csv', lines.join('\r\n'));
+      state.modal = null;
+      flashNotice('ส่งออกไฟล์ CSV เรียบร้อยแล้ว กรุณาจัดเก็บอย่างปลอดภัยและลบเมื่อเลิกใช้งาน');
+      render();
+    }
+
+    container.addEventListener('click', async function (evt) {
+      var target = evt.target;
+      if (!target || !target.closest) return;
+
+      if (target.closest('[data-modal-close]') || target.id === 'teacher-modal') {
+        if (state.busy) return;
+        state.modal = null;
+        state.modalError = '';
+        render();
+        return;
+      }
+
+      if (target.closest('#teacher-refresh-btn')) {
+        loadDashboardData(true);
+        return;
+      }
+
+      if (target.closest('#teacher-export-csv-btn')) {
+        state.modal = { type: 'export' };
+        render();
+        return;
+      }
+
+      if (target.closest('#teacher-export-confirm')) {
+        handleExportCsv();
+        return;
+      }
+
+      if (target.closest('#teacher-show-unclaimed-btn')) {
+        state.filterStatus = 'unclaimed';
+        render();
+        return;
+      }
+
+      var quickBtn = target.closest('[data-quick-class]');
+      if (quickBtn) {
+        state.filterClass = quickBtn.getAttribute('data-quick-class') || 'all';
+        if (state.filterClass === 'all') state.filterStatus = 'all';
+        render();
+        return;
+      }
+
+      var actionBtn = target.closest('[data-action]');
+      if (actionBtn) {
+        var action = actionBtn.getAttribute('data-action');
+        var code = actionBtn.getAttribute('data-code');
+        if (action === 'edit') {
+          var editRow = findRosterRow(code);
+          if (editRow) {
+            state.modalError = '';
+            state.modal = { type: 'edit', row: editRow, draftName: editRow.full_name, draftClass: editRow.class_name };
+            render();
+          }
+          return;
+        }
+        if (action === 'release') {
+          var relRow = findRosterRow(code);
+          if (relRow) {
+            state.modalError = '';
+            state.modal = { type: 'release', row: relRow };
+            render();
+          }
+          return;
+        }
+        if (action === 'delete') {
+          var delRow = findRosterRow(code);
+          if (delRow) {
+            state.modalError = '';
+            state.modal = { type: 'delete', row: delRow };
+            render();
+          }
+          return;
+        }
+        if (action === 'toggle-code') {
+          if (state.busy) return;
+          var currentlyActive = actionBtn.getAttribute('data-active') === '1';
+          state.busy = true;
+          try {
+            var updRes = await NetLab.db.from('class_codes').update({ active: !currentlyActive }).eq('code', code);
+            if (signal && signal.aborted) return;
+            if (updRes && updRes.error) throw new Error('อัปเดตสถานะรหัสห้องไม่สำเร็จ');
+            flashNotice((currentlyActive ? 'ปิดรหัสห้อง ' : 'เปิดรหัสห้อง ') + code + ' เรียบร้อยแล้ว');
+            state.busy = false;
+            await loadDashboardData(false);
+          } catch (err) {
+            if (signal && signal.aborted) return;
+            state.error = err.message || 'อัปเดตสถานะรหัสห้องไม่สำเร็จ';
+            render();
+          } finally {
+            state.busy = false;
+          }
+          return;
+        }
+      }
+
+      if (target.closest('#teacher-release-confirm') && state.modal && state.modal.type === 'release' && state.modal.row) {
+        if (state.busy) return;
+        var targetCode = state.modal.row.student_code;
+        state.busy = true;
+        try {
+          var rpcRes = await NetLab.db.rpc('teacher_release_student', { p_student_code: targetCode });
+          if (signal && signal.aborted) return;
+          if (rpcRes && rpcRes.error) throw new Error('ปลดบัญชีไม่สำเร็จ');
+          state.modal = null;
+          state.modalError = '';
+          flashNotice('ปลดบัญชีรหัส ' + targetCode + ' เรียบร้อยแล้ว เจ้าของรหัสตัวจริงสามารถสมัครใหม่ได้');
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.modal = null;
+          state.error = err.message || 'ปลดบัญชีไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+
+      if (target.closest('#teacher-delete-confirm') && state.modal && state.modal.type === 'delete' && state.modal.row) {
+        if (state.busy) return;
+        var delCode = state.modal.row.student_code;
+        state.busy = true;
+        try {
+          var delRes = await NetLab.db.from('roster').delete().eq('student_code', delCode);
+          if (signal && signal.aborted) return;
+          if (delRes && delRes.error) throw new Error('ลบรายชื่อไม่สำเร็จ');
+          state.modal = null;
+          state.modalError = '';
+          flashNotice('ลบรายชื่อรหัส ' + delCode + ' เรียบร้อยแล้ว');
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.modal = null;
+          state.error = err.message || 'ลบรายชื่อไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+      }
+    }, listenerOpts);
+
+    container.addEventListener('change', function (evt) {
+      var target = evt.target;
+      if (!target) return;
+      if (target.id === 'teacher-filter-class') {
+        state.filterClass = target.value || 'all';
+        render();
+      } else if (target.id === 'teacher-filter-status') {
+        state.filterStatus = target.value || 'all';
+        render();
+      }
+    }, listenerOpts);
+
+    container.addEventListener('input', function (evt) {
+      var target = evt.target;
+      if (!target) return;
+      if (target.id === 'teacher-search-input') {
+        state.searchQuery = target.value || '';
+        if (evt.isComposing) return;
+        updateRosterTableOnly();
+      } else if (target.id === 'add-student-code') {
+        state.draftAdd.code = target.value || '';
+      } else if (target.id === 'add-full-name') {
+        state.draftAdd.name = target.value || '';
+      } else if (target.id === 'add-class-name') {
+        state.draftAdd.className = target.value || '';
+      } else if (target.id === 'gen-class-name') {
+        state.draftGenClass = target.value || '';
+      } else if (target.id === 'edit-full-name' && state.modal && state.modal.type === 'edit') {
+        state.modal.draftName = target.value || '';
+      } else if (target.id === 'edit-class-name' && state.modal && state.modal.type === 'edit') {
+        state.modal.draftClass = target.value || '';
+      }
+    }, listenerOpts);
+
+    container.addEventListener('compositionend', function (evt) {
+      if (evt.target && evt.target.id === 'teacher-search-input') {
+        state.searchQuery = evt.target.value || '';
+        updateRosterTableOnly();
+      }
+    }, listenerOpts);
+
+    container.addEventListener('submit', async function (evt) {
+      var form = evt.target;
+      if (!form) return;
+
+      if (form.id === 'teacher-add-roster-form') {
+        evt.preventDefault();
+        if (state.busy) return;
+        var sCode = String(container.querySelector('#add-student-code').value || '').trim();
+        var sName = String(container.querySelector('#add-full-name').value || '').trim();
+        var sClass = String(container.querySelector('#add-class-name').value || '').trim();
+        state.draftAdd = { code: sCode, name: sName, className: sClass };
+        if (!STUDENT_CODE_RE.test(sCode)) {
+          state.error = 'รหัสนักเรียนต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลข 3–20 ตัว';
+          render();
+          return;
+        }
+        if (!sName || !sClass) {
+          state.error = 'กรุณากรอกชื่อ-สกุลและห้องเรียนให้ครบถ้วน';
+          render();
+          return;
+        }
+        state.busy = true;
+        try {
+          var insRes = await NetLab.db.from('roster').insert({
+            student_code: sCode,
+            full_name: sName,
+            class_name: sClass,
+            role: 'student'
+          });
+          if (signal && signal.aborted) return;
+          if (insRes && insRes.error) throw new Error('เพิ่มรายชื่อไม่สำเร็จ (รหัสอาจซ้ำในระบบ)');
+          state.draftAdd = { code: '', name: '', className: '' };
+          flashNotice('เพิ่มรายชื่อ ' + sCode + ' เรียบร้อยแล้ว');
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.error = err.message || 'เพิ่มรายชื่อไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+
+      if (form.id === 'teacher-edit-form' && state.modal && state.modal.type === 'edit' && state.modal.row) {
+        evt.preventDefault();
+        if (state.busy) return;
+        var editCode = state.modal.row.student_code;
+        var newName = String(container.querySelector('#edit-full-name').value || '').trim();
+        var newClass = String(container.querySelector('#edit-class-name').value || '').trim();
+        state.modal.draftName = newName;
+        state.modal.draftClass = newClass;
+        if (!newName || !newClass) {
+          state.modalError = 'กรุณากรอกชื่อ-สกุลและห้องเรียนให้ครบถ้วน';
+          render();
+          return;
+        }
+        state.busy = true;
+        try {
+          var updRes = await NetLab.db.from('roster').update({ full_name: newName, class_name: newClass }).eq('student_code', editCode);
+          if (signal && signal.aborted) return;
+          if (updRes && updRes.error) throw new Error('แก้ไขรายชื่อไม่สำเร็จ');
+          state.modal = null;
+          state.modalError = '';
+          flashNotice('แก้ไขข้อมูล ' + editCode + ' เรียบร้อยแล้ว');
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.modalError = err.message || 'แก้ไขรายชื่อไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+
+      if (form.id === 'teacher-gen-code-form') {
+        evt.preventDefault();
+        if (state.busy) return;
+        var className = String(container.querySelector('#gen-class-name').value || '').trim();
+        state.draftGenClass = className;
+        if (!className) {
+          state.error = 'กรุณาระบุชื่อห้องสำหรับสร้างรหัส';
+          render();
+          return;
+        }
+        state.busy = true;
+        try {
+          var newCode = genClassCode(className, 5);
+          var codeRes = await NetLab.db.from('class_codes').insert({
+            code: newCode,
+            class_name: className,
+            active: true
+          });
+          if (signal && signal.aborted) return;
+          if (codeRes && codeRes.error) throw new Error('สร้างรหัสห้องไม่สำเร็จ กรุณาลองใหม่');
+          state.draftGenClass = '';
+          flashNotice('สร้างรหัสห้องใหม่ ' + newCode + ' สำหรับห้อง ' + className + ' เรียบร้อยแล้ว');
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.error = err.message || 'สร้างรหัสห้องไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+      }
+    }, listenerOpts);
+
+    document.addEventListener('keydown', function (evt) {
+      if (evt.key === 'Escape' && state.modal && !state.busy) {
+        state.modal = null;
+        state.modalError = '';
+        render();
+      }
+    }, listenerOpts);
+
+    loadDashboardData(false);
   };
 })(window);

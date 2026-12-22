@@ -1,0 +1,200 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, expect } from '@playwright/test';
+import { mockSupabase } from './helpers/mock-supabase.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+let server;
+let baseUrl;
+
+test.beforeAll(async () => {
+  server = http.createServer(async (req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    let relPath = decodeURIComponent(reqUrl.pathname);
+    if (relPath === '/' || relPath === '') relPath = '/index.html';
+    const fullPath = path.resolve(ROOT_DIR, relPath.replace(/^\/+/, ''));
+    if (!fullPath.startsWith(ROOT_DIR)) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+    try {
+      const data = await fs.readFile(fullPath);
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[path.extname(fullPath).toLowerCase()] || 'application/octet-stream',
+        'Cache-Control': 'no-store',
+      });
+      res.end(data);
+    } catch {
+      res.writeHead(404);
+      res.end('Not Found');
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.afterAll(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
+  test('1. Shows per-class counters, progress weeks, latest score, and unclaimed filter', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('teacher-view')).toBeVisible();
+    await expect(page.getByTestId('class-stat-TEST')).toContainText('สมัครแล้ว 1 / ทั้งหมด 2');
+    await expect(page.getByTestId('class-stat-TEST_B')).toContainText('สมัครแล้ว 0 / ทั้งหมด 1');
+
+    const row1 = page.locator('[data-student-row="TEST0001"]');
+    await expect(row1).toContainText('2 / 17');
+    await expect(row1).toContainText('w02: 9/10');
+
+    await page.getByTestId('teacher-show-unclaimed-btn').click();
+    await expect(page.locator('[data-student-row="TEST0001"]')).toHaveCount(0);
+    await expect(page.locator('[data-student-row="TEST0002"]')).toBeVisible();
+    await expect(page.locator('[data-student-row="TEST0003"]')).toBeVisible();
+  });
+
+  test('2. Add, edit, and delete roster rows with confirmation modal', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+
+    // Add
+    await page.locator('#add-student-code').fill('TEST0099');
+    await page.locator('#add-full-name').fill('นายย้ายเข้า ทดสอบ');
+    await page.locator('#add-class-name').fill('TEST');
+    await page.getByTestId('teacher-add-roster-btn').click();
+    await expect(page.locator('[data-student-row="TEST0099"]')).toBeVisible();
+
+    // Edit
+    await page.locator('[data-student-row="TEST0099"] [data-action="edit"]').click();
+    await expect(page.getByTestId('teacher-edit-modal')).toBeVisible();
+    await page.locator('#edit-full-name').fill('นายแก้ไขชื่อ ทดสอบ');
+    await page.getByTestId('teacher-edit-save-btn').click();
+    await expect(page.locator('[data-student-row="TEST0099"]')).toContainText('นายแก้ไขชื่อ ทดสอบ');
+
+    // Delete
+    await page.locator('[data-student-row="TEST0099"] [data-action="delete"]').click();
+    await expect(page.getByTestId('teacher-delete-modal')).toBeVisible();
+    await page.getByTestId('teacher-delete-confirm-btn').click();
+    await expect(page.locator('[data-student-row="TEST0099"]')).toHaveCount(0);
+  });
+
+  test('3. Release student account warns of permanent deletion and calls RPC', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+
+    await page.locator('[data-student-row="TEST0001"] [data-action="release"]').click();
+    await expect(page.getByTestId('teacher-release-modal')).toBeVisible();
+    await expect(page.getByTestId('teacher-release-modal')).toContainText('ลบถาวร');
+    await page.getByTestId('teacher-release-confirm-btn').click();
+
+    await expect(page.locator('[data-student-row="TEST0001"]')).toContainText('ยังไม่สมัคร');
+    const released = await page.evaluate(() => window.__mockSupabaseState.releasedCodes);
+    expect(released).toContain('TEST0001');
+  });
+
+  test('4. Toggle class code active status and generate random code', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+
+    const codeRow = page.locator('[data-class-code-row="TEST-9K2M4"]');
+    await expect(codeRow).toContainText('เปิดรับสมัคร');
+    await codeRow.locator('[data-action="toggle-code"]').click();
+    await expect(codeRow).toContainText('ปิดแล้ว');
+
+    await page.locator('#gen-class-name').fill('TEST');
+    await page.getByTestId('teacher-gen-code-btn').click();
+    await expect(page.getByTestId('teacher-notice')).toContainText(/TEST-[A-HJ-NP-Z2-9]{5}/);
+  });
+
+  test('5. CSV export shows PDPA warning modal and neutralizes formula injection with UTF-8 BOM', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+
+    // Add a row with leading formula trigger + quotes to test CSV safety
+    await page.locator('#add-student-code').fill('TEST0088');
+    await page.locator('#add-full-name').fill('=HYPERLINK("http://bad")');
+    await page.locator('#add-class-name').fill('TEST');
+    await page.getByTestId('teacher-add-roster-btn').click();
+    await expect(page.locator('[data-student-row="TEST0088"]')).toBeVisible();
+
+    await page.getByTestId('teacher-export-csv-btn').click();
+    await expect(page.getByTestId('teacher-export-modal')).toBeVisible();
+    await expect(page.getByTestId('teacher-export-modal')).toContainText('PDPA');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('teacher-export-confirm-btn').click(),
+    ]);
+    const filePath = await download.path();
+    const raw = await fs.readFile(filePath, 'utf8');
+    expect(raw.charCodeAt(0)).toBe(0xfeff);
+    expect(raw).toContain('"student_code","full_name","class_name"');
+    expect(raw).toContain(`"'=HYPERLINK(""http://bad"")"`);
+    await expect(page.getByTestId('teacher-export-modal')).toHaveCount(0);
+    await expect(page.getByTestId('teacher-notice')).toContainText('ส่งออกไฟล์ CSV');
+  });
+
+  test('6. Mobile 390px Light & Dark Mode have zero page horizontal overflow', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `Overflow in ${theme} mode`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('7. Search preserves Add form input, edit modal shows validation error inside modal, and XSS is escaped', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+
+    // Draft Add form must survive search filtering
+    await page.locator('#add-student-code').fill('KEEP123');
+    await page.getByTestId('teacher-search-input').fill('TEST0002');
+    await expect(page.locator('[data-student-row="TEST0001"]')).toHaveCount(0);
+    await expect(page.locator('[data-student-row="TEST0002"]')).toBeVisible();
+    await expect(page.locator('#add-student-code')).toHaveValue('KEEP123');
+
+    // Edit modal whitespace validation shows error inside modal
+    await page.locator('[data-student-row="TEST0002"] [data-action="edit"]').click();
+    await page.locator('#edit-full-name').fill('   ');
+    await page.getByTestId('teacher-edit-save-btn').click();
+    await expect(page.getByTestId('teacher-modal-error')).toBeVisible();
+    await page.locator('[data-modal-close]').first().click();
+
+    // XSS payload in student name is safely escaped
+    await page.getByTestId('teacher-search-input').fill('');
+    await page.locator('#add-student-code').fill('XSS0001');
+    await page.locator('#add-full-name').fill('<img src=x onerror=window.__teacherXss=1>');
+    await page.locator('#add-class-name').fill('TEST');
+    await page.getByTestId('teacher-add-roster-btn').click();
+    await expect(page.locator('[data-student-row="XSS0001"]')).toBeVisible();
+    expect(await page.evaluate(() => Boolean(window.__teacherXss))).toBe(false);
+  });
+});

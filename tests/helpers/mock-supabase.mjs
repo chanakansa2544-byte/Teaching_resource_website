@@ -50,6 +50,7 @@ export async function mockSupabase(page, options = {}) {
         class_name: 'TEST',
         role: 'student',
         claimed_by: cfg.loggedIn && cfg.role === 'student' ? 'uuid-student-test' : null,
+        claimed_at: cfg.loggedIn && cfg.role === 'student' ? '2026-12-21T08:00:00Z' : null,
       },
       {
         student_code: 'TEST0002',
@@ -57,6 +58,15 @@ export async function mockSupabase(page, options = {}) {
         class_name: 'TEST',
         role: 'student',
         claimed_by: null,
+        claimed_at: null,
+      },
+      {
+        student_code: 'TEST0003',
+        full_name: 'นายทดสอบ ต่างห้อง',
+        class_name: 'TEST_B',
+        role: 'student',
+        claimed_by: null,
+        claimed_at: null,
       },
       {
         student_code: 'TTEST01',
@@ -64,20 +74,42 @@ export async function mockSupabase(page, options = {}) {
         class_name: 'STAFF_TEST',
         role: 'teacher',
         claimed_by: cfg.loggedIn && cfg.role === 'teacher' ? 'uuid-teacher-test' : null,
+        claimed_at: cfg.loggedIn && cfg.role === 'teacher' ? '2026-12-21T07:00:00Z' : null,
       },
     ],
     classCodes: {
-      'TEST-9K2M4': { class_name: 'TEST', active: true },
-      'STAFFTEST-4M7P2': { class_name: 'STAFF_TEST', active: true },
-      'TESTCLOSED-2H5N': { class_name: 'TEST', active: false },
+      'TEST-9K2M4': { code: 'TEST-9K2M4', class_name: 'TEST', active: true, created_at: '2026-12-21T06:00:00Z' },
+      'TESTB-6Q8W3': { code: 'TESTB-6Q8W3', class_name: 'TEST_B', active: true, created_at: '2026-12-21T06:00:00Z' },
+      'STAFFTEST-4M7P2': { code: 'STAFFTEST-4M7P2', class_name: 'STAFF_TEST', active: true, created_at: '2026-12-21T06:00:00Z' },
+      'TESTCLOSED-2H5N': { code: 'TESTCLOSED-2H5N', class_name: 'TEST', active: false, created_at: '2026-12-21T06:00:00Z' },
     },
     authListeners: [],
     lastConsentAt: null,
     progressRows: {},
     progressUpserts: [],
+    scoreRows: [],
     scoreInserts: [],
+    releasedCodes: [],
     failSync: Boolean(cfg.failSync),
   };
+
+  if (cfg.role === 'teacher') {
+    state.roster[0].claimed_by = 'uuid-student-test';
+    state.roster[0].claimed_at = '2026-12-21T08:00:00Z';
+    state.progressRows['uuid-student-test'] = {
+      user_id: 'uuid-student-test',
+      data: { version: 1, lessons: { w01: { worksheetPassed: true }, w02: { worksheetPassed: true } }, flashcards: {} },
+      updated_at: '2026-12-22T01:00:00Z',
+    };
+    state.scoreRows.push({
+      user_id: 'uuid-student-test',
+      week: 'w02',
+      kind: 'worksheet',
+      score: 9,
+      max_score: 10,
+      created_at: '2026-12-22T01:05:00Z',
+    });
+  }
 
   if (cfg.initialProgress) {
     var initUid = cfg.role === 'teacher' ? 'uuid-teacher-test' : 'uuid-student-test';
@@ -99,8 +131,10 @@ export async function mockSupabase(page, options = {}) {
     var builder = {
       select: function () { return builder; },
       eq: function (col, val) { filters.push([col, val]); return builder; },
+      order: function () { return builder; },
       update: function (obj) { mode = 'update'; payload = obj; return builder; },
       insert: function (obj) { mode = 'insert'; payload = obj; return builder; },
+      delete: function () { mode = 'delete'; return builder; },
       upsert: function (obj) { mode = 'upsert'; payload = obj; return builder; },
       single: async function () {
         if (table === 'profiles') {
@@ -155,7 +189,52 @@ export async function mockSupabase(page, options = {}) {
             return Promise.resolve({ data: null, error: { message: 'Insert failed' } }).then(resolve, reject);
           }
           state.scoreInserts.push(payload);
+          state.scoreRows.unshift(payload);
           return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
+        }
+        if (table === 'roster') {
+          if (mode === 'insert') {
+            if (state.roster.some(function (r) { return r.student_code === payload.student_code; })) {
+              return Promise.resolve({ data: null, error: { message: 'duplicate' } }).then(resolve, reject);
+            }
+            state.roster.push({ student_code: payload.student_code, full_name: payload.full_name, class_name: payload.class_name, role: payload.role || 'student', claimed_by: null, claimed_at: null });
+            return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
+          }
+          if (mode === 'update') {
+            var scUpd = filters.find(function (f) { return f[0] === 'student_code'; });
+            var rowUpd = state.roster.find(function (r) { return scUpd && r.student_code === scUpd[1]; });
+            if (rowUpd && payload) {
+              if (payload.full_name != null) rowUpd.full_name = payload.full_name;
+              if (payload.class_name != null) rowUpd.class_name = payload.class_name;
+            }
+            return Promise.resolve({ data: rowUpd || null, error: null }).then(resolve, reject);
+          }
+          if (mode === 'delete') {
+            var scDel = filters.find(function (f) { return f[0] === 'student_code'; });
+            state.roster = state.roster.filter(function (r) { return !(scDel && r.student_code === scDel[1]); });
+            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          }
+          return Promise.resolve({ data: state.roster.slice(), error: null }).then(resolve, reject);
+        }
+        if (table === 'class_codes') {
+          if (mode === 'insert') {
+            state.classCodes[payload.code] = { code: payload.code, class_name: payload.class_name, active: Boolean(payload.active), created_at: new Date().toISOString() };
+            return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
+          }
+          if (mode === 'update') {
+            var ccFilter = filters.find(function (f) { return f[0] === 'code'; });
+            if (ccFilter && state.classCodes[ccFilter[1]]) {
+              state.classCodes[ccFilter[1]].active = Boolean(payload.active);
+            }
+            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          }
+          return Promise.resolve({ data: Object.keys(state.classCodes).map(function (k) { return state.classCodes[k]; }), error: null }).then(resolve, reject);
+        }
+        if (table === 'progress') {
+          return Promise.resolve({ data: Object.keys(state.progressRows).map(function (k) { return state.progressRows[k]; }), error: null }).then(resolve, reject);
+        }
+        if (table === 'scores') {
+          return Promise.resolve({ data: state.scoreRows.slice(), error: null }).then(resolve, reject);
         }
         return Promise.resolve({ data: [], error: null }).then(resolve, reject);
       },
@@ -181,7 +260,7 @@ export async function mockSupabase(page, options = {}) {
             }
             if (email === 'ttest01@netlab.local' && password === 'TeacherPass123!') {
               state.session = { user: { id: 'uuid-teacher-test', email: email } };
-              state.roster[2].claimed_by = 'uuid-teacher-test';
+              state.roster[3].claimed_by = 'uuid-teacher-test';
               emit('SIGNED_IN');
               return { data: { session: state.session, user: state.session.user }, error: null };
             }
@@ -223,6 +302,21 @@ export async function mockSupabase(page, options = {}) {
           },
         },
         from: makeQuery,
+        rpc: async function (fn, args) {
+          if (fn === 'teacher_release_student') {
+            var target = String((args && args.p_student_code) || '').toLowerCase();
+            var row = state.roster.find(function (r) { return r.student_code.toLowerCase() === target && r.role === 'student'; });
+            if (row) {
+              var oldUid = row.claimed_by;
+              row.claimed_by = null;
+              row.claimed_at = null;
+              if (oldUid) delete state.progressRows[oldUid];
+              state.releasedCodes.push(row.student_code);
+            }
+            return { data: null, error: null };
+          }
+          return { data: null, error: { message: 'Unknown RPC' } };
+        },
       };
     },
   };
