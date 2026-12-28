@@ -5213,6 +5213,45 @@ body.app-auth-locked .footer-links {
   min-height: 48px;
 }
 
+.password-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-field-wrap .login-input {
+  padding-right: 48px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  color: var(--ink);
+  background-color: var(--surface-muted);
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .login-field-note {
   display: block;
   margin-top: 4px;
@@ -5506,8 +5545,30 @@ body.app-auth-locked .footer-links {
 
 .teacher-toolbar {
   display: grid;
-  grid-template-columns: minmax(140px, 180px) minmax(140px, 180px) minmax(200px, 1fr);
+  grid-template-columns: minmax(130px, 165px) minmax(130px, 165px) minmax(160px, 210px) minmax(180px, 1fr);
   gap: 10px;
+}
+
+.badge-warning {
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid #d97706;
+  color: #92400e;
+}
+
+[data-theme="dark"] .badge-warning {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.teacher-mismatch-badge {
+  margin-left: 6px;
+}
+
+@media (max-width: 900px) {
+  .teacher-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .teacher-inline-form {

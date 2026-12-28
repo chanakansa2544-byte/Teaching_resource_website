@@ -235,4 +235,34 @@ test.describe('v3.0.0 Phase 1 & 2: Auth Gate & RBAC', () => {
     await expect(page.getByTestId('signup-welcome')).toHaveCount(0);
     await expect(page.getByTestId('signin-form')).toBeVisible();
   });
+
+  test('9. Login password visibility toggles work and #/login placeholders exclude TEST0001 with 0 mobile overflow', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: false });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${baseUrl}/index.html#/login`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.locator('#signin-student-code')).not.toHaveAttribute('placeholder', /TEST0001/);
+    const signinPw = page.locator('#signin-password');
+    const toggleSignin = page.getByTestId('toggle-signin-password');
+    await expect(signinPw).toHaveAttribute('type', 'password');
+    await expect(toggleSignin).toHaveAttribute('aria-pressed', 'false');
+    await toggleSignin.click();
+    await expect(signinPw).toHaveAttribute('type', 'text');
+    await expect(toggleSignin).toHaveAttribute('aria-pressed', 'true');
+    await toggleSignin.click();
+    await expect(signinPw).toHaveAttribute('type', 'password');
+
+    await page.getByTestId('tab-signup').click();
+    await expect(page.locator('#signup-student-code')).not.toHaveAttribute('placeholder', /TEST0001/);
+    await page.getByTestId('toggle-signup-password').click();
+    await expect(page.locator('#signup-password')).toHaveAttribute('type', 'text');
+    await page.getByTestId('toggle-signup-confirm-password').click();
+    await expect(page.locator('#signup-confirm-password')).toHaveAttribute('type', 'text');
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `Login toggle overflow in ${theme} mode`).toBeLessThanOrEqual(0);
+    }
+  });
 });

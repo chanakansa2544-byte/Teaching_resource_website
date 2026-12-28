@@ -295,4 +295,39 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
       expect(overflow, `Teacher #/progress overflow in ${theme} mode`).toBeLessThanOrEqual(0);
     }
   });
+
+  test('11. Teacher #/home hides student counter, and #/teacher supports sorting, copy-code, datalist & room typo warning', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+
+    // Teacher #/home hero shows teacher badge and CTAs instead of 0 / 17 student counter
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('home-teacher-badge')).toBeVisible();
+    await expect(page.getByTestId('teacher-dashboard-cta')).toBeVisible();
+    await expect(page.getByTestId('teacher-progress-cta')).toBeVisible();
+    await expect(page.getByTestId('home-progress-summary')).toHaveCount(0);
+
+    // #/teacher sorting, datalist, copy-code, and mismatch guard
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+
+    await page.getByTestId('teacher-sort-by').selectOption('unclaimed_first');
+    const firstUnclaimedCode = await page.locator('#teacher-roster-tbody tr').first().getAttribute('data-student-row');
+    expect(['TEST0002', 'TEST0003']).toContain(firstUnclaimedCode);
+
+    await page.getByTestId('teacher-sort-by').selectOption('weeks_desc');
+    const firstProgressCode = await page.locator('#teacher-roster-tbody tr').first().getAttribute('data-student-row');
+    expect(firstProgressCode).toBe('TEST0001');
+
+    const datalistVals = await page.locator('#teacher-roster-classes option').evaluateAll((opts) => opts.map((o) => o.value));
+    expect(datalistVals).toContain('TEST');
+    expect(datalistVals).toContain('TEST_B');
+
+    await page.locator('[data-class-code-row="TEST-9K2M4"] [data-action="copy-code"]').click();
+    await expect(page.getByTestId('teacher-notice')).toContainText('TEST-9K2M4');
+
+    await page.locator('#gen-class-name').fill('NO-SUCH-ROOM');
+    await page.getByTestId('teacher-gen-code-btn').click();
+    await expect(page.getByTestId('teacher-notice')).toContainText('คำเตือน');
+    await expect(page.getByTestId('class-code-mismatch')).toBeVisible();
+  });
 });

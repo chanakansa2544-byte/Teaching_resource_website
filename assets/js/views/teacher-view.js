@@ -180,6 +180,7 @@
       latestScoreByUser: Object.create(null),
       filterClass: 'all',
       filterStatus: 'all', // 'all' | 'claimed' | 'unclaimed'
+      sortBy: 'code_asc',
       searchQuery: '',
       draftAdd: { code: '', name: '', className: '' },
       draftGenClass: '',
@@ -203,9 +204,15 @@
       return Object.keys(map).sort();
     }
 
+    function getWeeksDoneForRow(r) {
+      if (!r || !r.claimed_by) return -1;
+      var progRow = state.progressByUser[r.claimed_by];
+      return progRow ? countCompletedWeeks(progRow.data) : 0;
+    }
+
     function getFilteredStudents() {
       var q = state.searchQuery.trim().toLowerCase();
-      return state.roster.filter(function (r) {
+      var list = state.roster.filter(function (r) {
         if (r.role !== 'student') return false;
         if (state.filterClass !== 'all' && r.class_name !== state.filterClass) return false;
         var isClaimed = Boolean(r.claimed_by);
@@ -218,6 +225,27 @@
         }
         return true;
       });
+      var sortBy = state.sortBy || 'code_asc';
+      list.sort(function (a, b) {
+        if (sortBy === 'weeks_desc') {
+          var diffDesc = getWeeksDoneForRow(b) - getWeeksDoneForRow(a);
+          if (diffDesc !== 0) return diffDesc;
+        } else if (sortBy === 'weeks_asc') {
+          var diffAsc = getWeeksDoneForRow(a) - getWeeksDoneForRow(b);
+          if (diffAsc !== 0) return diffAsc;
+        } else if (sortBy === 'unclaimed_first') {
+          var ac = a.claimed_by ? 1 : 0;
+          var bc = b.claimed_by ? 1 : 0;
+          if (ac !== bc) return ac - bc;
+        } else if (sortBy === 'name_asc') {
+          var nmCmp = String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th');
+          if (nmCmp !== 0) return nmCmp;
+        }
+        var clsCmp = String(a.class_name || '').localeCompare(String(b.class_name || ''));
+        if (clsCmp !== 0) return clsCmp;
+        return String(a.student_code || '').localeCompare(String(b.student_code || ''));
+      });
+      return list;
     }
 
     function computeClassStats() {
@@ -520,22 +548,45 @@
           return '<option value="' + esc(c) + '"' + (state.filterClass === c ? ' selected' : '') + '>' + esc(c) + '</option>';
         }).join('');
 
+      var rosterClassMap = Object.create(null);
+      var studentClassMap = Object.create(null);
+      for (var rcIdx = 0; rcIdx < state.roster.length; rcIdx++) {
+        var rItem = state.roster[rcIdx];
+        if (rItem && rItem.class_name) {
+          rosterClassMap[rItem.class_name] = true;
+          if (rItem.role === 'student') {
+            studentClassMap[rItem.class_name] = true;
+          }
+        }
+      }
+      var studentClasses = Object.keys(studentClassMap).sort();
+      var datalistOptionsHtml = studentClasses.map(function (c) {
+        return '<option value="' + esc(c) + '"></option>';
+      }).join('');
+
       var tableRowsHtml = buildRosterRowsHtml(filtered);
 
       var classCodeRowsHtml = state.classCodes.length === 0
         ? '<tr><td colspan="4" class="teacher-empty-cell">ยังไม่มีรหัสห้องในระบบ</td></tr>'
         : state.classCodes.map(function (cc) {
             var isActive = Boolean(cc.active);
+            var hasRosterMatch = Boolean(cc.class_name && rosterClassMap[cc.class_name]);
             return (
               '<tr data-class-code-row="' + esc(cc.code) + '">' +
               '  <td><code>' + esc(cc.code) + '</code></td>' +
-              '  <td>' + esc(cc.class_name) + '</td>' +
+              '  <td>' +
+              esc(cc.class_name) +
+              (!hasRosterMatch
+                ? ' <span class="badge badge-warning teacher-mismatch-badge" data-testid="class-code-mismatch">ไม่พบห้องนี้ในรายชื่อ</span>'
+                : '') +
+              '  </td>' +
               '  <td>' +
               (isActive
                 ? '<span class="badge badge-success">เปิดรับสมัคร</span>'
                 : '<span class="badge badge-planned">ปิดแล้ว</span>') +
               '  </td>' +
               '  <td class="teacher-row-actions">' +
+              '    <button type="button" class="btn btn-ghost btn-sm" data-action="copy-code" data-code="' + esc(cc.code) + '">' + icon('copy', 'nl-icon-sm') + '<span>คัดลอก</span></button>' +
               '    <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-code" data-code="' + esc(cc.code) + '" data-active="' + (isActive ? '1' : '0') + '">' +
               (isActive ? 'ปิดรหัส' : 'เปิดรหัส') +
               '    </button>' +
@@ -587,6 +638,13 @@
             '        <option value="claimed"' + (state.filterStatus === 'claimed' ? ' selected' : '') + '>สมัครแล้ว</option>' +
             '        <option value="unclaimed"' + (state.filterStatus === 'unclaimed' ? ' selected' : '') + '>ยังไม่สมัคร</option>' +
             '      </select>' +
+            '      <select class="form-input" id="teacher-sort-by" data-testid="teacher-sort-by" aria-label="เรียงลำดับรายชื่อ">' +
+            '        <option value="code_asc"' + (state.sortBy === 'code_asc' ? ' selected' : '') + '>เรียงตามห้องและรหัส</option>' +
+            '        <option value="weeks_desc"' + (state.sortBy === 'weeks_desc' ? ' selected' : '') + '>ความคืบหน้า: มาก → น้อย</option>' +
+            '        <option value="weeks_asc"' + (state.sortBy === 'weeks_asc' ? ' selected' : '') + '>ความคืบหน้า: น้อย → มาก</option>' +
+            '        <option value="unclaimed_first"' + (state.sortBy === 'unclaimed_first' ? ' selected' : '') + '>ยังไม่สมัครขึ้นก่อน</option>' +
+            '        <option value="name_asc"' + (state.sortBy === 'name_asc' ? ' selected' : '') + '>เรียงตามชื่อ-สกุล</option>' +
+            '      </select>' +
             '      <input type="search" class="form-input" id="teacher-search-input" data-testid="teacher-search-input" placeholder="ค้นหารหัสหรือชื่อ-สกุล..." aria-label="ค้นหารหัสหรือชื่อนักเรียน" value="' + esc(state.searchQuery) + '" />' +
             '    </div>' +
             '    <div class="teacher-table-wrap">' +
@@ -609,17 +667,18 @@
             '  </section>' +
             '  <section class="card teacher-shell">' +
             '    <h2 class="teacher-section-title">เพิ่มรายชื่อนักเรียน (ย้ายเข้า / ตกหล่น)</h2>' +
+            '    <datalist id="teacher-roster-classes">' + datalistOptionsHtml + '</datalist>' +
             '    <form id="teacher-add-roster-form" data-testid="teacher-add-roster-form" class="teacher-inline-form">' +
             '      <input class="form-input" id="add-student-code" maxlength="20" placeholder="รหัสนักเรียน (3-20 ตัว)" value="' + esc(state.draftAdd.code) + '" required />' +
             '      <input class="form-input" id="add-full-name" maxlength="120" placeholder="ชื่อ-สกุล (มีคำนำหน้า)" value="' + esc(state.draftAdd.name) + '" required />' +
-            '      <input class="form-input" id="add-class-name" maxlength="32" placeholder="ห้อง เช่น IT.1101" value="' + esc(state.draftAdd.className) + '" required />' +
+            '      <input class="form-input" id="add-class-name" list="teacher-roster-classes" maxlength="32" placeholder="ห้อง เช่น IT.1101" value="' + esc(state.draftAdd.className) + '" required />' +
             '      <button type="submit" class="btn btn-primary" data-testid="teacher-add-roster-btn"' + (state.busy ? ' disabled' : '') + '>เพิ่มรายชื่อ</button>' +
             '    </form>' +
             '  </section>' +
             '  <section class="card teacher-shell">' +
             '    <h2 class="teacher-section-title">จัดการรหัสห้องเรียน (class_codes)</h2>' +
             '    <form id="teacher-gen-code-form" data-testid="teacher-gen-code-form" class="teacher-inline-form">' +
-            '      <input class="form-input" id="gen-class-name" maxlength="32" placeholder="ชื่อห้อง เช่น IT.1101 หรือ TEST" value="' + esc(state.draftGenClass) + '" required />' +
+            '      <input class="form-input" id="gen-class-name" list="teacher-roster-classes" maxlength="32" placeholder="เลือกหรือพิมพ์ชื่อห้อง เช่น IT.1101" value="' + esc(state.draftGenClass) + '" required />' +
             '      <button type="submit" class="btn btn-primary" data-testid="teacher-gen-code-btn"' + (state.busy ? ' disabled' : '') + '>สร้างรหัสสุ่มใหม่</button>' +
             '    </form>' +
             '    <div class="teacher-table-wrap">' +
@@ -763,6 +822,36 @@
           }
           return;
         }
+        if (action === 'copy-code') {
+          var copied = false;
+          if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === 'function') {
+            try {
+              await global.navigator.clipboard.writeText(String(code || ''));
+              copied = true;
+            } catch (e) {
+              copied = false;
+            }
+          }
+          if (!copied) {
+            var ta = document.createElement('textarea');
+            ta.value = String(code || '');
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              copied = document.execCommand('copy');
+            } catch (e) {
+              copied = false;
+            }
+            document.body.removeChild(ta);
+          }
+          if (signal && signal.aborted) return;
+          flashNotice(copied ? 'คัดลอกรหัสห้อง ' + code + ' เรียบร้อยแล้ว' : 'รหัสห้องคือ ' + code + ' (กรุณาคัดลอกด้วยตนเอง)');
+          render();
+          return;
+        }
         if (action === 'toggle-code') {
           if (state.busy) return;
           var currentlyActive = actionBtn.getAttribute('data-active') === '1';
@@ -862,6 +951,9 @@
         render();
       } else if (target.id === 'teacher-filter-status') {
         state.filterStatus = target.value || 'all';
+        render();
+      } else if (target.id === 'teacher-sort-by') {
+        state.sortBy = target.value || 'code_asc';
         render();
       }
     }, listenerOpts);
@@ -1041,8 +1133,12 @@
           });
           if (signal && signal.aborted) return;
           if (codeRes && codeRes.error) throw new Error('สร้างรหัสห้องไม่สำเร็จ กรุณาลองใหม่');
+          var hasRosterRoom = state.roster.some(function (r) { return r && r.class_name === className; });
+          var warnSuffix = hasRosterRoom
+            ? ''
+            : ' (คำเตือน: ยังไม่พบห้อง "' + className + '" ในตารางรายชื่อ กรุณาตรวจสอบตัวสะกดให้ตรงกัน)';
           state.draftGenClass = '';
-          flashNotice('สร้างรหัสห้องใหม่ ' + newCode + ' สำหรับห้อง ' + className + ' เรียบร้อยแล้ว');
+          flashNotice('สร้างรหัสห้องใหม่ ' + newCode + ' สำหรับห้อง ' + className + ' เรียบร้อยแล้ว' + warnSuffix);
           state.busy = false;
           await loadDashboardData(false);
         } catch (err) {

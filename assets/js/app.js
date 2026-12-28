@@ -567,6 +567,11 @@
       })
       .join('');
 
+    var isTeacher = Boolean(
+      NetLab.auth &&
+      typeof NetLab.auth.isTeacher === 'function' &&
+      NetLab.auth.isTeacher()
+    );
     var courseSummary = NetLab.progress && typeof NetLab.progress.getCourseSummary === 'function'
       ? NetLab.progress.getCourseSummary()
       : { completedWeeks: 0, totalWeeks: 17, pct: 0 };
@@ -576,6 +581,28 @@
     var startMode = lastLesson ? lastActivity.mode : 'slides';
     var startLabel = lastLesson ? 'เรียนต่อ ' + lastLesson.weekLabel : 'เริ่มเรียน ' + firstLiveLabel;
 
+    var heroThirdBadgeHtml = isTeacher
+      ? '<span class="badge badge-accent" data-testid="home-teacher-badge">' + icon('users', 'nl-icon-sm') + '<span>โหมดผู้สอน (สิทธิ์ครู)</span></span>'
+      : '<span class="badge badge-accent" data-testid="home-progress-summary">' + icon('award', 'nl-icon-sm') + '<span>ความคืบหน้าของคุณ: ' + courseSummary.completedWeeks + ' / ' + courseSummary.totalWeeks + ' สัปดาห์</span></span>';
+
+    var heroCtaHtml = isTeacher
+      ? '<a href="#/teacher" class="btn btn-primary hero-primary-cta" data-testid="teacher-dashboard-cta">' +
+        icon('users', 'nl-icon-sm') + '<span>แดชบอร์ดครูผู้สอน</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
+        '<a href="#/progress" class="btn btn-secondary" data-testid="teacher-progress-cta">' +
+        icon('award', 'nl-icon-sm') + '<span>ความก้าวหน้านักเรียน</span></a>' +
+        '<a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-ghost" data-testid="continue-learning">' +
+        icon('book', 'nl-icon-sm') + '<span>เปิดสื่อการสอน</span></a>'
+      : '<a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-primary hero-primary-cta" data-testid="continue-learning">' +
+        icon('book', 'nl-icon-sm') + '<span>' + esc(startLabel) + '</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
+        '<a href="#/glossary" class="btn btn-secondary">' +
+        icon('book', 'nl-icon-sm') + '<span>คลังคำศัพท์ &amp; Flashcards</span></a>' +
+        '<a href="#/progress" class="btn btn-ghost">' +
+        icon('award', 'nl-icon-sm') + '<span>ความก้าวหน้าของฉัน</span></a>';
+
+    var heroNoticeText = isTeacher
+      ? 'คุณกำลังใช้งานในสิทธิ์ครูผู้สอน — จัดการรายชื่อ รหัสห้อง และติดตามความก้าวหน้านักเรียนทั้ง 17 สัปดาห์ได้ที่แดชบอร์ดครู'
+      : 'บันทึกความก้าวหน้าและคะแนนใบงานผูกกับบัญชีของคุณ (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)';
+
     container.innerHTML =
       '<div class="container" id="home-root">' +
       '  <section class="hero hero-guided" aria-labelledby="hero-heading">' +
@@ -584,23 +611,18 @@
       '        <div class="hero-badge-row">' +
       '          <span class="badge badge-primary">' + icon('compass', 'nl-icon-sm') + '<span>' + esc(meta.code) + ' • ' + esc(meta.level) + '</span></span>' +
       '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งาน ' + highlights.length + ' บทเรียนแล้ว • ซิงก์ความก้าวหน้าอัตโนมัติ</span></span>' +
-      '          <span class="badge badge-accent" data-testid="home-progress-summary">' + icon('award', 'nl-icon-sm') + '<span>ความคืบหน้าของคุณ: ' + courseSummary.completedWeeks + ' / ' + courseSummary.totalWeeks + ' สัปดาห์</span></span>' +
+      heroThirdBadgeHtml +
       '        </div>' +
       '        <h1 id="hero-heading" class="hero-heading">ห้องเรียนเครือข่ายคอมพิวเตอร์</h1>' +
       '        <p class="hero-lead">' +
       '          เรียนจากสไลด์ อ่านเนื้อหา ทำใบงาน และทดลองแล็บตามหัวข้อประจำสัปดาห์' +
       '        </p>' +
       '        <div class="hero-cta-row">' +
-      '          <a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-primary hero-primary-cta" data-testid="continue-learning">' +
-      icon('book', 'nl-icon-sm') + '<span>' + esc(startLabel) + '</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
-      '          <a href="#/glossary" class="btn btn-secondary">' +
-      icon('book', 'nl-icon-sm') + '<span>คลังคำศัพท์ &amp; Flashcards</span></a>' +
-      '          <a href="#/progress" class="btn btn-ghost">' +
-      icon('award', 'nl-icon-sm') + '<span>ความก้าวหน้าของฉัน</span></a>' +
+      heroCtaHtml +
       '        </div>' +
       '        <div class="local-notice-banner" data-testid="home-local-notice">' +
       icon('info', 'nl-icon-sm') +
-      '          <span>บันทึกความก้าวหน้าและคะแนนใบงานผูกกับบัญชีของคุณ (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)</span>' +
+      '          <span>' + esc(heroNoticeText) + '</span>' +
       '        </div>' +
       '      </div>' +
       '      <details class="quick-steps-card"' + (global.matchMedia('(min-width: 769px)').matches ? ' open' : '') + '>' +

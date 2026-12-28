@@ -92,11 +92,14 @@
       '    <form id="panel-signin" class="login-form" role="tabpanel" aria-labelledby="tab-signin" data-testid="signin-form" novalidate>' +
       '      <div class="form-group">' +
       '        <label class="form-label" for="signin-student-code">รหัสนักเรียน</label>' +
-      '        <input class="form-input login-input" id="signin-student-code" name="student_code" type="text" inputmode="text" autocomplete="username" placeholder="เช่น TEST0001 หรือรหัสนักศึกษา 11 หลัก" required />' +
+      '        <input class="form-input login-input" id="signin-student-code" name="student_code" type="text" inputmode="text" autocomplete="username" placeholder="เช่น 68012345678 (รหัสนักศึกษา)" required />' +
       '      </div>' +
       '      <div class="form-group">' +
       '        <label class="form-label" for="signin-password">รหัสผ่าน</label>' +
-      '        <input class="form-input login-input" id="signin-password" name="password" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" required />' +
+      '        <div class="password-field-wrap">' +
+      '          <input class="form-input login-input" id="signin-password" name="password" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" required />' +
+      '          <button type="button" class="password-toggle-btn" data-toggle-password="signin-password" data-testid="toggle-signin-password" aria-label="แสดงรหัสผ่าน" aria-pressed="false">' + icon('eye', 'nl-icon-sm') + '</button>' +
+      '        </div>' +
       '      </div>' +
       '      <button type="submit" class="btn btn-primary login-submit-btn" id="signin-submit-btn" data-testid="signin-submit-btn">เข้าสู่ระบบ</button>' +
       '      <p class="login-hint">ลืมรหัสผ่าน? กรุณาแจ้งครูผู้สอนในคาบเรียนเพื่อช่วยรีเซ็ตให้</p>' +
@@ -108,16 +111,22 @@
       '      </div>' +
       '      <div class="form-group">' +
       '        <label class="form-label" for="signup-student-code">รหัสนักเรียน</label>' +
-      '        <input class="form-input login-input" id="signup-student-code" name="student_code" type="text" inputmode="text" autocomplete="username" placeholder="เช่น TEST0001 หรือรหัสนักศึกษา 11 หลัก" required />' +
+      '        <input class="form-input login-input" id="signup-student-code" name="student_code" type="text" inputmode="text" autocomplete="username" placeholder="เช่น 68012345678 (รหัสนักศึกษา)" required />' +
       '        <span class="login-field-note">ชื่อ-สกุลและห้องเรียนจะดึงจากรายชื่อที่ครูนำเข้าโดยอัตโนมัติ (ไม่ต้องพิมพ์ชื่อเอง)</span>' +
       '      </div>' +
       '      <div class="form-group">' +
       '        <label class="form-label" for="signup-password">ตั้งรหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label>' +
-      '        <input class="form-input login-input" id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="อย่างน้อย 8 ตัวอักษร" required />' +
+      '        <div class="password-field-wrap">' +
+      '          <input class="form-input login-input" id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="อย่างน้อย 8 ตัวอักษร" required />' +
+      '          <button type="button" class="password-toggle-btn" data-toggle-password="signup-password" data-testid="toggle-signup-password" aria-label="แสดงรหัสผ่าน" aria-pressed="false">' + icon('eye', 'nl-icon-sm') + '</button>' +
+      '        </div>' +
       '      </div>' +
       '      <div class="form-group">' +
       '        <label class="form-label" for="signup-confirm-password">ยืนยันรหัสผ่าน</label>' +
-      '        <input class="form-input login-input" id="signup-confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" placeholder="กรอกรหัสผ่านเดิมอีกครั้ง" required />' +
+      '        <div class="password-field-wrap">' +
+      '          <input class="form-input login-input" id="signup-confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" placeholder="กรอกรหัสผ่านเดิมอีกครั้ง" required />' +
+      '          <button type="button" class="password-toggle-btn" data-toggle-password="signup-confirm-password" data-testid="toggle-signup-confirm-password" aria-label="แสดงรหัสผ่าน" aria-pressed="false">' + icon('eye', 'nl-icon-sm') + '</button>' +
+      '        </div>' +
       '      </div>' +
       '      <label class="login-consent" for="signup-consent">' +
       '        <input type="checkbox" id="signup-consent" name="consent" data-testid="signup-consent" />' +
@@ -162,6 +171,19 @@
 
     tabSignin.addEventListener('click', function () { switchTab('signin'); }, listenerOpts);
     tabSignup.addEventListener('click', function () { switchTab('signup'); }, listenerOpts);
+
+    container.addEventListener('click', function (evt) {
+      var toggleBtn = evt.target && evt.target.closest ? evt.target.closest('[data-toggle-password]') : null;
+      if (!toggleBtn) return;
+      var targetId = toggleBtn.getAttribute('data-toggle-password');
+      var input = targetId ? container.querySelector('#' + targetId) : null;
+      if (!input) return;
+      var showNow = input.type === 'password';
+      input.type = showNow ? 'text' : 'password';
+      toggleBtn.setAttribute('aria-pressed', showNow ? 'true' : 'false');
+      toggleBtn.setAttribute('aria-label', showNow ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+      toggleBtn.innerHTML = icon(showNow ? 'eye-off' : 'eye', 'nl-icon-sm');
+    }, listenerOpts);
 
     panelSignin.addEventListener('submit', async function (evt) {
       evt.preventDefault();
