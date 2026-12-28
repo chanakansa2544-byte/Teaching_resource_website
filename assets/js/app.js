@@ -471,11 +471,23 @@
           if (!unitCards.length) return '';
           var cardsHtml = unitCards
             .map(function (item) {
-              var isComplete = NetLab.progress && typeof NetLab.progress.isLessonComplete === 'function'
-                ? NetLab.progress.isLessonComplete(item.id)
-                : false;
-              var progressBadgeHtml = isComplete
-                ? '<span class="badge badge-demo progress-badge is-complete" data-testid="progress-badge-' + esc(item.id) + '">' + icon('check-circle', 'nl-icon-sm') + '<span>✓ เรียนแล้ว</span></span>'
+              var status = NetLab.progress && typeof NetLab.progress.getLessonStatus === 'function'
+                ? NetLab.progress.getLessonStatus(item.id)
+                : 'not-started';
+              var sum = NetLab.progress && typeof NetLab.progress.getUnitChecklistSummary === 'function'
+                ? NetLab.progress.getUnitChecklistSummary(item.id)
+                : { done: 0, total: 0, pct: 0 };
+              var pct = status === 'complete'
+                ? 100
+                : (sum.total ? Math.round((sum.done / sum.total) * 100) : 0);
+              var statusCls = status === 'complete'
+                ? 'is-done'
+                : status === 'in-progress' ? 'is-doing' : 'is-new';
+              var statusTxt = status === 'complete'
+                ? '✓ เรียนแล้ว'
+                : status === 'in-progress' ? 'กำลังเรียน ' + pct + '%' : 'ยังไม่เริ่ม';
+              var badgeAttr = status === 'complete'
+                ? ' data-testid="progress-badge-' + esc(item.id) + '"'
                 : '';
               return (
                 '<article class="lesson-card unit-accent-u' + esc(u.id) + '" data-testid="lesson-card-' + esc(item.id) + '">' +
@@ -484,25 +496,21 @@
                 '      <span class="lesson-week-icon">' + icon(item.icon, 'nl-icon') + '</span>' +
                 '      <span class="lesson-week-text">' + esc(item.shortWeek || item.weekLabel) + '</span>' +
                 '    </div>' +
-                '    <div class="lesson-head-right">' +
-                progressBadgeHtml +
-                '      <span class="lesson-unit-meta">' + esc(item.weekLabel) + '</span>' +
-                '    </div>' +
+                '    <span class="lesson-status ' + statusCls + '"' + badgeAttr + '>' + esc(statusTxt) + '</span>' +
                 '  </div>' +
                 '  <div class="lesson-card-body">' +
-                '    <h3 class="lesson-card-title">' + esc(item.title) + '</h3>' +
+                '    <h3 class="lesson-card-title"><a class="lesson-stretch" href="#/unit/' + esc(item.id) + '/slides">' + esc(item.title) + '</a></h3>' +
                 '    <p class="lesson-card-desc">' + esc(item.desc) + '</p>' +
                 '  </div>' +
+                '  <div class="lesson-progress" aria-hidden="true"><span style="width: ' + pct + '%"></span></div>' +
                 '  <div class="lesson-card-footer">' +
-                '    <a href="#/unit/' + esc(item.id) + '/slides" class="btn btn-primary lesson-main-cta">' +
-                icon('slides', 'nl-icon-sm') + '<span>เริ่มบทเรียน</span>' + icon('arrow-right', 'nl-icon-sm') +
-                '    </a>' +
-                '    <div class="lesson-sub-links">' +
-                '      <a href="#/unit/' + esc(item.id) + '/lab" class="lesson-sub-link">' +
-                icon('flask', 'nl-icon-sm') + '<span>เปิดแล็บ</span></a>' +
-                '      <a href="#/unit/' + esc(item.id) + '/study" class="lesson-sub-link">' +
-                icon('book', 'nl-icon-sm') + '<span>ใบเนื้อหา / ใบงาน</span></a>' +
-                '    </div>' +
+                '    <span class="lesson-progress-text">' + pct + '% • ' + sum.done + '/' + sum.total + ' ขั้นตอน</span>' +
+                '    <span class="lesson-go">' + (status === 'not-started' ? 'เริ่มเรียน' : 'เรียนต่อ') + ' →</span>' +
+                '  </div>' +
+                '  <div class="lesson-quick">' +
+                '    <a href="#/unit/' + esc(item.id) + '/slides" class="lesson-sub-link">สไลด์</a>' +
+                '    <a href="#/unit/' + esc(item.id) + '/study" class="lesson-sub-link">ใบงาน</a>' +
+                '    <a href="#/unit/' + esc(item.id) + '/lab" class="lesson-sub-link">แล็บ</a>' +
                 '  </div>' +
                 '</article>'
               );

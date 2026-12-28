@@ -600,7 +600,7 @@
         '  <section class="card teacher-shell">' +
         '    <div class="teacher-shell-head">' +
         '      <div>' +
-        '        <span class="badge badge-primary">สิทธิ์ผู้สอน (role: teacher)</span>' +
+        '        <span class="badge badge-primary">มุมมองครูผู้สอน</span>' +
         '        <h1 class="section-title" style="margin-top: 8px;">แดชบอร์ดครูผู้สอน</h1>' +
         '        <p style="color: var(--ink-muted); margin-top: 4px;">' +
         '          ลงชื่อเข้าใช้โดย <strong>' + esc(teacherName) + '</strong> (รหัส ' + esc(teacherCode) + ') — สมัครแล้วรวม <strong>' + totalClaimed + ' / ' + totalStudents + '</strong> คน' +
@@ -666,19 +666,31 @@
             '    </div>' +
             '  </section>' +
             '  <section class="card teacher-shell">' +
-            '    <h2 class="teacher-section-title">เพิ่มรายชื่อนักเรียน (ย้ายเข้า / ตกหล่น)</h2>' +
+            '    <h2 class="teacher-section-title">เพิ่มรายชื่อนักเรียน (ย้ายเข้า–ย้ายออก / นักเรียนตกหล่น)</h2>' +
             '    <datalist id="teacher-roster-classes">' + datalistOptionsHtml + '</datalist>' +
             '    <form id="teacher-add-roster-form" data-testid="teacher-add-roster-form" class="teacher-inline-form">' +
-            '      <input class="form-input" id="add-student-code" maxlength="20" placeholder="รหัสนักเรียน (3-20 ตัว)" value="' + esc(state.draftAdd.code) + '" required />' +
-            '      <input class="form-input" id="add-full-name" maxlength="120" placeholder="ชื่อ-สกุล (มีคำนำหน้า)" value="' + esc(state.draftAdd.name) + '" required />' +
-            '      <input class="form-input" id="add-class-name" list="teacher-roster-classes" maxlength="32" placeholder="ห้อง เช่น IT.1101" value="' + esc(state.draftAdd.className) + '" required />' +
+            '      <div class="teacher-field">' +
+            '        <label class="form-label" for="add-student-code">รหัสนักเรียน</label>' +
+            '        <input class="form-input" id="add-student-code" maxlength="20" placeholder="เช่น 68012345678 (3-20 ตัว)" value="' + esc(state.draftAdd.code) + '" required />' +
+            '      </div>' +
+            '      <div class="teacher-field teacher-field-wide">' +
+            '        <label class="form-label" for="add-full-name">ชื่อ-สกุล</label>' +
+            '        <input class="form-input" id="add-full-name" maxlength="120" placeholder="ชื่อ-สกุล (มีคำนำหน้า)" value="' + esc(state.draftAdd.name) + '" required />' +
+            '      </div>' +
+            '      <div class="teacher-field">' +
+            '        <label class="form-label" for="add-class-name">ห้องเรียน</label>' +
+            '        <input class="form-input" id="add-class-name" list="teacher-roster-classes" maxlength="32" placeholder="เช่น IT.1101" value="' + esc(state.draftAdd.className) + '" required />' +
+            '      </div>' +
             '      <button type="submit" class="btn btn-primary" data-testid="teacher-add-roster-btn"' + (state.busy ? ' disabled' : '') + '>เพิ่มรายชื่อ</button>' +
             '    </form>' +
             '  </section>' +
             '  <section class="card teacher-shell">' +
-            '    <h2 class="teacher-section-title">จัดการรหัสห้องเรียน (class_codes)</h2>' +
+            '    <h2 class="teacher-section-title">รหัสห้องเรียนสำหรับสมัครสมาชิก</h2>' +
             '    <form id="teacher-gen-code-form" data-testid="teacher-gen-code-form" class="teacher-inline-form">' +
-            '      <input class="form-input" id="gen-class-name" list="teacher-roster-classes" maxlength="32" placeholder="เลือกหรือพิมพ์ชื่อห้อง เช่น IT.1101" value="' + esc(state.draftGenClass) + '" required />' +
+            '      <div class="teacher-field teacher-field-wide">' +
+            '        <label class="form-label" for="gen-class-name">ชื่อห้องเรียน</label>' +
+            '        <input class="form-input" id="gen-class-name" list="teacher-roster-classes" maxlength="32" placeholder="เลือกหรือพิมพ์ชื่อห้อง เช่น IT.1101" value="' + esc(state.draftGenClass) + '" required />' +
+            '      </div>' +
             '      <button type="submit" class="btn btn-primary" data-testid="teacher-gen-code-btn"' + (state.busy ? ' disabled' : '') + '>สร้างรหัสสุ่มใหม่</button>' +
             '    </form>' +
             '    <div class="teacher-table-wrap">' +

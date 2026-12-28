@@ -58,6 +58,16 @@
       '.w01-node-name { font-size: 0.92rem; font-weight: 700; color: var(--ink); }',
       '.w01-select { min-height: 40px; width: 100%; min-width: 0; padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 0.85rem; font-weight: 600; }',
       '.w01-select:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }',
+      '.w01-match-pool { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 12px; border-radius: var(--radius-lg); border: 1px dashed var(--border-strong); background: var(--surface-muted); }',
+      '.w01-match-chip { min-height: 42px; padding: 8px 14px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 0.86rem; font-weight: 600; cursor: pointer; text-align: left; transition: border-color 150ms, background 150ms, opacity 150ms, transform 150ms; }',
+      '.w01-match-chip:hover:not(:disabled) { border-color: var(--primary); transform: translateY(-1px); }',
+      '.w01-match-chip[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); box-shadow: 0 0 0 2px var(--focus-ring); }',
+      '.w01-match-chip:disabled { opacity: 0.42; cursor: default; text-decoration: line-through; }',
+      '.w01-match-drop { min-height: 46px; width: 100%; padding: 8px 10px; border-radius: var(--radius-md); border: 1px dashed var(--border-strong); background: var(--surface); color: var(--ink-subtle); font-family: var(--font-sans); font-size: 0.84rem; font-weight: 600; cursor: pointer; text-align: left; overflow-wrap: anywhere; transition: border-color 150ms, background 150ms; }',
+      '.w01-match-drop.is-filled { border-style: solid; border-color: var(--primary); color: var(--ink); }',
+      '.w01-match-drop.is-target { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); }',
+      '.w01-match-drop:focus-visible, .w01-match-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }',
+      '.w01-slot-fb { margin: 4px 0 0; font-size: 0.78rem; line-height: 1.45; color: var(--ink-muted); overflow-wrap: anywhere; }',
       '.w01-feedback { margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface-muted); color: var(--ink); font-size: 0.9rem; line-height: 1.6; }',
       '.w01-feedback.ok { background: var(--success-soft); border-color: var(--success); color: var(--success-ink); }',
       '.w01-feedback.err { background: var(--danger-soft); border-color: var(--danger); color: var(--danger-ink); }',
@@ -166,11 +176,11 @@
   ];
 
   var COMP_META = [
-    { key: 'sender', tag: '01 • SENDER', name: 'ผู้ส่ง (Sender)' },
-    { key: 'message', tag: '02 • MESSAGE', name: 'ข่าวสาร (Message)' },
-    { key: 'medium', tag: '03 • MEDIUM', name: 'สื่อกลาง (Medium)' },
-    { key: 'receiver', tag: '04 • RECEIVER', name: 'ผู้รับ (Receiver)' },
-    { key: 'protocol', tag: '05 • PROTOCOL', name: 'โพรโทคอล (Protocol)' }
+    { key: 'sender', tag: '01 • SENDER', name: 'ผู้ส่ง (Sender)', why: 'ต้นทางที่สร้างและส่งข้อมูลเข้าสู่ระบบ' },
+    { key: 'message', tag: '02 • MESSAGE', name: 'ข่าวสาร (Message)', why: 'ข้อมูล/ไฟล์/แพ็กเก็ตที่ถูกส่งระหว่างอุปกรณ์' },
+    { key: 'medium', tag: '03 • MEDIUM', name: 'สื่อกลาง (Medium)', why: 'สายสัญญาณหรือคลื่นความถี่ที่พาข้อมูลเดินทาง' },
+    { key: 'receiver', tag: '04 • RECEIVER', name: 'ผู้รับ (Receiver)', why: 'ปลายทางที่รอรับข้อมูลและนำไปประมวลผล' },
+    { key: 'protocol', tag: '05 • PROTOCOL', name: 'โพรโทคอล (Protocol)', why: 'ข้อตกลง/มาตรฐานที่ใช้ควบคุมการรับ-ส่งข้อมูล' }
   ];
 
   var MODES = {
@@ -210,6 +220,7 @@
       tab: 'components',
       scenIdx: 0,
       picks: {},
+      selectedChip: '',
       checkedComp: false,
       mode: 'simplex',
       packets: [],
@@ -371,10 +382,15 @@
     function render() {
       var scen = currentScenario();
       var compCorrect = 0;
-      if (state.checkedComp) {
-        COMP_META.forEach(function (c) {
-          if (state.picks[c.key] === scen.answers[c.key]) compCorrect++;
-        });
+      var usedAnswers = Object.create(null);
+      COMP_META.forEach(function (c) {
+        if (state.picks[c.key]) {
+          usedAnswers[state.picks[c.key]] = true;
+          if (state.checkedComp && state.picks[c.key] === scen.answers[c.key]) compCorrect++;
+        }
+      });
+      if (state.selectedChip && usedAnswers[state.selectedChip]) {
+        state.selectedChip = '';
       }
 
       var quizCorrect = 0;
@@ -399,7 +415,7 @@
               '<h3 class="w01-title">เครื่องมือวิเคราะห์องค์ประกอบ 5 ประการของการสื่อสารข้อมูล</h3>' +
               '<span class="w01-badge">' + (state.checkedComp ? ('คะแนนเคสนี้: ' + compCorrect + '/5') : 'เลือกให้ครบทั้ง 5 ช่อง') + '</span>' +
             '</div>' +
-            '<p class="w01-sub">เลือกสถานการณ์จริงจากใบเนื้อหาและใบงานที่ 1 แล้วจับคู่ให้ตรงกับบทบาทของ <strong>ผู้ส่ง, ข่าวสาร, สื่อกลาง, ผู้รับ และโพรโทคอล</strong></p>' +
+            '<p class="w01-sub">แตะเลือกคำตอบจากคลังด้านล่าง แล้วแตะช่องบทบาทที่ต้องการวาง (แตะช่องที่มีคำตอบอยู่เพื่อนำกลับคลัง)</p>' +
             '<div class="w01-row" style="margin-bottom:12px;">' +
               SCENARIOS.map(function (s, idx) {
                 return '<button type="button" class="w01-btn' + (idx === state.scenIdx ? ' active' : '') + '" data-w01-scen="' + idx + '">' + escapeHtml(s.label) + '</button>';
@@ -408,22 +424,32 @@
             '<div class="w01-feedback">' +
               '<strong>สถานการณ์:</strong> ' + escapeHtml(scen.desc) +
             '</div>' +
+            '<div class="w01-match-pool" role="group" aria-label="คลังคำตอบองค์ประกอบ 5 ประการ">' +
+              scen.options.map(function (opt) {
+                var isUsed = Boolean(usedAnswers[opt]);
+                var isSelected = state.selectedChip === opt;
+                return '<button type="button" class="w01-match-chip" data-w01-chip="' + escapeHtml(opt) + '" aria-pressed="' + (isSelected ? 'true' : 'false') + '"' + (isUsed ? ' disabled' : '') + '>' + escapeHtml(opt) + '</button>';
+              }).join('') +
+            '</div>' +
             '<div class="w01-pipeline">' +
               COMP_META.map(function (c) {
                 var val = state.picks[c.key] || '';
-                var cls = '';
-                if (state.checkedComp) {
-                  cls = val === scen.answers[c.key] ? ' ok' : ' err';
-                }
+                var isOk = state.checkedComp && val === scen.answers[c.key];
+                var cls = state.checkedComp ? (isOk ? ' ok' : ' err') : '';
+                var dropCls = 'w01-match-drop' + (val ? ' is-filled' : '') + (!val && state.selectedChip ? ' is-target' : '');
                 return '<div class="w01-node' + cls + '">' +
                   '<span class="w01-node-tag">' + escapeHtml(c.tag) + '</span>' +
                   '<span class="w01-node-name">' + escapeHtml(c.name) + '</span>' +
-                  '<select class="w01-select" data-w01-comp="' + escapeHtml(c.key) + '" aria-label="' + escapeHtml(c.name) + '">' +
-                    '<option value="">-- เลือกคำตอบ --</option>' +
-                    scen.options.map(function (opt) {
-                      return '<option value="' + escapeHtml(opt) + '"' + (val === opt ? ' selected' : '') + '>' + escapeHtml(opt) + '</option>';
-                    }).join('') +
-                  '</select>' +
+                  '<button type="button" class="' + dropCls + '" data-w01-slot="' + escapeHtml(c.key) + '" aria-label="ช่อง' + escapeHtml(c.name) + '">' +
+                    escapeHtml(val || (state.selectedChip ? 'แตะเพื่อวางที่นี่' : 'แตะชิปเพื่อวาง')) +
+                  '</button>' +
+                  (state.checkedComp ? (
+                    '<p class="w01-slot-fb">' +
+                      (isOk
+                        ? '✓ ถูกต้อง — ' + escapeHtml(c.why)
+                        : '✗ เฉลย: ' + escapeHtml(scen.answers[c.key]) + ' (' + escapeHtml(c.why) + ')') +
+                    '</p>'
+                  ) : '') +
                 '</div>';
               }).join('') +
             '</div>' +
@@ -520,7 +546,31 @@
       if (scenBtn) {
         state.scenIdx = parseInt(scenBtn.getAttribute('data-w01-scen'), 10);
         state.picks = {};
+        state.selectedChip = '';
         state.checkedComp = false;
+        render();
+        return;
+      }
+
+      var chipBtn = e.target.closest('[data-w01-chip]');
+      if (chipBtn && !chipBtn.disabled) {
+        var chipVal = chipBtn.getAttribute('data-w01-chip') || '';
+        state.selectedChip = state.selectedChip === chipVal ? '' : chipVal;
+        render();
+        return;
+      }
+
+      var slotBtn = e.target.closest('[data-w01-slot]');
+      if (slotBtn) {
+        var slotKey = slotBtn.getAttribute('data-w01-slot');
+        if (state.selectedChip) {
+          state.picks[slotKey] = state.selectedChip;
+          state.selectedChip = '';
+          state.checkedComp = false;
+        } else if (state.picks[slotKey]) {
+          delete state.picks[slotKey];
+          state.checkedComp = false;
+        }
         render();
         return;
       }
@@ -558,10 +608,12 @@
             medium: ans.medium,
             protocol: ans.protocol
           };
+          state.selectedChip = '';
           state.checkedComp = true;
           render();
         } else if (act === 'reset-comp') {
           state.picks = {};
+          state.selectedChip = '';
           state.checkedComp = false;
           render();
         } else if (act === 'clear-log') {

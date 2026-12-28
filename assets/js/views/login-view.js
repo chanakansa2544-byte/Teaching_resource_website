@@ -75,12 +75,23 @@
 
     container.innerHTML =
       '<div class="container login-shell" data-testid="login-view">' +
-      '  <section class="card login-card">' +
-      '    <div class="login-header">' +
-      '      <span class="badge badge-primary">รายวิชา 21900-1005 • เครือข่ายคอมพิวเตอร์</span>' +
-      '      <h1 class="login-title">เข้าสู่ระบบการเรียนรู้</h1>' +
-      '      <p class="login-subtitle">ใช้รหัสนักเรียนและรหัสผ่านของคุณเพื่อบันทึกความก้าวหน้าและคะแนนเรียน</p>' +
-      '    </div>' +
+      '  <div class="login-layout">' +
+      '    <aside class="card login-brand-panel" aria-label="แนะนำรายวิชา">' +
+      '      <span class="badge badge-primary">21900-1005 • ปวช.1 สาขาวิชาเทคโนโลยีสารสนเทศ</span>' +
+      '      <h2 class="login-brand-title">ห้องเรียนเครือข่ายคอมพิวเตอร์</h2>' +
+      '      <p class="login-brand-desc">แพลตฟอร์มสื่อการสอนและห้องปฏิบัติการจำลองครบ 17 สัปดาห์ สำหรับนักเรียนและครูผู้สอน</p>' +
+      '      <ul class="login-brand-list">' +
+      '        <li>สไลด์สรุปและใบเนื้อหาพร้อมภาพประกอบ 6 หน่วยการเรียนรู้</li>' +
+      '        <li>แล็บจำลองโต้ตอบและแบบฝึกใบงานบันทึกคะแนนอัตโนมัติ</li>' +
+      '        <li>ซิงก์ความก้าวหน้ารายบุคคลปลอดภัยบนเครื่องห้องแล็บ</li>' +
+      '      </ul>' +
+      '    </aside>' +
+      '    <section class="card login-card">' +
+      '      <div class="login-header">' +
+      '        <span class="badge badge-primary">รายวิชา 21900-1005 • เครือข่ายคอมพิวเตอร์</span>' +
+      '        <h1 class="login-title">เข้าสู่ระบบการเรียนรู้</h1>' +
+      '        <p class="login-subtitle">ใช้รหัสนักเรียนและรหัสผ่านของคุณเพื่อบันทึกความก้าวหน้าและคะแนนเรียน</p>' +
+      '      </div>' +
       (notConfigured
         ? '<div class="login-notice" role="note">ระบบฐานข้อมูลยังอยู่ระหว่างตั้งค่า `anon` key โดยผู้ดูแลระบบ</div>'
         : '') +
@@ -134,7 +145,8 @@
       '      </label>' +
       '      <button type="submit" class="btn btn-primary login-submit-btn" id="signup-submit-btn" data-testid="signup-submit-btn">สมัครสมาชิก</button>' +
       '    </form>' +
-      '  </section>' +
+      '    </section>' +
+      '  </div>' +
       '</div>';
 
     var tabSignin = container.querySelector('#tab-signin');

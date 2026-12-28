@@ -330,4 +330,64 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     await expect(page.getByTestId('teacher-notice')).toContainText('คำเตือน');
     await expect(page.getByTestId('class-code-mismatch')).toBeVisible();
   });
+
+  test('12. UI Polish Pack (Sprint 1–3): search chip, mobile header, home cards, w01 chips, login layout & teacher labels', async ({ page }) => {
+    // Login 2-column brand panel on desktop + zero mobile overflow
+    await mockSupabase(page, { loggedIn: false });
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.goto(`${baseUrl}/index.html#/login`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.login-brand-panel')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('.login-brand-panel')).toBeHidden();
+    const loginOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(loginOverflow).toBeLessThanOrEqual(0);
+
+    // Student views: Sprint 1 header/search + Sprint 2.1 cards + Sprint 2.2 w01 tap chips
+    await mockSupabase(page, { loggedIn: true, role: 'student' });
+    await page.goto('about:blank');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('global-search-input')).toHaveAttribute('placeholder', 'ค้นหาบทเรียนหรือคำศัพท์');
+    const firstCard = page.getByTestId('lesson-card-w01');
+    await expect(firstCard.locator('.lesson-status')).toBeVisible();
+    await expect(firstCard.locator('.lesson-progress')).toBeVisible();
+    await expect(firstCard.locator('.lesson-quick a')).toHaveCount(3);
+
+    // 1100px collapses nav into drawer toggle; 390px hides topbar signout (stays in drawer)
+    await page.setViewportSize({ width: 1100, height: 844 });
+    await expect(page.locator('.topbar-nav')).toBeHidden();
+    await expect(page.locator('[data-menu-toggle]')).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('.topbar-actions [data-auth-signout]')).toBeHidden();
+    await page.locator('[data-menu-toggle]').click();
+    await expect(page.locator('#mobile-drawer [data-auth-signout]')).toBeVisible();
+    await page.locator('#drawer-close-btn').click();
+
+    // Sprint 2.2: w01 5-component tap chips + per-slot feedback
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.goto(`${baseUrl}/index.html#/unit/w01/lab`, { waitUntil: 'domcontentloaded' });
+    const chip = page.locator('[data-w01-chip="โน้ตบุ๊กของนักศึกษา"]');
+    const slot = page.locator('[data-w01-slot="sender"]');
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await slot.click();
+    await expect(slot).toContainText('โน้ตบุ๊กของนักศึกษา');
+    await expect(chip).toBeDisabled();
+    // Clicking filled slot returns chip to pool
+    await slot.click();
+    await expect(chip).toBeEnabled();
+    await page.locator('[data-w01-action="check-comp"]').click();
+    await expect(page.locator('.w01-slot-fb')).toHaveCount(5);
+
+    // Sprint 3: Teacher accessible labels & real IT.1101 placeholder preserved
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto('about:blank');
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByLabel('รหัสนักเรียน', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('ชื่อ-สกุล', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('ห้องเรียน', { exact: true })).toHaveAttribute('placeholder', /IT\.1101/);
+    await expect(page.getByLabel('ชื่อห้องเรียน', { exact: true })).toHaveAttribute('placeholder', /IT\.1101/);
+  });
 });
