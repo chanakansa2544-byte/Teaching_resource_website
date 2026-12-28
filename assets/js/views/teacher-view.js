@@ -461,6 +461,7 @@
               '  <td>' + esc(isClaimed ? formatScoreText(scoreRow) : '-') + '</td>' +
               '  <td>' +
               '    <div class="teacher-row-actions">' +
+              '      <a href="#/progress/' + esc(encodeURIComponent(r.student_code)) + '" class="btn btn-ghost btn-sm" data-action="view-progress" data-code="' + esc(r.student_code) + '">ดู 17 สัปดาห์</a>' +
               '      <button type="button" class="btn btn-ghost btn-sm" data-action="edit" data-code="' + esc(r.student_code) + '">แก้ไข</button>' +
               (isClaimed
                 ? '<button type="button" class="btn btn-secondary btn-sm" data-action="reset-pw" data-code="' + esc(r.student_code) + '">รีเซ็ตรหัส</button>' +

@@ -5641,3 +5641,75 @@ body.app-auth-locked .footer-links {
     min-height: 48px;
   }
 }
+
+/* Teacher 17-Week Student Progress Inspector (#/progress for teacher role) */
+.teacher-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-200);
+}
+
+.teacher-progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.teacher-progress-controls {
+  display: grid;
+  grid-template-columns: minmax(150px, 200px) minmax(180px, 1fr) minmax(240px, 1.5fr);
+  gap: 10px;
+  margin-top: var(--space-200);
+  min-width: 0;
+}
+
+.teacher-progress-controls .form-input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tp-student-select {
+  width: 100%;
+}
+
+.teacher-progress-student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted, var(--surface));
+  margin-bottom: var(--space-200);
+  min-width: 0;
+}
+
+.teacher-progress-student-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .teacher-progress-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-progress-actions {
+    width: 100%;
+  }
+
+  .teacher-progress-actions .btn,
+  .teacher-progress-controls .form-input {
+    min-height: 48px;
+    width: 100%;
+    justify-content: center;
+  }
+}

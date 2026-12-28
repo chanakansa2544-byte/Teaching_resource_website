@@ -222,7 +222,12 @@ export async function mockSupabase(page, options = {}) {
             state.roster = state.roster.filter(function (r) { return !(scDel && r.student_code === scDel[1]); });
             return Promise.resolve({ data: null, error: null }).then(resolve, reject);
           }
-          return Promise.resolve({ data: state.roster.slice(), error: null }).then(resolve, reject);
+          return Promise.resolve({
+            data: state.roster.filter(function (r) {
+              return filters.every(function (f) { return r[f[0]] === f[1]; });
+            }),
+            error: null
+          }).then(resolve, reject);
         }
         if (table === 'class_codes') {
           if (mode === 'insert') {
@@ -242,7 +247,12 @@ export async function mockSupabase(page, options = {}) {
           return Promise.resolve({ data: Object.keys(state.progressRows).map(function (k) { return state.progressRows[k]; }), error: null }).then(resolve, reject);
         }
         if (table === 'scores') {
-          return Promise.resolve({ data: state.scoreRows.slice(), error: null }).then(resolve, reject);
+          return Promise.resolve({
+            data: state.scoreRows.filter(function (r) {
+              return filters.every(function (f) { return r[f[0]] === f[1]; });
+            }),
+            error: null
+          }).then(resolve, reject);
         }
         return Promise.resolve({ data: [], error: null }).then(resolve, reject);
       },

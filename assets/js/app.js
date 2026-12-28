@@ -1040,10 +1040,19 @@
         global.history.replaceState(null, '', '#/progress');
       }
       updateActiveNav('progress');
+      var progressStudentCode = '';
+      if (parsed.parts && parsed.parts[1]) {
+        try {
+          progressStudentCode = decodeURIComponent(parsed.parts[1]);
+        } catch (e) {
+          progressStudentCode = parsed.parts[1];
+        }
+      }
       if (typeof NetLab.renderProgressView === 'function') {
         activeController = new AbortController();
         var prUnmount = NetLab.renderProgressView(main, {
-          signal: activeController.signal
+          signal: activeController.signal,
+          studentCode: progressStudentCode
         });
         if (typeof prUnmount === 'function') {
           activeUnmount = prUnmount;
@@ -1183,6 +1192,14 @@
     global.addEventListener('netlab:progress-synced', function () {
       renderMergePromptIfNeeded();
       var parsed = parseHash();
+      var isTeacherUser = Boolean(
+        NetLab.auth &&
+        typeof NetLab.auth.isTeacher === 'function' &&
+        NetLab.auth.isTeacher()
+      );
+      if (parsed.route === 'progress' && isTeacherUser) {
+        return;
+      }
       if (parsed.route === 'home' || parsed.route === 'roadmap' || parsed.route === 'progress' || parsed.route === 'glossary') {
         handleRoute();
       }

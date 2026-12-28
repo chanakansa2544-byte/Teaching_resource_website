@@ -258,4 +258,41 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     expect(metrics.btnWidth).toBeGreaterThan(0);
     expect(metrics.btnRight).toBeLessThanOrEqual(960);
   });
+
+  test('10. Teacher #/progress shows 17-week student progress inspector with class/student filters and 1-click drill-down', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('teacher-progress-view')).toBeVisible();
+    await expect(page.getByTestId('teacher-progress-student-header')).toContainText('TEST0001');
+    await expect(page.getByTestId('course-completion-meter')).toContainText('2 / 17 สัปดาห์');
+    await expect(page.getByTestId('progress-row-w02')).toContainText('9 / 10 (90%)');
+
+    // Switching to an unclaimed student clears previous data and shows unclaimed notice
+    await page.getByTestId('teacher-progress-student-select').selectOption('TEST0002');
+    await expect(page.getByTestId('teacher-progress-student-header')).toContainText('TEST0002');
+    await expect(page.getByTestId('teacher-progress-unclaimed-notice')).toBeVisible();
+    await expect(page.getByTestId('course-completion-meter')).toContainText('0 / 17 สัปดาห์ (0%)');
+    await expect(page.getByTestId('progress-row-w02')).toContainText('ยังไม่ตรวจ');
+
+    // Filtering by class TEST_B selects TEST0003
+    await page.getByTestId('teacher-progress-class-select').selectOption('TEST_B');
+    await expect(page.getByTestId('teacher-progress-student-header')).toContainText('TEST0003');
+
+    // 1-click "ดู 17 สัปดาห์" link from #/teacher navigates to #/progress/TEST0001
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+    await page.locator('[data-student-row="TEST0001"] [data-action="view-progress"]').click();
+    await expect(page.getByTestId('teacher-progress-view')).toBeVisible();
+    await expect(page.getByTestId('teacher-progress-student-header')).toContainText('TEST0001');
+    await expect(page.getByTestId('course-completion-meter')).toContainText('2 / 17 สัปดาห์');
+
+    // Mobile 390x844 Light & Dark mode zero horizontal overflow on teacher #/progress
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `Teacher #/progress overflow in ${theme} mode`).toBeLessThanOrEqual(0);
+    }
+  });
 });
