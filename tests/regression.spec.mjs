@@ -269,7 +269,11 @@ test.describe('Regression & Adversarial Edge Cases', () => {
     });
     expect(
       storageCheck.keys.every(
-        (k) => k === 'netlab-theme' || k === 'netlab-progress-v1' || k === 'netlab-progress-owner'
+        (k) =>
+          k === 'netlab-theme' ||
+          k === 'netlab-progress-v1' ||
+          k === 'netlab-progress-owner' ||
+          k === 'netlab-pending-scores'
       )
     ).toBe(true);
     expect(storageCheck.keys.some((k) => /auth|token|user|login|email|password|pin|student/i.test(k))).toBe(false);

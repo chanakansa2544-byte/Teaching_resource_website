@@ -1,213 +1,532 @@
 /* ==========================================================================
-   NetLab 21900-1005 Design System Tokens (v2.1 UX Polish)
-   Crisp Academic Studio (Light Default) + High-Contrast Dark Lab Mode
-   Owner: คุณ ชนกันต์ แสงขัติย์ (Chanakan)
+   NetLab 21900-1005 — Design System Tokens v3.0.0
+   Source of truth : tokens.json (this file is generated from it — do not hand-edit
+                     a value here without updating tokens.json in the same commit)
+   Architecture    : Layer 1 primitive (--nl-ref-*)  →  Layer 2 semantic (--nl-color-*,
+                     --nl-text-*, --nl-space-*, …)  →  Layer 3 component (--nl-btn-*, …)
+   Themes          : Light (default) + [data-theme="dark"] = "Dark Lab Mode"
+   Owner           : คุณ ชนกันต์ แสงขัติย์ (Chanakan) — วิทยาลัยเทคโนโลยีโปลิเทคนิคลานนา
+   Compat          : the trailing "LEGACY ALIASES" block keeps every v2.x token name
+                     alive so assets/css/app.css works unchanged. Remove in v4.0.0.
+   Verified        : contrast ratios in netlab-design-system-v3.md §7 (WCAG 2.1 AA)
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
-  /* Surfaces & Borders — Light Mode (Default) */
-  --bg: #F4F7FB;
-  --surface: #FFFFFF;
-  --surface-muted: #EEF3F9;
-  --surface-elevated: #FFFFFF;
-  --topbar-bg: rgba(255, 255, 255, 0.92);
-  --scrim: rgba(15, 23, 42, 0.56);
+  /* ------------------------------------------------------------------------
+     LAYER 1 — PRIMITIVES (raw palette ramps; never referenced by app.css)
+     ------------------------------------------------------------------------ */
+  --nl-ref-white: #FFFFFF;
 
-  /* Ink / Text Hierarchy */
-  --ink: #0F172A;
-  --ink-muted: #475569;
-  --ink-subtle: #64748B;
+  --nl-ref-slate-25: #F4F7FB;
+  --nl-ref-slate-50: #F8FAFC;
+  --nl-ref-slate-75: #EEF3F9;
+  --nl-ref-slate-100: #F1F5F9;
+  --nl-ref-slate-150: #D5DFEC;
+  --nl-ref-slate-200: #E2E8F0;
+  --nl-ref-slate-300: #CBD5E1;
+  --nl-ref-slate-400: #94A3B8;
+  --nl-ref-slate-500: #788AA2;
+  --nl-ref-slate-550: #5B6B80;
+  --nl-ref-slate-600: #475569;
+  --nl-ref-slate-700: #334155;
+  --nl-ref-slate-900: #0F172A;
 
-  /* Brand & Semantic Accents */
-  --primary: #0F766E;
-  --primary-hover: #0D5F58;
-  --primary-soft: #E6FAF7;
-  --primary-ink: #0F524C;
-  --on-primary: #FFFFFF;
+  --nl-ref-navy-1000: #050912;
+  --nl-ref-navy-950: #080C16;
+  --nl-ref-navy-900: #0B1220;
+  --nl-ref-navy-850: #182438;
+  --nl-ref-navy-800: #121B2E;
+  --nl-ref-navy-700: #1C2942;
+  --nl-ref-navy-600: #253657;
+  --nl-ref-navy-500: #2C3D5C;
+  --nl-ref-navy-450: #33486B;
+  --nl-ref-navy-400: #4A628A;
+  --nl-ref-navy-300: #6B85AE;
 
-  --accent: #1D4ED8;
-  --accent-soft: #EBF2FF;
-  --accent-ink: #1E40AF;
+  --nl-ref-teal-50: #E6FAF7;
+  --nl-ref-teal-100: #CCFBF1;
+  --nl-ref-teal-300: #5EEAD4;
+  --nl-ref-teal-400: #2DD4BF;
+  --nl-ref-teal-500: #14B8A6;
+  --nl-ref-teal-700: #0F766E;
+  --nl-ref-teal-800: #0D5F58;
+  --nl-ref-teal-850: #0F524C;
+  --nl-ref-teal-900: #115E59;
+  --nl-ref-teal-950: #032623;
 
-  --amber: #B45309;
-  --amber-soft: #FEF3C7;
-  --amber-ink: #92400E;
+  --nl-ref-blue-50: #EBF2FF;
+  --nl-ref-blue-100: #DBEAFE;
+  --nl-ref-blue-300: #93C5FD;
+  --nl-ref-blue-400: #60A5FA;
+  --nl-ref-blue-600: #2563EB;
+  --nl-ref-blue-700: #1D4ED8;
+  --nl-ref-blue-800: #1E40AF;
 
-  --danger: #BE123C;
-  --danger-soft: #FFE4E6;
-  --danger-ink: #9F1239;
+  --nl-ref-sky-100: #E0F2FE;
+  --nl-ref-sky-300: #7DD3FC;
+  --nl-ref-sky-400: #38BDF8;
+  --nl-ref-sky-600: #0284C7;
+  --nl-ref-sky-800: #075985;
 
-  --success: #047857;
-  --success-soft: #DCFCE7;
-  --success-ink: #065F46;
+  --nl-ref-amber-100: #FEF3C7;
+  --nl-ref-amber-200: #FDE68A;
+  --nl-ref-amber-700: #B45309;
+  --nl-ref-amber-800: #92400E;
 
-  /* Per-Unit Identity Colors (Units 1-6, Light Mode) */
-  --unit-u1: #0F766E; --unit-u1-soft: #CCFBF1; --unit-u1-ink: #115E59;
-  --unit-u2: #0284C7; --unit-u2-soft: #E0F2FE; --unit-u2-ink: #075985;
-  --unit-u3: #1D4ED8; --unit-u3-soft: #DBEAFE; --unit-u3-ink: #1E40AF;
-  --unit-u4: #6D28D9; --unit-u4-soft: #EDE9FE; --unit-u4-ink: #5B21B6;
-  --unit-u5: #C2410C; --unit-u5-soft: #FFEDD5; --unit-u5-ink: #9A3412;
-  --unit-u6: #BE123C; --unit-u6-soft: #FFE4E6; --unit-u6-ink: #9F1239;
+  --nl-ref-orange-100: #FFEDD5;
+  --nl-ref-orange-200: #FED7AA;
+  --nl-ref-orange-400: #FB923C;
+  --nl-ref-orange-700: #C2410C;
+  --nl-ref-orange-800: #9A3412;
 
-  /* Legacy aliases for w04..w15 */
-  --unit-w04: var(--unit-u2); --unit-w04-soft: var(--unit-u2-soft); --unit-w04-ink: var(--unit-u2-ink);
-  --unit-w08: var(--unit-u3); --unit-w08-soft: var(--unit-u3-soft); --unit-w08-ink: var(--unit-u3-ink);
-  --unit-w09: var(--unit-u3); --unit-w09-soft: var(--unit-u3-soft); --unit-w09-ink: var(--unit-u3-ink);
-  --unit-w13: var(--unit-u4); --unit-w13-soft: var(--unit-u4-soft); --unit-w13-ink: var(--unit-u4-ink);
-  --unit-w15: var(--unit-u5); --unit-w15-soft: var(--unit-u5-soft); --unit-w15-ink: var(--unit-u5-ink);
+  --nl-ref-rose-100: #FFE4E6;
+  --nl-ref-rose-200: #FECDD3;
+  --nl-ref-rose-300: #FDA4AF;
+  --nl-ref-rose-400: #FB7185;
+  --nl-ref-rose-600: #E11D48;
+  --nl-ref-rose-700: #BE123C;
+  --nl-ref-rose-800: #9F1239;
 
-  /* Hero Heading Text Gradient */
-  --hero-grad-start: #0F172A;
-  --hero-grad-end: #0F766E;
+  --nl-ref-emerald-100: #DCFCE7;
+  --nl-ref-emerald-300: #6EE7B7;
+  --nl-ref-emerald-500: #10B981;
+  --nl-ref-emerald-600: #059669;
+  --nl-ref-emerald-700: #047857;
+  --nl-ref-emerald-800: #065F46;
 
-  /* Borders & Focus */
-  --border: #D5DFEC;
-  --border-strong: #94A3B8;
-  --focus-ring: #0F766E;
+  --nl-ref-violet-100: #EDE9FE;
+  --nl-ref-violet-200: #DDD6FE;
+  --nl-ref-violet-400: #A78BFA;
+  --nl-ref-violet-700: #6D28D9;
+  --nl-ref-violet-800: #5B21B6;
 
-  /* Terminal / Code Surface (Always legible high-contrast) */
-  --terminal-bg: #0B1220;
-  --terminal-surface: #182438;
-  --terminal-ink: #E2E8F0;
-  --terminal-muted: #94A3B8;
-  --terminal-accent: #2DD4BF;
-  --terminal-border: #334155;
+  /* ------------------------------------------------------------------------
+     LAYER 2 — SEMANTIC · LIGHT
+     ------------------------------------------------------------------------ */
+
+  /* Surfaces — 4-tier luminance ladder (see spec §5) */
+  --nl-color-bg: var(--nl-ref-slate-25);
+  --nl-color-surface: var(--nl-ref-white);
+  --nl-color-surface-muted: var(--nl-ref-slate-75);
+  --nl-color-surface-elevated: var(--nl-ref-white);
+  --nl-color-topbar: rgba(255, 255, 255, 0.92);
+  --nl-color-scrim: rgba(15, 23, 42, 0.56);
+
+  /* Ink — 3-step text hierarchy */
+  --nl-color-ink: var(--nl-ref-slate-900);
+  --nl-color-ink-muted: var(--nl-ref-slate-600);
+  --nl-color-ink-subtle: var(--nl-ref-slate-550); /* v3 fix: was #64748B → failed AA on --bg/--surface-muted */
+
+  /* Brand */
+  --nl-color-primary: var(--nl-ref-teal-700);
+  --nl-color-primary-hover: var(--nl-ref-teal-800);
+  --nl-color-primary-soft: var(--nl-ref-teal-50);
+  --nl-color-primary-ink: var(--nl-ref-teal-850);
+  --nl-color-on-primary: var(--nl-ref-white);
+
+  /* Semantic families — base = fill/border only · -ink = text on any surface */
+  --nl-color-accent: var(--nl-ref-blue-700);
+  --nl-color-accent-hover: var(--nl-ref-blue-800);
+  --nl-color-accent-soft: var(--nl-ref-blue-50);
+  --nl-color-accent-ink: var(--nl-ref-blue-800);
+  --nl-color-on-accent: var(--nl-ref-white);
+
+  --nl-color-amber: var(--nl-ref-amber-700);
+  --nl-color-amber-hover: var(--nl-ref-amber-800);
+  --nl-color-amber-soft: var(--nl-ref-amber-100);
+  --nl-color-amber-ink: var(--nl-ref-amber-800);
+  --nl-color-on-amber: var(--nl-ref-white);
+
+  --nl-color-danger: var(--nl-ref-rose-700);
+  --nl-color-danger-hover: var(--nl-ref-rose-800);
+  --nl-color-danger-soft: var(--nl-ref-rose-100);
+  --nl-color-danger-ink: var(--nl-ref-rose-800);
+  --nl-color-on-danger: var(--nl-ref-white);
+
+  --nl-color-success: var(--nl-ref-emerald-700);
+  --nl-color-success-hover: var(--nl-ref-emerald-800);
+  --nl-color-success-soft: var(--nl-ref-emerald-100);
+  --nl-color-success-ink: var(--nl-ref-emerald-800);
+  --nl-color-on-success: var(--nl-ref-white);
+
+  /* Per-unit identity (decorative — NEVER carries pass/fail meaning) */
+  --nl-color-unit-1: var(--nl-ref-teal-700);
+  --nl-color-unit-1-soft: var(--nl-ref-teal-100);
+  --nl-color-unit-1-ink: var(--nl-ref-teal-900);
+  --nl-color-unit-2: var(--nl-ref-sky-600);
+  --nl-color-unit-2-soft: var(--nl-ref-sky-100);
+  --nl-color-unit-2-ink: var(--nl-ref-sky-800);
+  --nl-color-unit-3: var(--nl-ref-blue-700);
+  --nl-color-unit-3-soft: var(--nl-ref-blue-100);
+  --nl-color-unit-3-ink: var(--nl-ref-blue-800);
+  --nl-color-unit-4: var(--nl-ref-violet-700);
+  --nl-color-unit-4-soft: var(--nl-ref-violet-100);
+  --nl-color-unit-4-ink: var(--nl-ref-violet-800);
+  --nl-color-unit-5: var(--nl-ref-orange-700);
+  --nl-color-unit-5-soft: var(--nl-ref-orange-100);
+  --nl-color-unit-5-ink: var(--nl-ref-orange-800);
+  --nl-color-unit-6: var(--nl-ref-rose-700);
+  --nl-color-unit-6-soft: var(--nl-ref-rose-100);
+  --nl-color-unit-6-ink: var(--nl-ref-rose-800);
+
+  /* Hero gradient */
+  --nl-color-hero-grad-start: var(--nl-ref-slate-900);
+  --nl-color-hero-grad-end: var(--nl-ref-teal-700);
+
+  /* Borders — 3 distinct jobs, 3 distinct tokens */
+  --nl-color-border: var(--nl-ref-slate-150);         /* decorative divider / card edge */
+  --nl-color-border-strong: var(--nl-ref-slate-400);  /* secondary emphasis, 3:1 not required */
+  --nl-color-border-control: var(--nl-ref-slate-500); /* NEW: form control boundary, ≥3:1 (WCAG 1.4.11) */
+
+  --nl-color-focus: var(--nl-ref-teal-700);
+
+  /* Terminal / CLI surface (always dark, both themes) */
+  --nl-color-terminal-bg: var(--nl-ref-navy-900);
+  --nl-color-terminal-surface: var(--nl-ref-navy-850);
+  --nl-color-terminal-ink: var(--nl-ref-slate-200);
+  --nl-color-terminal-muted: var(--nl-ref-slate-400);
+  --nl-color-terminal-accent: var(--nl-ref-teal-400);
+  --nl-color-terminal-border: var(--nl-ref-slate-700);
 
   /* Typography */
-  --font-sans: 'IBM Plex Sans Thai', 'Noto Sans Thai', 'Leelawadee UI', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+  --nl-font-sans: 'IBM Plex Sans Thai', 'Noto Sans Thai', 'Leelawadee UI', sans-serif;
+  --nl-font-mono: 'JetBrains Mono', 'Consolas', monospace;
 
-  /* Type Scale (Tailwind-aligned steps with Thai line heights) */
-  --text-xs: 0.75rem;      /* 12px */
-  --lh-xs: 1.125rem;       /* 18px */
-  --text-sm: 0.875rem;     /* 14px */
-  --lh-sm: 1.375rem;       /* 22px */
-  --text-base: 1rem;       /* 16px */
-  --lh-base: 1.625rem;     /* 26px */
-  --text-lg: 1.125rem;     /* 18px */
-  --lh-lg: 1.75rem;        /* 28px */
-  --text-xl: 1.25rem;      /* 20px */
-  --lh-xl: 1.875rem;       /* 30px */
-  --text-2xl: 1.5rem;      /* 24px */
-  --lh-2xl: 2rem;          /* 32px */
-  --text-3xl: 1.875rem;    /* 30px */
-  --lh-3xl: 2.375rem;      /* 38px */
-  --text-4xl: 2.25rem;     /* 36px */
-  --lh-4xl: 2.75rem;       /* 44px */
+  --nl-text-xs: 0.75rem;     /* 12px — Latin / numerals / code ONLY (Thai min = sm) */
+  --nl-lh-xs: 1.125rem;      /* 18px */
+  --nl-text-sm: 0.875rem;    /* 14px — smallest legal Thai body size */
+  --nl-lh-sm: 1.375rem;      /* 22px */
+  --nl-text-base: 1rem;      /* 16px */
+  --nl-lh-base: 1.625rem;    /* 26px */
+  --nl-text-lg: 1.125rem;    /* 18px */
+  --nl-lh-lg: 1.75rem;       /* 28px */
+  --nl-text-xl: 1.25rem;     /* 20px */
+  --nl-lh-xl: 1.875rem;      /* 30px */
+  --nl-text-2xl: 1.5rem;     /* 24px */
+  --nl-lh-2xl: 2rem;         /* 32px */
+  --nl-text-3xl: 1.875rem;   /* 30px */
+  --nl-lh-3xl: 2.375rem;     /* 38px */
+  --nl-text-4xl: 2.25rem;    /* 36px */
+  --nl-lh-4xl: 2.75rem;      /* 44px */
 
-  /* Spacing Scale */
-  --space-25: 2px;
-  --space-50: 4px;
-  --space-75: 8px;
-  --space-100: 12px;
-  --space-200: 16px;
-  --space-300: 24px;
-  --space-400: 32px;
-  --space-500: 40px;
-  --space-600: 48px;
-  --space-700: 64px;
+  /* Spacing — 4px base, 8px rhythm */
+  --nl-space-25: 2px;
+  --nl-space-50: 4px;
+  --nl-space-75: 8px;
+  --nl-space-100: 12px;
+  --nl-space-200: 16px;
+  --nl-space-300: 24px;
+  --nl-space-400: 32px;
+  --nl-space-500: 40px;
+  --nl-space-600: 48px;
+  --nl-space-700: 64px;
 
-  /* Radii (Outer & Nested Rhythm) */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-pill: 9999px;
+  /* Radius — outer radius = inner radius + padding (nested rhythm) */
+  --nl-radius-sm: 6px;
+  --nl-radius-md: 8px;
+  --nl-radius-lg: 12px;
+  --nl-radius-xl: 16px;
+  --nl-radius-pill: 9999px;
+
+  /* Elevation */
+  --nl-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --nl-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09);
+  --nl-shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
+  --nl-shadow-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 
   /* Motion */
-  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 180ms;
-  --dur-base: 260ms;
-  --dur-slow: 420ms;
+  --nl-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nl-motion-dur-fast: 180ms;
+  --nl-motion-dur-base: 260ms;
+  --nl-motion-dur-slow: 420ms;
 
   /* Layout */
-  --container-max: 1180px;
-  --topbar-height: 66px;
-  --tap-min: 44px;
+  --nl-layout-container-max: 1180px;
+  --nl-layout-container-narrow: 720px;
+  --nl-layout-topbar-height: 66px;
+  --nl-layout-tap-min: 44px;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09);
-  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  /* Focus ring (NEW — was an ad-hoc 2px outline scattered across app.css) */
+  --nl-focus-ring-color: var(--nl-color-focus);
+  --nl-focus-ring-width: 2px;
+  --nl-focus-ring-offset: 2px;
+
+  /* Z-index scale (NEW — repo had 12 magic numbers, see spec §9) */
+  --nl-z-base: 0;
+  --nl-z-sticky: 90;
+  --nl-z-dropdown: 115;
+  --nl-z-backdrop: 120;
+  --nl-z-drawer: 130;
+  --nl-z-modal-backdrop: 150;
+  --nl-z-modal: 160;
+  --nl-z-lightbox: 210;
+  --nl-z-toast: 260;
+  --nl-z-notice: 280;
+  --nl-z-blocker: 900;
+  --nl-z-top: 1000;
+
+  /* ------------------------------------------------------------------------
+     LAYER 3 — COMPONENT TOKENS (only where a component owns a knob)
+     ------------------------------------------------------------------------ */
+  --nl-btn-height: var(--nl-layout-tap-min);
+  --nl-btn-height-sm: 36px;
+  --nl-btn-radius: var(--nl-radius-md);
+  --nl-btn-pad-x: var(--nl-space-200);
+
+  --nl-badge-radius: var(--nl-radius-pill);
+  --nl-badge-pad-x: var(--nl-space-75);
+
+  --nl-input-height: var(--nl-layout-tap-min);
+  --nl-input-radius: var(--nl-radius-md);
+
+  --nl-card-radius: var(--nl-radius-lg);
+  --nl-card-pad: var(--nl-space-300);
+
+  --nl-table-row-height: 52px;
+  --nl-table-cell-pad-x: var(--nl-space-100);
+
+  /* Tone surfaces (see spec §6) — shell sets data-tone, components read these */
+  --nl-tone-radius: var(--nl-radius-lg);
+  --nl-tone-pad: var(--nl-space-300);
+  --nl-tone-gap: var(--nl-space-200);
+  --nl-tone-measure: 68ch;
+
+  /* ------------------------------------------------------------------------
+     LEGACY ALIASES — v2.x names, kept so assets/css/app.css works unchanged.
+     DO NOT use these in new code. Scheduled for removal in v4.0.0.
+     ------------------------------------------------------------------------ */
+  --bg: var(--nl-color-bg);
+  --surface: var(--nl-color-surface);
+  --surface-muted: var(--nl-color-surface-muted);
+  --surface-elevated: var(--nl-color-surface-elevated);
+  --topbar-bg: var(--nl-color-topbar);
+  --scrim: var(--nl-color-scrim);
+
+  --ink: var(--nl-color-ink);
+  --ink-muted: var(--nl-color-ink-muted);
+  --ink-subtle: var(--nl-color-ink-subtle);
+
+  --primary: var(--nl-color-primary);
+  --primary-hover: var(--nl-color-primary-hover);
+  --primary-soft: var(--nl-color-primary-soft);
+  --primary-ink: var(--nl-color-primary-ink);
+  --on-primary: var(--nl-color-on-primary);
+
+  --accent: var(--nl-color-accent);
+  --accent-soft: var(--nl-color-accent-soft);
+  --accent-ink: var(--nl-color-accent-ink);
+
+  --amber: var(--nl-color-amber);
+  --amber-soft: var(--nl-color-amber-soft);
+  --amber-ink: var(--nl-color-amber-ink);
+
+  --danger: var(--nl-color-danger);
+  --danger-soft: var(--nl-color-danger-soft);
+  --danger-ink: var(--nl-color-danger-ink);
+
+  --success: var(--nl-color-success);
+  --success-soft: var(--nl-color-success-soft);
+  --success-ink: var(--nl-color-success-ink);
+
+  --unit-u1: var(--nl-color-unit-1); --unit-u1-soft: var(--nl-color-unit-1-soft); --unit-u1-ink: var(--nl-color-unit-1-ink);
+  --unit-u2: var(--nl-color-unit-2); --unit-u2-soft: var(--nl-color-unit-2-soft); --unit-u2-ink: var(--nl-color-unit-2-ink);
+  --unit-u3: var(--nl-color-unit-3); --unit-u3-soft: var(--nl-color-unit-3-soft); --unit-u3-ink: var(--nl-color-unit-3-ink);
+  --unit-u4: var(--nl-color-unit-4); --unit-u4-soft: var(--nl-color-unit-4-soft); --unit-u4-ink: var(--nl-color-unit-4-ink);
+  --unit-u5: var(--nl-color-unit-5); --unit-u5-soft: var(--nl-color-unit-5-soft); --unit-u5-ink: var(--nl-color-unit-5-ink);
+  --unit-u6: var(--nl-color-unit-6); --unit-u6-soft: var(--nl-color-unit-6-soft); --unit-u6-ink: var(--nl-color-unit-6-ink);
+
+  /* DEPRECATED: week-number aliases. Zero references in app.css / JS / HTML
+     (verified) — kept only so external links/screenshots don't break. */
+  --unit-w04: var(--nl-color-unit-2); --unit-w04-soft: var(--nl-color-unit-2-soft); --unit-w04-ink: var(--nl-color-unit-2-ink);
+  --unit-w08: var(--nl-color-unit-3); --unit-w08-soft: var(--nl-color-unit-3-soft); --unit-w08-ink: var(--nl-color-unit-3-ink);
+  --unit-w09: var(--nl-color-unit-3); --unit-w09-soft: var(--nl-color-unit-3-soft); --unit-w09-ink: var(--nl-color-unit-3-ink);
+  --unit-w13: var(--nl-color-unit-4); --unit-w13-soft: var(--nl-color-unit-4-soft); --unit-w13-ink: var(--nl-color-unit-4-ink);
+  --unit-w15: var(--nl-color-unit-5); --unit-w15-soft: var(--nl-color-unit-5-soft); --unit-w15-ink: var(--nl-color-unit-5-ink);
+
+  --hero-grad-start: var(--nl-color-hero-grad-start);
+  --hero-grad-end: var(--nl-color-hero-grad-end);
+
+  --border: var(--nl-color-border);
+  --border-strong: var(--nl-color-border-strong);
+  --focus-ring: var(--nl-color-focus);
+
+  --terminal-bg: var(--nl-color-terminal-bg);
+  --terminal-surface: var(--nl-color-terminal-surface);
+  --terminal-ink: var(--nl-color-terminal-ink);
+  --terminal-muted: var(--nl-color-terminal-muted);
+  --terminal-accent: var(--nl-color-terminal-accent);
+  --terminal-border: var(--nl-color-terminal-border);
+
+  --font-sans: var(--nl-font-sans);
+  --font-mono: var(--nl-font-mono);
+
+  --text-xs: var(--nl-text-xs); --lh-xs: var(--nl-lh-xs);
+  --text-sm: var(--nl-text-sm); --lh-sm: var(--nl-lh-sm);
+  --text-base: var(--nl-text-base); --lh-base: var(--nl-lh-base);
+  --text-lg: var(--nl-text-lg); --lh-lg: var(--nl-lh-lg);
+  --text-xl: var(--nl-text-xl); --lh-xl: var(--nl-lh-xl);
+  --text-2xl: var(--nl-text-2xl); --lh-2xl: var(--nl-lh-2xl);
+  --text-3xl: var(--nl-text-3xl); --lh-3xl: var(--nl-lh-3xl);
+  --text-4xl: var(--nl-text-4xl); --lh-4xl: var(--nl-lh-4xl);
+
+  --space-25: var(--nl-space-25);
+  --space-50: var(--nl-space-50);
+  --space-75: var(--nl-space-75);
+  --space-100: var(--nl-space-100);
+  --space-200: var(--nl-space-200);
+  --space-300: var(--nl-space-300);
+  --space-400: var(--nl-space-400);
+  --space-500: var(--nl-space-500);
+  --space-600: var(--nl-space-600);
+  --space-700: var(--nl-space-700);
+
+  --radius-sm: var(--nl-radius-sm);
+  --radius-md: var(--nl-radius-md);
+  --radius-lg: var(--nl-radius-lg);
+  --radius-xl: var(--nl-radius-xl);
+  --radius-pill: var(--nl-radius-pill);
+
+  --ease-out-expo: var(--nl-motion-ease);
+  --dur-fast: var(--nl-motion-dur-fast);
+  --dur-base: var(--nl-motion-dur-base);
+  --dur-slow: var(--nl-motion-dur-slow);
+
+  --container-max: var(--nl-layout-container-max);
+  --topbar-height: var(--nl-layout-topbar-height);
+  --tap-min: var(--nl-layout-tap-min);
+
+  --shadow-sm: var(--nl-shadow-sm);
+  --shadow-md: var(--nl-shadow-md);
+  --shadow-lg: var(--nl-shadow-lg);
+  --surface-highlight: var(--nl-shadow-highlight);
+
+  /* --- Shims for names referenced in app.css but never defined in v2.x tokens.css.
+         They only ever worked through inline fallbacks; declaring them makes the
+         fallback explicit and greppable. Both are flagged in spec §11 findings. --- */
+  --space-150: 14px;                        /* OFF-SCALE (14px). Deprecated → use --nl-space-100/200 */
+  --surface-alt: var(--nl-color-surface);   /* app.css fallback was var(--surface); kept identical */
 }
 
 /* ==========================================================================
-   High-Contrast Dark Lab Mode
-   Clear 4-tier luminance ladder + solid WCAG AA semantic fills + crisp borders
+   DARK LAB MODE — 4-tier luminance ladder, solid AA-verified fills
    ========================================================================== */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Tier 0 Canvas -> Tier 1 Card -> Tier 2 Nested -> Tier 3 Hover/Elevated */
-  --bg: #080C16;
-  --surface: #121B2E;
-  --surface-muted: #1C2942;
-  --surface-elevated: #253657;
-  --topbar-bg: rgba(11, 16, 29, 0.94);
-  --scrim: rgba(2, 6, 18, 0.78);
+  /* Tier 0 canvas → Tier 1 card → Tier 2 nested → Tier 3 hover/elevated */
+  --nl-color-bg: var(--nl-ref-navy-950);
+  --nl-color-surface: var(--nl-ref-navy-800);
+  --nl-color-surface-muted: var(--nl-ref-navy-700);
+  --nl-color-surface-elevated: var(--nl-ref-navy-600);
+  --nl-color-topbar: rgba(11, 16, 29, 0.94);
+  --nl-color-scrim: rgba(2, 6, 18, 0.78);
 
-  /* Crisp, non-washed-out text hierarchy */
-  --ink: #F8FAFC;
-  --ink-muted: #CBD5E1;
-  --ink-subtle: #94A3B8;
+  --nl-color-ink: var(--nl-ref-slate-50);
+  --nl-color-ink-muted: var(--nl-ref-slate-300);
+  --nl-color-ink-subtle: var(--nl-ref-slate-400);
 
-  /* Solid fills tuned for WCAG AA contrast with #FFFFFF / --on-primary */
-  --primary: #14B8A6;
-  --primary-hover: #2DD4BF;
-  --primary-soft: rgba(20, 184, 166, 0.18);
-  --primary-ink: #5EEAD4;
-  --on-primary: #032623;
+  --nl-color-primary: var(--nl-ref-teal-500);
+  --nl-color-primary-hover: var(--nl-ref-teal-400);
+  --nl-color-primary-soft: rgba(20, 184, 166, 0.18);
+  --nl-color-primary-ink: var(--nl-ref-teal-300);
+  --nl-color-on-primary: var(--nl-ref-teal-950);
 
-  --accent: #2563EB;
-  --accent-soft: rgba(59, 130, 246, 0.22);
-  --accent-ink: #93C5FD;
+  --nl-color-accent: var(--nl-ref-blue-600);
+  --nl-color-accent-hover: var(--nl-ref-blue-700);
+  --nl-color-accent-soft: rgba(59, 130, 246, 0.22);
+  --nl-color-accent-ink: var(--nl-ref-blue-300);
+  --nl-color-on-accent: var(--nl-ref-white);
 
-  --amber: #B45309;
-  --amber-soft: rgba(245, 158, 11, 0.20);
-  --amber-ink: #FDE68A;
+  --nl-color-amber: var(--nl-ref-amber-700);
+  --nl-color-amber-hover: var(--nl-ref-amber-800);
+  --nl-color-amber-soft: rgba(245, 158, 11, 0.20);
+  --nl-color-amber-ink: var(--nl-ref-amber-200);
+  --nl-color-on-amber: var(--nl-ref-white);
 
-  --danger: #E11D48;
-  --danger-soft: rgba(244, 63, 94, 0.20);
-  --danger-ink: #FDA4AF;
+  --nl-color-danger: var(--nl-ref-rose-600);
+  --nl-color-danger-hover: var(--nl-ref-rose-700);
+  --nl-color-danger-soft: rgba(244, 63, 94, 0.20);
+  --nl-color-danger-ink: var(--nl-ref-rose-300);
+  --nl-color-on-danger: var(--nl-ref-white);
 
-  --success: #059669;
-  --success-soft: rgba(16, 185, 129, 0.20);
-  --success-ink: #6EE7B7;
+  --nl-color-success: var(--nl-ref-emerald-600);
+  --nl-color-success-hover: var(--nl-ref-emerald-500);
+  --nl-color-success-soft: rgba(16, 185, 129, 0.20);
+  --nl-color-success-ink: var(--nl-ref-emerald-300);
+  --nl-color-on-success: var(--nl-ref-navy-900); /* v3 fix: #FFFFFF on #059669 = 3.77 → fails AA */
 
-  /* Per-Unit Identity Colors (Units 1-6, Dark Mode — bright legible accents) */
-  --unit-u1: #2DD4BF; --unit-u1-soft: rgba(45, 212, 191, 0.16); --unit-u1-ink: #5EEAD4;
-  --unit-u2: #38BDF8; --unit-u2-soft: rgba(56, 189, 248, 0.16); --unit-u2-ink: #7DD3FC;
-  --unit-u3: #60A5FA; --unit-u3-soft: rgba(96, 165, 250, 0.18); --unit-u3-ink: #93C5FD;
-  --unit-u4: #A78BFA; --unit-u4-soft: rgba(167, 139, 250, 0.18); --unit-u4-ink: #DDD6FE;
-  --unit-u5: #FB923C; --unit-u5-soft: rgba(251, 146, 60, 0.18); --unit-u5-ink: #FED7AA;
-  --unit-u6: #FB7185; --unit-u6-soft: rgba(251, 113, 133, 0.18); --unit-u6-ink: #FECDD3;
+  --nl-color-unit-1: var(--nl-ref-teal-400);   --nl-color-unit-1-soft: rgba(45, 212, 191, 0.16);  --nl-color-unit-1-ink: var(--nl-ref-teal-300);
+  --nl-color-unit-2: var(--nl-ref-sky-400);    --nl-color-unit-2-soft: rgba(56, 189, 248, 0.16);  --nl-color-unit-2-ink: var(--nl-ref-sky-300);
+  --nl-color-unit-3: var(--nl-ref-blue-400);   --nl-color-unit-3-soft: rgba(96, 165, 250, 0.18);  --nl-color-unit-3-ink: var(--nl-ref-blue-300);
+  --nl-color-unit-4: var(--nl-ref-violet-400); --nl-color-unit-4-soft: rgba(167, 139, 250, 0.18); --nl-color-unit-4-ink: var(--nl-ref-violet-200);
+  --nl-color-unit-5: var(--nl-ref-orange-400); --nl-color-unit-5-soft: rgba(251, 146, 60, 0.18);  --nl-color-unit-5-ink: var(--nl-ref-orange-200);
+  --nl-color-unit-6: var(--nl-ref-rose-400);   --nl-color-unit-6-soft: rgba(251, 113, 133, 0.18); --nl-color-unit-6-ink: var(--nl-ref-rose-200);
 
-  --unit-w04: var(--unit-u2); --unit-w04-soft: var(--unit-u2-soft); --unit-w04-ink: var(--unit-u2-ink);
-  --unit-w08: var(--unit-u3); --unit-w08-soft: var(--unit-u3-soft); --unit-w08-ink: var(--unit-u3-ink);
-  --unit-w09: var(--unit-u3); --unit-w09-soft: var(--unit-u3-soft); --unit-w09-ink: var(--unit-u3-ink);
-  --unit-w13: var(--unit-u4); --unit-w13-soft: var(--unit-u4-soft); --unit-w13-ink: var(--unit-u4-ink);
-  --unit-w15: var(--unit-u5); --unit-w15-soft: var(--unit-u5-soft); --unit-w15-ink: var(--unit-u5-ink);
+  --nl-color-hero-grad-start: var(--nl-ref-white);
+  --nl-color-hero-grad-end: var(--nl-ref-teal-300);
 
-  --hero-grad-start: #FFFFFF;
-  --hero-grad-end: #5EEAD4;
+  --nl-color-border: var(--nl-ref-navy-500);
+  --nl-color-border-strong: var(--nl-ref-navy-400);
+  --nl-color-border-control: var(--nl-ref-navy-300); /* v3 fix: ≥3:1 on all 4 tiers */
 
-  /* Solid crisp structural borders so cards never melt into the canvas */
-  --border: #2C3D5C;
-  --border-strong: #4A628A;
-  --focus-ring: #2DD4BF;
+  --nl-color-focus: var(--nl-ref-teal-400);
 
-  --terminal-bg: #050912;
-  --terminal-surface: #0F172A;
-  --terminal-ink: #F1F5F9;
-  --terminal-muted: #94A3B8;
-  --terminal-accent: #2DD4BF;
-  --terminal-border: #33486B;
+  --nl-color-terminal-bg: var(--nl-ref-navy-1000);
+  --nl-color-terminal-surface: var(--nl-ref-slate-900);
+  --nl-color-terminal-ink: var(--nl-ref-slate-100);
+  --nl-color-terminal-muted: var(--nl-ref-slate-400);
+  --nl-color-terminal-accent: var(--nl-ref-teal-400);
+  --nl-color-terminal-border: var(--nl-ref-navy-450);
 
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
-  --shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.62);
-  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --nl-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --nl-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
+  --nl-shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.62);
+  --nl-shadow-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* ==========================================================================
+   TONE SURFACES — a shell opts in with data-tone="learning|auth|console".
+   Three emotional contexts, one token system: only *density, radius, measure
+   and elevation* change — never the palette, never the semantics.
+   ========================================================================== */
+[data-tone="learning"] {
+  --nl-tone-radius: var(--nl-radius-lg);
+  --nl-tone-pad: var(--nl-space-300);
+  --nl-tone-gap: var(--nl-space-200);
+  --nl-tone-measure: 68ch;
+  --nl-tone-shadow: var(--nl-shadow-sm);
+  --nl-tone-max-width: 980px;
+}
+
+[data-tone="auth"] {
+  --nl-tone-radius: var(--nl-radius-xl);
+  --nl-tone-pad: var(--nl-space-400);
+  --nl-tone-gap: var(--nl-space-300);
+  --nl-tone-measure: 42ch;
+  --nl-tone-shadow: var(--nl-shadow-lg);
+  --nl-tone-max-width: 420px;
+}
+
+[data-tone="console"] {
+  --nl-tone-radius: var(--nl-radius-md);
+  --nl-tone-pad: var(--nl-space-200);
+  --nl-tone-gap: var(--nl-space-100);
+  --nl-tone-measure: 120ch;
+  --nl-tone-shadow: var(--nl-shadow-sm);
+  --nl-tone-max-width: 1180px;
+}
+
+/* ==========================================================================
+   REDUCED MOTION — collapses every --nl-motion-dur-* to ~0.
+   Because legacy --dur-* aliases point at these, app.css honours it for free.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --nl-motion-dur-fast: 1ms;
+    --nl-motion-dur-base: 1ms;
+    --nl-motion-dur-slow: 1ms;
+    --nl-motion-ease: linear;
+  }
 }

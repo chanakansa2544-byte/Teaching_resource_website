@@ -13,6 +13,7 @@
   var NetLab = global.NetLab = global.NetLab || {};
   var PROGRESS_STORAGE_KEY = 'netlab-progress-v1';
   var PROGRESS_OWNER_KEY = 'netlab-progress-owner';
+  var PENDING_SCORES_KEY = 'netlab-pending-scores';
   var ID_RE = /^[a-z0-9]{3,20}$/;
   var MIN_PASSWORD_LENGTH = 8;
 
@@ -79,6 +80,7 @@
     try {
       global.localStorage.removeItem(PROGRESS_STORAGE_KEY);
       global.localStorage.removeItem(PROGRESS_OWNER_KEY);
+      global.localStorage.removeItem(PENDING_SCORES_KEY);
     } catch (e) {
       /* ignore storage errors */
     }

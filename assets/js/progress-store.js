@@ -11,6 +11,8 @@
   var NetLab = global.NetLab = global.NetLab || {};
   var STORAGE_KEY = 'netlab-progress-v1';
   var OWNER_KEY = 'netlab-progress-owner';
+  var PENDING_SCORES_KEY = 'netlab-pending-scores';
+  var MAX_PENDING_SCORES = 50;
   var SCHEMA_VERSION = 1;
   var TOTAL_WEEKS = 17;
   var SYNC_DEBOUNCE_MS = 1200;
@@ -312,6 +314,119 @@
     return merged;
   }
 
+  function readPersistedPendingScores(expectedUserId) {
+    if (!expectedUserId || !global.localStorage) return [];
+    try {
+      var raw = global.localStorage.getItem(PENDING_SCORES_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || parsed.owner !== String(expectedUserId) || !Array.isArray(parsed.items)) {
+        global.localStorage.removeItem(PENDING_SCORES_KEY);
+        return [];
+      }
+      var clean = [];
+      for (var i = 0; i < parsed.items.length && clean.length < MAX_PENDING_SCORES; i++) {
+        var it = parsed.items[i];
+        if (!it || typeof it !== 'object') continue;
+        var wk = String(it.week || '');
+        var sc = Number(it.score);
+        var mx = Number(it.maxScore);
+        if (!/^w(0[1-9]|1[0-8])$/.test(wk)) continue;
+        if (!Number.isFinite(sc) || !Number.isFinite(mx) || mx <= 0 || mx > 100 || sc < 0 || sc > mx) continue;
+        clean.push({
+          userId: String(expectedUserId),
+          week: wk,
+          score: sc,
+          maxScore: mx
+        });
+      }
+      return clean;
+    } catch (e) {
+      try {
+        if (global.localStorage) global.localStorage.removeItem(PENDING_SCORES_KEY);
+      } catch (err2) {
+        /* ignore */
+      }
+      return [];
+    }
+  }
+
+  function writePersistedPendingScores(userId, items) {
+    try {
+      if (!global.localStorage) return;
+      if (!userId || !Array.isArray(items) || items.length === 0) {
+        global.localStorage.removeItem(PENDING_SCORES_KEY);
+        return;
+      }
+      var clean = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it || String(it.userId || '') !== String(userId)) continue;
+        clean.push({
+          week: String(it.week || ''),
+          score: Number(it.score),
+          maxScore: Number(it.maxScore)
+        });
+      }
+      if (clean.length === 0) {
+        global.localStorage.removeItem(PENDING_SCORES_KEY);
+        return;
+      }
+      if (clean.length > MAX_PENDING_SCORES) {
+        clean = clean.slice(clean.length - MAX_PENDING_SCORES);
+      }
+      global.localStorage.setItem(PENDING_SCORES_KEY, JSON.stringify({
+        owner: String(userId),
+        items: clean
+      }));
+    } catch (e) {
+      /* ignore storage errors */
+    }
+  }
+
+  function mergePendingQueues(userId, memQueue, diskQueue) {
+    var combined = [];
+    var seen = Object.create(null);
+    var sources = [diskQueue || [], memQueue || []];
+    for (var s = 0; s < sources.length; s++) {
+      var list = sources[s];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || String(it.userId || '') !== String(userId)) continue;
+        var sig = it.week + '|' + it.score + '|' + it.maxScore;
+        if (seen[sig]) continue;
+        seen[sig] = true;
+        combined.push({
+          userId: String(userId),
+          week: it.week,
+          score: it.score,
+          maxScore: it.maxScore
+        });
+      }
+    }
+    if (combined.length > MAX_PENDING_SCORES) {
+      combined = combined.slice(combined.length - MAX_PENDING_SCORES);
+    }
+    return combined;
+  }
+
+  function enqueuePendingScore(userId, week, score, maxScore) {
+    if (!userId) return;
+    var diskQueue = readPersistedPendingScores(userId);
+    pendingScores = mergePendingQueues(userId, pendingScores, diskQueue);
+    var sig = week + '|' + score + '|' + maxScore;
+    var exists = pendingScores.some(function (it) {
+      return (it.week + '|' + it.score + '|' + it.maxScore) === sig;
+    });
+    if (!exists) {
+      pendingScores.push({ userId: String(userId), week: week, score: score, maxScore: maxScore });
+      if (pendingScores.length > MAX_PENDING_SCORES) {
+        pendingScores = pendingScores.slice(pendingScores.length - MAX_PENDING_SCORES);
+      }
+    }
+    writePersistedPendingScores(userId, pendingScores);
+  }
+
   function cancelPendingSync() {
     syncGeneration++;
     if (syncTimer) {
@@ -321,6 +436,13 @@
     syncDirty = false;
     pendingMerge = null;
     pendingScores = [];
+    try {
+      if (global.localStorage) {
+        global.localStorage.removeItem(PENDING_SCORES_KEY);
+      }
+    } catch (e) {
+      /* ignore storage errors */
+    }
     lastScoreSubmission = null;
     mergeBaseDirty = false;
     hydratedUserId = null;
@@ -421,6 +543,7 @@
           if (global.localStorage) {
             global.localStorage.removeItem(STORAGE_KEY);
             global.localStorage.removeItem(OWNER_KEY);
+            global.localStorage.removeItem(PENDING_SCORES_KEY);
           }
         } catch (e) {
           /* ignore storage errors */
@@ -480,11 +603,13 @@
           syncDirty = true;
           scheduleRemoteSync(combined);
           dispatchEvent('netlab:progress-synced', { source: 'merged' });
+          flushPendingScores();
           return combined;
         }
         saveState(remoteState, { skipRemote: true });
         writeOwner(reqUserId);
         dispatchEvent('netlab:progress-synced', { source: 'remote' });
+        flushPendingScores();
         return remoteState;
       }
 
@@ -492,6 +617,7 @@
       if (hadUnsyncedOwnEdits) {
         scheduleRemoteSync(localState);
       }
+      flushPendingScores();
       return localState;
     })();
 
@@ -528,6 +654,7 @@
     if (shouldMerge || hadEditsDuringBanner) {
       await upsertRemoteProgress(nextState);
     }
+    flushPendingScores();
     dispatchEvent('netlab:progress-synced', {
       source: shouldMerge ? 'merged' : 'remote'
     });
@@ -537,12 +664,15 @@
   async function flushPendingScores() {
     var user = getCurrentUser();
     var db = NetLab.db;
-    if (!user || !db || typeof db.from !== 'function' || pendingScores.length === 0) return;
+    if (!user || !db || typeof db.from !== 'function') return;
+    var reqUserId = user.id;
+    var diskQueue = readPersistedPendingScores(reqUserId);
+    pendingScores = mergePendingQueues(reqUserId, pendingScores, diskQueue);
+    if (pendingScores.length === 0) return;
     if (global.navigator && global.navigator.onLine === false) return;
     var reqGen = syncGeneration;
-    var reqUserId = user.id;
     var queue = pendingScores.slice();
-    pendingScores = [];
+    var remaining = [];
     for (var i = 0; i < queue.length; i++) {
       var item = queue[i];
       if (!item || item.userId !== reqUserId) continue;
@@ -555,13 +685,17 @@
         });
         if (reqGen !== syncGeneration) return;
         if (res && res.error) {
-          pendingScores.push(item);
+          remaining.push(item);
         }
       } catch (e) {
         if (reqGen !== syncGeneration) return;
-        pendingScores.push(item);
+        remaining.push(item);
       }
     }
+    var activeUserAfter = getCurrentUser();
+    if (reqGen !== syncGeneration || !activeUserAfter || activeUserAfter.id !== reqUserId) return;
+    pendingScores = mergePendingQueues(reqUserId, remaining, []);
+    writePersistedPendingScores(reqUserId, pendingScores);
   }
 
   async function submitWorksheetScore(unitId, earned, total) {
@@ -583,7 +717,7 @@
     lastScoreSubmission = { key: dedupeKey, ts: nowMs };
     var reqGen = syncGeneration;
     if (global.navigator && global.navigator.onLine === false) {
-      pendingScores.push({ userId: user.id, week: week, score: score, maxScore: maxScore });
+      enqueuePendingScore(user.id, week, score, maxScore);
       setSyncStatus('offline', 'ออฟไลน์: บันทึกคะแนนใบงานรอซิงก์เมื่อกลับมาออนไลน์');
       return false;
     }
@@ -597,14 +731,14 @@
       });
       if (reqGen !== syncGeneration) return false;
       if (res && res.error) {
-        pendingScores.push({ userId: user.id, week: week, score: score, maxScore: maxScore });
+        enqueuePendingScore(user.id, week, score, maxScore);
         setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว (จะลองส่งใหม่อัตโนมัติ)');
         return false;
       }
       return true;
     } catch (e) {
       if (reqGen !== syncGeneration) return false;
-      pendingScores.push({ userId: user.id, week: week, score: score, maxScore: maxScore });
+      enqueuePendingScore(user.id, week, score, maxScore);
       setSyncStatus('error', 'บันทึกคะแนนใบงานขึ้นระบบไม่สำเร็จชั่วคราว (จะลองส่งใหม่อัตโนมัติ)');
       return false;
     }

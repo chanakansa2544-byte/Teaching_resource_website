@@ -346,7 +346,7 @@ code, pre, .mono {
   min-height: var(--tap-min);
   padding: var(--space-75) var(--space-100);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1px solid var(--nl-color-border-control, var(--border-strong));
   background-color: var(--surface);
   color: var(--ink);
   font-size: var(--text-sm);
@@ -3571,7 +3571,7 @@ code, pre, .mono {
 .security-overlay {
   position: fixed;
   inset: 0;
-  z-index: 280;
+  z-index: var(--nl-z-blocker, 900);
   background-color: var(--scrim);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -5407,7 +5407,7 @@ body.app-auth-locked .footer-links {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 900;
+  z-index: var(--nl-z-notice, 280);
   max-width: min(380px, calc(100vw - 32px));
   padding: 10px 14px;
   border-radius: var(--radius-md);
@@ -5651,7 +5651,7 @@ body.app-auth-locked .footer-links {
 .teacher-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--nl-z-modal, 160);
   display: flex;
   align-items: center;
   justify-content: center;

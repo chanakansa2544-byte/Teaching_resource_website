@@ -286,4 +286,47 @@ test.describe('v3.0.0 Phase 3 & 4: Progress Sync & Worksheet Scores', () => {
     expect(synced.w03Complete).toBe(true);
     expect(synced.w06Study).toBe(true);
   });
+
+  test('9. Persists offline worksheet score queue across page reload and clears on flush or sign-out', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'student', failSync: false });
+    await page.goto(`${baseUrl}/index.html#/unit/w09/study`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('worksheet-quiz')).toBeVisible();
+    await expect.poll(async () => {
+      return page.evaluate(() => window.localStorage.getItem('netlab-progress-owner'));
+    }, { timeout: 5000 }).toBe('uuid-student-test');
+
+    // Simulate network/remote failure during worksheet submission
+    await page.evaluate(() => {
+      window.__mockSupabaseState.failSync = true;
+    });
+    await page.locator('[data-quiz-input="w09-q1"]').fill('2001:DB8::1');
+    await page.getByTestId('check-worksheet-btn').click();
+    await expect(page.getByTestId('sync-status-notice')).toBeVisible();
+
+    const persistedRaw = await page.evaluate(() => window.localStorage.getItem('netlab-pending-scores'));
+    expect(persistedRaw).toBeTruthy();
+    const persisted = JSON.parse(persistedRaw);
+    expect(persisted.owner).toBe('uuid-student-test');
+    expect(persisted.items.some((it) => it.week === 'w09' && it.score >= 1)).toBe(true);
+
+    // Reload with remote sync recovered (mock resets failSync to false): score queue flushes automatically
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => {
+      return page.evaluate(() => window.__mockSupabaseState.scoreInserts.length);
+    }, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+
+    const clearedAfterFlush = await page.evaluate(() => window.localStorage.getItem('netlab-pending-scores'));
+    expect(clearedAfterFlush).toBeNull();
+
+    // Queue created before sign-out must also be removed cleanly on sign-out
+    await page.evaluate(() => {
+      window.localStorage.setItem('netlab-pending-scores', JSON.stringify({
+        owner: 'uuid-student-test',
+        items: [{ week: 'w01', score: 8, maxScore: 10 }],
+      }));
+    });
+    await page.getByTestId('signout-btn').click();
+    await expect(page.getByTestId('login-view')).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.getItem('netlab-pending-scores'))).toBeNull();
+  });
 });

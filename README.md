@@ -3,9 +3,9 @@
 เว็บไซต์สื่อการสอนแบบโต้ตอบในรูปแบบ **E-Learning 3 เสาหลัก + 1 เสาเสริมปฏิบัติการ (Slides ↔ Study & Self-Check Worksheet ↔ Interactive Lab + Lab Practice & Rubric)** สำหรับนักศึกษาระดับ ปวช.1 สาขาวิชาเทคโนโลยีสารสนเทศ ครอบคลุมเนื้อหา **ครบทั้ง 6 หน่วยการเรียนรู้ (17 สัปดาห์เรียน: `w01`–`w17`)** พร้อมไดอะแกรม SVG คลังคำศัพท์ Flashcards และระบบติดตามสถานะเฉพาะเครื่องสำหรับใช้ประกอบการเรียนการสอนและงานวิจัยในชั้นเรียน (Classroom Action Research)
 
 **เจ้าของผลงานและผู้วิจัย:** **คุณ ชนกันต์ แสงขัติย์** (Chanakan) — สาขาวิชาเทคโนโลยีสารสนเทศ วิทยาลัยเทคโนโลยีโปลิเทคนิคลานนา เชียงใหม่  
-**เวอร์ชันปัจจุบัน:** **`v2.7.3` (System-Verified Practice Checklist + 6-Format Creative Worksheets + 100% Visual Slides)** — Branch `v2.7.3-verified-practice-worksheets` / `main` | Tag `v2.7.3`
+**เวอร์ชันปัจจุบัน:** **`v3.0.0` (Supabase Auth + RBAC + Cloud Sync + Teacher Dashboard + Password Reset + Design System v3.0.0 + Self-Hosted SDK)** — Branch `v3.0.0-auth-supabase` | (`main` ยังคง `v2.7.3` จนกว่าจะประกาศใช้จริง)
 
-**GitHub Repository:** `https://github.com/chanakansa2544-byte/-.git`
+**GitHub Repository:** `https://github.com/chanakansa2544-byte/Teaching_resource_website.git`
 
 ---
 
@@ -15,7 +15,8 @@
 
 | เวอร์ชัน / Tag | Branch | วันที่อัปเดต | สรุปสิ่งที่อัปเดตและพัฒนาในเวอร์ชันนี้ | แพตช์โน้ตฉบับเต็ม |
 |---|---|---|---|---|
-| **`v2.7.3`** *(ล่าสุด)* | `v2.7.3-verified-practice-worksheets` / `main` | 2026-12-19 | **System-Verified Practice Checklist & Creative 6-Format Worksheets (ครบ 17 สัปดาห์):** ยกเลิกช่องติ๊กข้ามเอง เปลี่ยนเป็นระบบตรวจหลักฐานจริง `88/88` ขั้นตอน (`answer`/`choice`/`evidence`) และยกระดับใบงานทั้ง 17 สัปดาห์ (`94` ข้อ) เป็น 6 รูปแบบสร้างสรรค์ (`จับคู่`, `เรียงลำดับ`, `จัดหมวดหมู่`, `ตอบสั้น/CLI`, `วิเคราะห์ปลายเปิดพร้อม Rubric`, `เลือกตอบสถานการณ์`) | [`PATCH_NOTES/v2.7.3.md`](./PATCH_NOTES/v2.7.3.md) |
+| **`v3.0.0`** *(กำลังเตรียมปล่อย)* | `v3.0.0-auth-supabase` | 2026-12-28 | **Authentication Gate, RBAC, Cloud Sync, Teacher Dashboard & Design System v3.0.0:** ล็อกอินด้วยรหัสนักเรียน (PostgreSQL RLS + Supabase Auth), ซิงก์ความก้าวหน้า + คะแนนใบงาน + คิวออฟไลน์, แดชบอร์ดครู (`#/teacher`), ตรวจความก้าวหน้า 17 สัปดาห์รายคน (`#/progress`), รีเซ็ตรหัสผ่านผ่าน Edge Function, Self-Host `supabase-js` และโทเคนสี WCAG AA 90/90 | [`PATCH_NOTES/v3.0.0.md`](./PATCH_NOTES/v3.0.0.md) |
+| **`v2.7.3`** *(Production `main`)* | `v2.7.3-verified-practice-worksheets` / `main` | 2026-12-19 | **System-Verified Practice Checklist & Creative 6-Format Worksheets (ครบ 17 สัปดาห์):** ยกเลิกช่องติ๊กข้ามเอง เปลี่ยนเป็นระบบตรวจหลักฐานจริง `88/88` ขั้นตอน (`answer`/`choice`/`evidence`) และยกระดับใบงานทั้ง 17 สัปดาห์ (`94` ข้อ) เป็น 6 รูปแบบสร้างสรรค์ (`จับคู่`, `เรียงลำดับ`, `จัดหมวดหมู่`, `ตอบสั้น/CLI`, `วิเคราะห์ปลายเปิดพร้อม Rubric`, `เลือกตอบสถานการณ์`) | [`PATCH_NOTES/v2.7.3.md`](./PATCH_NOTES/v2.7.3.md) |
 | **`v2.7.2`** | `v2.7.2-full-visual-slides` | 2026-12-19 | **100% Visual Slides & 20 SVG Diagrams (ครบ 17/17 สัปดาห์):** เพิ่มไดอะแกรม SVG 8 ภาพใหม่ (`12 → 20` ภาพ ครบทุกสัปดาห์ทั้ง Slides & Study), อัปเกรดสไลด์เชิงภาพครบ `128/128` หน้า (`100%` ทะลุเกณฑ์ `>= 90%`), และเพิ่ม **Slide Focus Mode** + **Diagram Zoom Lightbox** | [`PATCH_NOTES/v2.7.2.md`](./PATCH_NOTES/v2.7.2.md) |
 | **`v2.7.1`** | `v2.7.1-guided-learning` | 2026-12-19 | **Guided Learning & Mobile Navigation:** ปรับหน้าหลักเริ่มจากสไลด์และเรียนต่อจากกิจกรรมล่าสุด, ย่อเมนู/สารบัญบนมือถือ, เพิ่มทางลัดและสารบัญใบเนื้อหา/ใบงาน, คงสถานะแล็บขณะสลับกิจกรรมในบทเดียวกัน, ปรับเกณฑ์เรียนแล้ว และแก้คำอธิบาย 1000BASE-T ครบทั้งเนื้อหาและแผนภาพ | [`PATCH_NOTES/v2.7.1.md`](./PATCH_NOTES/v2.7.1.md) |
 | **`v2.7.0`** | `v2.7.0-visual-slides-pilot` | 2026-12-19 | **Visual Slide Engine & ต้นแบบ 3 สัปดาห์ (`w03`, `w06`, `w11`):** เพิ่มโครงสร้างสไลด์เชิงภาพ 5 รูปแบบ (`keyStats`, `visualCards`, `compare`, `steps`, `cliExample`) + Split View + Slide Progress Bar, ขยายไดอะแกรม SVG จาก 9 → 12 ภาพ, อัปเกรดสไลด์ 3 สัปดาห์ต้นแบบครบ 19/19 หน้า, และกระชับส่วนหัวห้องเรียน | [`PATCH_NOTES/v2.7.0.md`](./PATCH_NOTES/v2.7.0.md) |
@@ -48,10 +49,11 @@
    - **เรียนต่อจากกิจกรรมล่าสุด (Continue Learning):** เริ่มเรียนจากสไลด์และกลับไปยังกิจกรรม/สไลด์ล่าสุดได้จากหน้าหลัก พร้อมย่อเมนู/สารบัญบนมือถือ (`<= 640px`, ปุ่ม `>= 48px`)
    - **คลังคำศัพท์ & Flashcards (`#/glossary`):** 48 คำศัพท์ ปวช.1 (8 คำ × 6 หน่วย) พลิกการ์ด กรองหน่วย/สถานะ สุ่มลำดับ และบันทึกสถานะการจำลงเครื่อง
    - **Topbar Global Search:** ค้นหาสัปดาห์ สไลด์ ใบเนื้อหา ปฏิบัติการ และคำศัพท์ได้ทันทีจากทุกหน้า (กด `/` บนคีย์บอร์ด) พร้อมปรับ Breakpoint มือถือ/แท็บเล็ตที่ `<= 1024px`
-4. **หน้าความก้าวหน้าการเรียนเฉพาะเครื่องและความปลอดภัยในห้องเรียน (`#/progress` & `security-guard.js`):**
-   - **บันทึกสถานะเฉพาะเครื่อง (`localStorage['netlab-progress-v1']`):** แสดงป้าย **`✓ เรียนแล้ว`** บนการ์ดหน้าหลัก, แผน 17 สัปดาห์, หัวบทเรียน และหน้า **`#/progress`** (แสดงเฉพาะสรุปความก้าวหน้าผู้เรียน 17 สัปดาห์ + สถิติ Flashcards โดยไม่ใช้ Login หรือฐานข้อมูลหลังบ้าน)
-   - **ป้องกันการแอบแก้หน้าเว็บ (`security-guard.js`):** บล็อก `F12`, `Ctrl+Shift+I/J/C/K`, `Ctrl+U`, `Ctrl+S`, คลิกขวา Inspect และคืนค่าคะแนนใบงานอัตโนมัติหากถูกแก้ DOM (ผู้สอนสลับโหมดป้องกันได้ด้วย `Ctrl+Alt+Shift+D`)
-   - **แยกเครื่องมือครูและคู่มือการสอนไปเฟส 2 (`v3.0.0`):** แผงควบคุมสำหรับครูผู้สอน คู่มือการใช้งานสื่อการสอน และแดชบอร์ดวิจัยในชั้นเรียนจะเปิดเฉพาะสิทธิ์ผู้สอนหลังเชื่อมระบบ Login ในเฟส 2
+4. **ระบบบัญชีผู้เรียน สิทธิ์ครู และความก้าวหน้าข้ามอุปกรณ์ (`v3.0.0`):**
+   - **Authentication & RBAC (`#/login` & Supabase RLS):** บังคับเข้าสู่ระบบด้วยรหัสนักเรียน (สังเคราะห์ `@netlab.local`), เก็บ Session ใน `sessionStorage` ปลอดภัยสำหรับเครื่องห้องแล็บ, อ่านสิทธิ์ `student`/`teacher` จากตาราง `profiles`/`roster` และเปิดใช้หน้า `labs/*.html` แบบติด Auth Gate
+   - **Cloud Sync & Offline Queue (`progress-store.js`):** ซิงก์ `netlab-progress-v1` ลงตาราง `public.progress` และบันทึกคะแนนใบงานลง `public.scores` พร้อมคิวส่งซ้ำใน `localStorage['netlab-pending-scores']` เมื่อออฟไลน์หรือเน็ตสะดุด
+   - **Teacher Dashboard & Student Progress Inspector (`#/teacher` & `#/progress`):** สรุปยอดสมัครรายห้อง, เพิ่ม/แก้ไข/ปลดบัญชี, สร้าง/คัดลอก/ปิดรหัสห้อง, รีเซ็ตรหัสผ่านผ่าน Edge Function `teacher-reset-password`, ส่งออก CSV (มีคำเตือน PDPA) และดูความก้าวหน้านักเรียนรายคนครบทั้ง 17 สัปดาห์
+   - **ป้องกันการแอบแก้หน้าเว็บ (`security-guard.js`):** บล็อก `F12`, `Ctrl+Shift+I/J/C/K`, `Ctrl+U`, `Ctrl+S`, คลิกขวา Inspect และคืนค่าคะแนนใบงานอัตโนมัติหากถูกแก้ DOM (ยกเว้นอัตโนมัติเมื่อเข้าสู่ระบบเป็นสิทธิ์ครู หรือกด `Ctrl+Alt+Shift+D`)
 5. **สรุปบทเรียนทั้งหมด 6 หน่วยการเรียนรู้ (`w01`–`w17`):**
    - **หน่วยที่ 1 (`w01`–`w03`):** พื้นฐานสื่อสาร & Duplex, PAN–WAN & มาตรฐาน IEEE, P2P vs Client-Server
    - **หน่วยที่ 2 (`w04`–`w06`):** OSI 7 Layers & สื่อกลาง, เข้าหัวสาย T568A/B & ตู้แร็ค 19", อุปกรณ์เครือข่าย & Wi-Fi AP
@@ -59,7 +61,9 @@
    - **หน่วยที่ 4 (`w11`–`w13`):** NOS & โหมดเครือข่าย VM, สิทธิ์ไฟล์ `chmod` & NTFS, บริการ DHCP (DORA) & DNS `nslookup`
    - **หน่วยที่ 5 (`w14`–`w15`):** ออกแบบ SOHO, Rack Mount 19" & Packet Tracer Link-LED, Firewall ACL & Phishing Forensics
    - **หน่วยที่ 6 (`w16`–`w17`):** Search Operators & Cloud 3-2-1 Backup, พ.ร.บ. คอมพิวเตอร์ฯ & จรรยาบรรณ PAPA / 5G / Wi-Fi 7
-6. **ขอบเขตที่รอทำในเฟส 2 (`v3.0.0` / `v3.0.0+` — มติ 2026-12-19):** ยัง **ไม่เปิดใช้** ระบบข้อสอบปลายภาค (`w18` — เริ่มเมื่อสไลด์และห้องแล็บทดลองเล่นเสร็จ **> 89%**), **Pre-test / Post-test** (จะเก็บใน Database จริงพร้อมระบบ Login/SSO), และการเก็บข้อมูลวิจัย CAR / การแยกสิทธิ์ / การยินยอม (Consent — เฟสหลัง `v3.0.0+`)
+6. **ขอบเขตในระยะถัดไป (`v3.1+`):**
+   - **ระบบข้อสอบปลายภาค (`w18`) และ Pre-test / Post-test Flow + CAR Analytics:** หน้าทำแบบทดสอบวัดผลก่อน-หลังเรียน + RPC สรุป `mean / S.D.` รายสัปดาห์ สำหรับงานวิจัยในชั้นเรียน
+   - **Offline Read-Only Mode & Consent v2:** Service Worker สำหรับอ่านสไลด์/แล็บเมื่อไม่มีอินเทอร์เน็ตเต็มรูปแบบ และปุ่มเปลี่ยนรหัสผ่านด้วยตนเองสำหรับผู้เรียน/ครู
 
 ---
 
@@ -78,25 +82,32 @@
 ├── archive/
 │   └── v1.0-original/                # สำเนาโค้ดต้นฉบับ v1.0.0 (7 ไฟล์ ไม่แก้ไข)
 ├── assets/
-│   ├── css/                          # Design System Tokens & App Stylesheet (Light + Dark)
+│   ├── css/                          # Design System Tokens v3.0.0 (WCAG AA 90/90) & App Stylesheet
+│   ├── vendor/                       # ไลบรารีในเครื่อง (Self-hosted supabase.min.js v2.99.3)
 │   └── js/
 │       ├── icons.js                  # Bootstrap window.NetLab, SVG Icons, Theme & escapeHtml
 │       ├── course-data.js            # ข้อมูลหลักสูตร 6 หน่วย 17 สัปดาห์ & แผนเฟส 2
 │       ├── diagrams.js               # 20 ไดอะแกรม Vector SVG ครบ 17/17 สัปดาห์ประกอบสไลด์และใบเนื้อหา
 │       ├── demo-content.js           # เนื้อหาชุดหลัก (w04, w08, w09, w13, w15)
 │       ├── content/                  # เนื้อหาครบทุกสัปดาห์ (u12, u34, u56), practice-data.js (17 สัปดาห์), glossary-data.js (48 คำ)
-│       ├── progress-store.js         # ระบบบันทึกสถานะเฉพาะเครื่อง (netlab-progress-v1) & NetLab.teacherAuth
-│       ├── security-guard.js         # ระบบป้องกัน F12, คลิกขวา, แก้คะแนน DOM & คีย์ลัดผู้สอน
+│       ├── supabase-client.js        # ตัวเชื่อมต่อ Supabase Auth & PostgREST (sessionStorage)
+│       ├── auth-store.js             # จัดการ Session, สิทธิ์ student/teacher (frozen) และสมัครสมาชิก
+│       ├── progress-store.js         # ซิงก์ความก้าวหน้า/คะแนนใบงาน + คิวออฟไลน์ (netlab-pending-scores)
+│       ├── security-guard.js         # ระบบป้องกัน F12, คลิกขวา, แก้คะแนน DOM & รองรับสิทธิ์ครู
 │       ├── views/
+│       │   ├── login-view.js         # หน้าเข้าสู่ระบบ & สมัครสมาชิก (#/login)
+│       │   ├── teacher-view.js       # แดชบอร์ดครูผู้สอน (#/teacher)
 │       │   ├── unit-workspace.js     # หน้า 3-Pillar + เสาเสริม Practice & Rubric + Smart Unit Switcher
 │       │   ├── glossary-view.js      # หน้าคลังคำศัพท์ & Flashcards 48 คำ (#/glossary)
-│       │   └── progress-view.js      # หน้าสรุปความก้าวหน้าการเรียนเฉพาะเครื่อง (#/progress)
+│       │   └── progress-view.js      # สรุปความก้าวหน้าผู้เรียน / ตัวตรวจ 17 สัปดาห์สำหรับครู (#/progress)
 │       ├── labs/                     # โมดูลกิจกรรมโต้ตอบครบทั้ง 17 สัปดาห์ (w01–w17)
-│       └── app.js                    # Hash Router, Global Search & Guided Course Hub
-├── labs/                             # ลิงก์เดิมจาก v1.0 (อัปเกรด Wrapper รองรับ UI ใหม่)
-├── package.json                      # เวอร์ชัน 2.7.3 และสคริปต์รัน Playwright E2E Tests
+│       └── app.js                    # Auth Route Guard, Hash Router, Global Search & Guided Course Hub
+├── supabase/                         # SQL Migrations (RLS/Triggers) & Edge Functions (`teacher-reset-password`)
+├── .github/workflows/playwright.yml  # GitHub Actions CI ตรวจ Syntax + รัน Playwright ทุก Push/PR
+├── labs/                             # ลิงก์เดิมจาก v1.0 (อัปเกรด Wrapper + Auth Gate)
+├── package.json                      # เวอร์ชัน 3.0.0 และสคริปต์รัน Playwright E2E Tests
 ├── playwright.config.mjs             # ค่าคอนฟิก Playwright
-└── tests/                            # ชุดทดสอบอัตโนมัติ (E2E & Regression Security)
+└── tests/                            # ชุดทดสอบอัตโนมัติ (Auth/RBAC, Chaos Matrix, E2E, Sync, Regression, Teacher)
 ```
 
 ---

@@ -4,8 +4,8 @@
 **ระดับชั้น / หลักสูตร:** ประกาศนียบัตรวิชาชีพ ชั้นปีที่ 1 (ปวช.1) ภาคเรียนที่ 2 | หลักสูตร ปวช. พุทธศักราช 2567 สาขาวิชาเทคโนโลยีสารสนเทศ  
 **สถานศึกษา:** วิทยาลัยเทคโนโลยีโปลิเทคนิคลานนา เชียงใหม่  
 **เจ้าของผลงานและผู้วิจัย:** **คุณ ชนกันต์ แสงขัติย์** (Chanakan) — สาขาวิชาเทคโนโลยีสารสนเทศ วิทยาลัยเทคโนโลยีโปลิเทคนิคลานนา เชียงใหม่  
-**สถานะเวอร์ชันปัจจุบัน:** **`v2.7.3` (System-Verified Practice Checklist 88/88 + Creative 6-Format Worksheets 17/17 + 100% Visual Slides & 20 SVG Diagrams: พร้อมขึ้นเฟส 2 `v3.0.0`)**  
-**Repository ต้นทางและเป้าหมาย:** `https://github.com/chanakansa2544-byte/-.git`  
+**สถานะเวอร์ชันปัจจุบัน:** **`v3.0.0` (As-Built on `v3.0.0-auth-supabase`: Supabase Auth + RBAC + Cloud Sync + Teacher Dashboard + Password Reset + Design System v3.0.0 + Self-Hosted SDK)** *(Production `main` ยังคงเป็น `v2.7.3` จนกว่าจะเปิดใช้จริง)*  
+**Repository ต้นทางและเป้าหมาย:** `https://github.com/chanakansa2544-byte/Teaching_resource_website.git`  
 **โฟลเดอร์สื่อการสอนต้นฉบับ:** `G:\My Drive\ฝึกสอนโปลิ\เทอม 2\21900-1005 เครือข่ายคอมพิวเตอร์`
 
 ---
@@ -108,29 +108,38 @@
 
 ---
 
-## 5. สถาปัตยกรรมเทคโนโลยี (Zero-Build Static Modular Architecture)
+## 5. สถาปัตยกรรมเทคโนโลยี (Zero-Build Static Modular + Supabase Backend)
 
-- **Stack:** HTML5 + CSS3 Custom Properties (`assets/css/tokens.css`, `assets/css/app.css`) + Classic `<script defer>` Modules ภายใต้ Namespace `window.NetLab` + Inline Vector SVG (`icons.js`, `diagrams.js`) + Playwright E2E/Regression Tests (`tests/`).
-- **Zero-Backend & Offline Ready:** ทำงานได้ 100% บน GitHub Pages (`main / (root)` + `.nojekyll`), Local HTTP Server และ `file://` โดยไม่ใช้ Bundler หรือฐานข้อมูลหลังบ้าน
-- **การบันทึกข้อมูลฝั่ง Client (`v2.6.0`):** ใช้ `localStorage` เพียง 2 Key คือ `'netlab-theme'` (ธีม Light/Dark) และ `'netlab-progress-v1'` (สถานะการเรียนเฉพาะเครื่องใน `progress-store.js`) ส่วนสถานะปลดล็อกแผงควบคุมครู (`NetLab.teacherAuth`) เก็บใน **In-Memory** เท่านั้นและรีเซ็ตกลับเป็นล็อกทุกครั้งที่โหลดหน้าใหม่
-- **ความปลอดภัย (`security-guard.js`):** บล็อก `F12`, `Ctrl+Shift+I/J/C/K`, `Ctrl+U`, `Ctrl+S`, คลิกขวา Inspect, ป้องกันแก้คะแนน DOM ด้วย `MutationObserver`, ล็อกโครงสร้างหลักสูตรด้วย `Object.freeze` และเชื่อมคีย์ลัด `Ctrl+Alt+Shift+D` ผ่าน Event `netlab:teacher-toggle`
+- **Stack:** HTML5 + CSS3 Custom Properties Design System v3.0.0 (`assets/css/tokens.css` & `tokens.json`, `assets/css/app.css` ที่ผ่านคอนทราสต์ WCAG 2.1 AA 90/90 คู่สี) + Classic `<script defer>` Modules ภายใต้ Namespace `window.NetLab` + Inline Vector SVG (`icons.js`, `diagrams.js`) + Self-hosted Supabase JS SDK v2.99.3 (`assets/vendor/supabase.min.js`) + Playwright E2E/Regression/Chaos Tests (`tests/`) + GitHub Actions CI (`.github/workflows/playwright.yml`).
+- **Cloud Backend & Shared-PC Safety (`v3.0.0`):**
+  - **Authentication & RBAC:** Supabase Auth (`sessionStorage` ป้องกันค้างสิทธิ์ข้ามคาบบนเครื่องแล็บ) พร้อม PostgreSQL RLS + Trigger ยืนยันตัวตนกับตาราง `roster` และ `class_codes` (สิทธิ์ `student`/`teacher` อ่านจากฐานข้อมูลเท่านั้น, `NetLab.auth` ถูก freeze เป็น read-only)
+  - **Data Persistence & Offline Queue:** บันทึกความก้าวหน้าลงตาราง `public.progress` และคะแนนใบงานลง `public.scores` โดยเก็บแคชเฉพาะผู้ใช้ที่ล็อกอิน (`netlab-progress-v1`, `netlab-progress-owner`) และคิวคะแนนออฟไลน์ (`netlab-pending-scores`) ที่ล้างทิ้งทันทีเมื่อออกจากระบบหรือเปลี่ยนผู้ใช้
+  - **Teacher Edge Function:** รีเซ็ตรหัสผ่านนักเรียนผ่าน `supabase/functions/teacher-reset-password` พร้อม Audit Log (`password_reset_logs`) โดยไม่แตะต้องความก้าวหน้าและคะแนนเดิม
+- **ความปลอดภัยฝั่ง UI (`security-guard.js`):** บล็อก `F12`, `Ctrl+Shift+I/J/C/K`, `Ctrl+U`, `Ctrl+S`, คลิกขวา Inspect (อนุญาตเฉพาะช่องกรอก/CLI และข้ามอัตโนมัติสำหรับสิทธิ์ครู), ป้องกันแก้คะแนน DOM ด้วย `MutationObserver` และล็อกโครงสร้างหลักสูตรด้วย `Object.freeze`
 
 ---
 
-## 6. แผนการพัฒนาในอนาคตที่ยังไม่เปิดใช้งาน (Planned Phase 2 — `v3.0.0`)
+## 6. สถานะเฟส 2 ที่พัฒนาแล้ว (`v3.0.0` As-Built) และแผนระยะถัดไป (`v3.1+`)
 
-**หมายเหตุสำคัญด้านขอบเขต (ยืนยันมติเจ้าของงาน 2026-12-19):** ในเวอร์ชัน `v2.7.3` เป้าหมายสไลด์เชิงภาพ (`128/128` หน้า = `100%`), ไดอะแกรม SVG ครบ 17 สัปดาห์ (`20` ภาพ), Checklist ปฏิบัติการแบบตรวจยืนยันโดยระบบ (`88/88` ขั้นตอน) และใบงานสร้างสรรค์ 6 รูปแบบ (`94` ข้อ ครบ 17 สัปดาห์) เสร็จสมบูรณ์แล้ว แต่ยัง **ไม่ได้สร้าง** ระบบข้อสอบปลายภาค (`w18`), ระบบล็อกอิน/SSO, แผงควบคุมและคู่มือครูผู้สอนฝั่งหน้าเว็บ หรือฐานข้อมูลหลังบ้าน ซึ่งสงวนไว้สำหรับเฟส 2 (`v3.0.0` / `v3.0.0+`):
-
-| ความสามารถที่สงวนไว้ในเฟส 2 (`v3.0.0` / `v3.0.0+`) | รายละเอียดทางเทคนิคและการนำไปใช้ในงานวิจัย CAR | สถานะปัจจุบัน (`v2.7.3`) |
+### 6.1 ความสามารถที่พัฒนาและทดสอบผ่านแล้วใน `v3.0.0` (`v3.0.0-auth-supabase`)
+| ความสามารถใน `v3.0.0` | รายละเอียดทางเทคนิค | สถานะ |
 |---|---|---|
-| **1. โหมดสอบปลายภาค (`w18`)** | แบบทดสอบประมวลผลสัมฤทธิ์รวมหน่วยที่ 1–6 (สุ่มข้อสอบ, จับเวลาสอบ, ล็อกผลสอบส่งเซิร์ฟเวอร์) — **เงื่อนไขก่อนเริ่ม: เนื้อหา สไลด์ และห้องแล็บทดลองเล่นเสร็จ > 89%** | **ยังไม่เปิดใช้งาน** (`#/unit/w18/lab` แสดงป้ายแผนพัฒนา) |
-| **2. ระบบล็อกอินและโปรไฟล์ผู้เรียน (Authentication / SSO)** | เข้าสู่ระบบด้วย Google Workspace for Education (วิทยาลัยเทคโนโลยีโปลิเทคนิคลานนา) หรือรหัสนักศึกษา + ห้องเรียน | **ยังไม่เปิดใช้งาน** (ใช้งานได้ทันทีโดยไม่ล็อกอิน) |
-| **3. ฐานข้อมูลจริงฝั่ง Backend & Pre-test / Post-test** | เก็บคะแนน **Pre-test / Post-test** (พร้อม Lab / Checklist) ลง **Database จริงฝั่ง Backend** โดยทำพร้อมระบบ Login/SSO | **ยังไม่เปิดใช้งาน** (ปัจจุบันเก็บเฉพาะความก้าวหน้าการเรียนบนเครื่องผ่าน `netlab-progress-v1`) |
-| **4. แผงควบคุมครูผู้สอน, การแยกสิทธิ์, Consent & CAR Dashboard (`v3.0.0+`)** | แยกสิทธิ์ผู้เรียน/ผู้สอน, การยินยอมเก็บข้อมูล (Consent), แผงควบคุมและคู่มือครู, วิเคราะห์ Error Heatmap รายข้อ, สถิติ ร้อยละ / ค่าเฉลี่ย / S.D. / t-test และ Export `.csv` / `.xlsx` | **เลื่อนไปเฟสหลัง (`v3.0.0+`)** *(ย้ายออกจากหน้าเว็บผู้เรียนตั้งแต่ `v2.6.1`)* |
+| **1. ระบบล็อกอิน สมัครสมาชิก & Auth Gate (`#/login`, `labs/*.html`)** | เข้าสู่ระบบด้วยรหัสนักเรียน, ตรวจสอบรหัสห้อง + รายชื่อ `roster` จาก Trigger ฝั่ง DB, แสดงคำทักทายชื่อจริงและปุ่มเปิด/ปิดดูรหัสผ่าน | **เสร็จสมบูรณ์ (พร้อมทดสอบ Preview)** |
+| **2. การแยกสิทธิ์ครู/นักเรียน (RBAC)** | สิทธิ์ `student`/`teacher` อ่านจาก `public.profiles` + RLS (`is_teacher()`) ถอดรหัสผ่าน legacy PIN ออกถาวร | **เสร็จสมบูรณ์** |
+| **3. Cloud Sync ความก้าวหน้าและคะแนนใบงาน** | ซิงก์ตาราง `progress` และบันทึก `scores` (`kind = 'worksheet'`) พร้อมคิวออฟไลน์ `netlab-pending-scores` และหน้า `merge` สำหรับเครื่องที่มีข้อมูลเก่า | **เสร็จสมบูรณ์** |
+| **4. แดชบอร์ดครู (`#/teacher`) & ตัวตรวจความก้าวหน้า 17 สัปดาห์ (`#/progress`)** | ตัวนับสมัครรายห้อง, กรอง/เรียงลำดับรายชื่อ, เพิ่ม/แก้ไข/ปลดบัญชี, คัดลอก/สร้าง/ปิดรหัสห้อง + เตือนชื่อห้องไม่ตรง, ส่งออก CSV, รีเซ็ตรหัสผ่าน และดูความก้าวหน้ารายบุคคลทั้ง 17 สัปดาห์ | **เสร็จสมบูรณ์** |
+| **5. Design System v3.0.0 + Self-Hosted SDK + GitHub Actions CI** | ปรับ `tokens.css` ผ่าน AA 90/90 คู่สี, แก้ z-index hierarchy, Self-host `supabase.min.js` ลดพึ่งพา CDN ภายนอก และตั้ง CI รัน Playwright อัตโนมัติ | **เสร็จสมบูรณ์** |
+
+### 6.2 แผนระยะถัดไป (`v3.1+` Planned Roadmap)
+| ความสามารถที่วางแผนไว้ใน `v3.1+` | รายละเอียดและเป้าหมายงานวิจัย CAR | สถานะ |
+|---|---|---|
+| **1. Pre-test / Post-test Flow & CAR Analytics (`v3.1`)** | หน้าทำข้อสอบวัดผลก่อน-หลังเรียน (`kind = 'pretest' | 'posttest'`), RPC `teacher_class_stats()` คำนวณค่าเฉลี่ย / S.D. / t-test รายสัปดาห์ และตารางส่งออกคะแนนรายคน × 17 สัปดาห์ | **รอพัฒนา (`v3.1`)** |
+| **2. โหมดสอบปลายภาค (`w18`)** | กำหนด Exam Spec 1 หน้า (จำนวนข้อ เวลา เกณฑ์คะแนน สุ่มชุดข้อสอบ `kind = 'exam'`) แล้วเปิดใช้หน้าสอบสัปดาห์ที่ 18 | **รอพัฒนา (`v3.1`)** |
+| **3. Offline Read-Only Shell & Self-Service Password / Privacy (`v3.1+`)** | Service Worker เปิดอ่านสไลด์/แล็บเมื่อไม่มีอินเทอร์เน็ตเต็มรูปแบบ, หน้าเปลี่ยนรหัสผ่านด้วยตนเอง, `TeacherTable` แบบ Card บนมือถือ และ Consent v2 (`/privacy`) | **รอพัฒนา (`v3.1+`)** |
 
 ---
 
-## 7. ประวัติการปล่อยเวอร์ชันและลำดับ Branch / Tag (`v1.0.0` – `v3.0.0`)
+## 7. ประวัติการปล่อยเวอร์ชันและลำดับ Branch / Tag (`v1.0.0` – `v3.1+`)
 
 | เวอร์ชัน / Tag | Branch | สถานะ | ขอบเขตงานและเป้าหมาย |
 |---|---|---|---|
@@ -146,9 +155,9 @@
 | **`v2.7.0`** | `v2.7.0-visual-slides-pilot` | เสร็จสิ้น (Visual Slide Pilot) | สร้าง Visual Slide Engine 5 รูปแบบ + Split View + Slide Progress Bar, เพิ่ม 3 ไดอะแกรม SVG (`9 → 12` ภาพ), อัปเกรดต้นแบบ 3 สัปดาห์ (`w03`, `w06`, `w11` ครบ `19/19` สไลด์) |
 | **`v2.7.1`** | `v2.7.1-guided-learning` | เสร็จสิ้น (Guided Learning & Mobile UX) | ปรับหน้าหลักเริ่มจากสไลด์ + เรียนต่อจากล่าสุด, จัดหัวบทเรียน 4 เสา + ย่อเมนูบนมือถือ (`<= 640px`), เพิ่มทางลัดและสารบัญใบเนื้อหา/ใบงาน, จำสไลด์ล่าสุดและคงสถานะแล็บในบทเดียวกัน, ปรับเกณฑ์เรียนแล้ว (`>= 70%` หรือปฏิบัติครบ), และแก้คำอธิบาย 1000BASE-T/100BASE-TX ครบทั้งเนื้อหาและแผนภาพ |
 | **`v2.7.2`** | `v2.7.2-full-visual-slides` | เสร็จสิ้น (100% Visual Slides & 20 SVGs) | ขยายไดอะแกรม SVG ครบ 20 ภาพ (`17/17` สัปดาห์ทั้ง Slides & Study), อัปเกรดสไลด์เชิงภาพครบ `128/128` หน้า (`100%` เกินเกณฑ์ `>= 90%`), และเพิ่ม Slide Focus Mode + Diagram Zoom Lightbox |
-| **`v2.7.3`** *(ปัจจุบัน)* | `v2.7.3-verified-practice-worksheets` / `main` | **เสร็จสิ้น (Verified Practice & Creative Worksheets)** | **เปลี่ยน Checklist ปฏิบัติการเป็นระบบตรวจยืนยันโดยระบบครบ `88/88` ขั้นตอน (Anti-Skip ไม่มีช่องติ๊กข้ามเอง) และอัปเกรดใบงานครบ 17 สัปดาห์ (`94` ข้อ) เป็นกิจกรรมสร้างสรรค์ 6 รูปแบบ (`matching`, `ordering`, `classify`, `input`, `analysis`, `choice`)** |
-| **`v3.0.0`** | *(Planned Phase 2)* | **รอพัฒนา (เฟส 2)** | Login/SSO + **Database จริงฝั่ง Backend** สำหรับ **Pre-test / Post-test** + ข้อสอบปลายภาค `w18` (เริ่มหลังสไลด์และห้องแล็บเสร็จ > 89%) |
-| **`v3.0.0+`** | *(Planned Later Phase)* | **เฟสหลัง** | แผงควบคุมและคู่มือครูผู้สอน, การแยกสิทธิ์, การยินยอมเก็บข้อมูล (Consent) และ Teacher Analytics Dashboard สำหรับงานวิจัย CAR |
+| **`v2.7.3`** *(Production `main`)* | `v2.7.3-verified-practice-worksheets` / `main` | **เสร็จสิ้น (Verified Practice & Creative Worksheets)** | **เปลี่ยน Checklist ปฏิบัติการเป็นระบบตรวจยืนยันโดยระบบครบ `88/88` ขั้นตอน (Anti-Skip ไม่มีช่องติ๊กข้ามเอง) และอัปเกรดใบงานครบ 17 สัปดาห์ (`94` ข้อ) เป็นกิจกรรมสร้างสรรค์ 6 รูปแบบ (`matching`, `ordering`, `classify`, `input`, `analysis`, `choice`)** |
+| **`v3.0.0`** *(ปัจจุบันบน Preview)* | `v3.0.0-auth-supabase` | **เสร็จสมบูรณ์ (พร้อมทดสอบก่อนขึ้น `main`)** | Supabase Auth (`sessionStorage`), RBAC, Cloud Sync + คิวคะแนนออฟไลน์, แดชบอร์ดครู, ตรวจความก้าวหน้า 17 สัปดาห์รายคน, Edge Function รีเซ็ตรหัสผ่าน, Self-hosted SDK และ Design System v3.0.0 |
+| **`v3.1+`** *(Planned Phase 3)* | *(รอวางแผน)* | **รอพัฒนา (เฟสถัดไป)** | Pre-test / Post-test + CAR Stats (`mean / S.D. / t-test`), ข้อสอบปลายภาค `w18`, Service Worker Offline Read-Only Shell, เปลี่ยนรหัสผ่านด้วยตนเอง และ Consent v2 |
 
 ---
 

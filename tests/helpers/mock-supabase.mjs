@@ -3,7 +3,7 @@
    Intercepts the pinned CDN script URL via page.route() and provides an
    in-memory window.supabase.createClient compatible with auth-store.js.
    ========================================================================== */
-export const SUPABASE_CDN_GLOB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/**';
+export const SUPABASE_CDN_GLOB = '**/assets/vendor/supabase.min.js*';
 
 export async function mockSupabase(page, options = {}) {
   const {
