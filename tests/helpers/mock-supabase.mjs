@@ -124,6 +124,24 @@ export async function mockSupabase(page, options = {}) {
       max_score: 10,
       created_at: '2026-12-22T01:05:00Z',
     });
+    if (cfg.initialSubmissions) {
+      Object.keys(cfg.initialSubmissions).forEach(function (subUid) {
+        var subMap = cfg.initialSubmissions[subUid] || {};
+        ['pretest', 'posttest'].forEach(function (k) {
+          var sub = subMap[k];
+          if (sub) {
+            state.scoreRows.push({
+              user_id: subUid,
+              week: k === 'pretest' ? 'w01' : 'w17',
+              kind: k,
+              score: sub.score,
+              max_score: sub.max_score,
+              created_at: sub.submitted_at || '2026-12-29T02:00:00Z',
+            });
+          }
+        });
+      });
+    }
   }
 
   if (cfg.initialProgress) {

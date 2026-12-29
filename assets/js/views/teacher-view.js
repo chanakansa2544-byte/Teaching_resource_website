@@ -129,7 +129,12 @@
 
   function formatScoreText(scoreRow) {
     if (!scoreRow) return '-';
-    return scoreRow.week + ': ' + scoreRow.score + '/' + scoreRow.max_score;
+    var label = scoreRow.kind === 'pretest'
+      ? 'Pre-test'
+      : (scoreRow.kind === 'posttest'
+        ? 'Post-test'
+        : (scoreRow.kind === 'exam' ? 'Final' : scoreRow.week));
+    return label + ': ' + scoreRow.score + '/' + scoreRow.max_score;
   }
 
   function triggerCsvDownload(filename, csvContent) {

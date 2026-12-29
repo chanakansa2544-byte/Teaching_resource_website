@@ -376,7 +376,8 @@
       if (state.phase !== 'active') return;
       var total = state.order.length;
       var answered = countAnswered();
-      if (!isTimeout && answered < total && !state.confirmUnanswered) {
+      var timeExpired = Boolean(isTimeout) || getRemainingSec() <= 0;
+      if (!timeExpired && answered < total && !state.confirmUnanswered) {
         state.confirmUnanswered = true;
         render();
         return;
@@ -416,8 +417,10 @@
         state.errorMsg = (err && err.message === 'assessment_closed')
           ? 'แบบทดสอบถูกปิดรับคำตอบแล้ว'
           : ((err && err.message) || 'เกิดข้อผิดพลาดในการส่งคำตอบ กรุณาลองอีกครั้ง');
-        startTimer();
         render();
+        if (getRemainingSec() > 0) {
+          startTimer();
+        }
       }
     }
 

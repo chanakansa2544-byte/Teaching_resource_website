@@ -127,7 +127,8 @@ test.describe('v3.0.0 Pre-test / Post-test (Set A)', () => {
 
     await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('teacher-assessment-controls')).toBeVisible();
-    await expect(page.locator('tr[data-student-row="TEST0001"]')).toContainText('24/30');
+    await expect(page.locator('tr[data-student-row="TEST0001"]')).toContainText('Pre-test: 24/30');
+    await expect(page.locator('tr[data-student-row="TEST0001"]')).not.toContainText('w01: 24/30');
 
     // Toggle Post-test open
     const togglePostBtn = page.getByTestId('toggle-posttest-btn');
