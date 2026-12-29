@@ -169,4 +169,24 @@ test.describe('v3.0.0 Pre-test / Post-test (Set A)', () => {
       expect(runOverflow).toBeLessThanOrEqual(0);
     }
   });
+
+  test('5. Home surfaces Pre/Post live entry for students & teachers and hides GitHub repo links', async ({ page }) => {
+    for (const role of ['student', 'teacher']) {
+      await mockSupabase(page, { loggedIn: true, role });
+      await page.goto('about:blank');
+      await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+
+      await expect(page.getByTestId('home-assessment-cta')).toBeVisible();
+      await expect(page.getByTestId('home-assessment-card')).toBeVisible();
+      await expect(page.getByTestId('home-assessment-card')).toContainText('เปิดใช้งานแล้ว');
+      await expect(page.getByTestId('future-plan-notice')).toHaveCount(0);
+
+      // Zero GitHub links in footer or page
+      const hasGithubLink = await page.evaluate(() => {
+        const links = Array.from(document.querySelectorAll('a'));
+        return links.some((a) => /github\.com|คลังโค้ด/i.test((a.href || '') + ' ' + (a.textContent || '')));
+      });
+      expect(hasGithubLink).toBe(false);
+    }
+  });
 });

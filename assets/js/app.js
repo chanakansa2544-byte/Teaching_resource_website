@@ -596,6 +596,8 @@
     var heroCtaHtml = isTeacher
       ? '<a href="#/teacher" class="btn btn-primary hero-primary-cta" data-testid="teacher-dashboard-cta">' +
         icon('users', 'nl-icon-sm') + '<span>แดชบอร์ดครูผู้สอน</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
+        '<a href="#/assessment" class="btn btn-secondary" data-testid="home-assessment-cta">' +
+        icon('award', 'nl-icon-sm') + '<span>แบบทดสอบก่อน/หลังเรียน</span></a>' +
         '<a href="#/progress" class="btn btn-secondary" data-testid="teacher-progress-cta">' +
         icon('award', 'nl-icon-sm') + '<span>ความก้าวหน้านักเรียน</span></a>' +
         '<a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-ghost" data-testid="continue-learning">' +
@@ -680,17 +682,22 @@
       '    </div>' +
       '  </section>' +
 
-      '  <section class="page-section" aria-labelledby="future-plan-heading">' +
-      '    <div class="future-notice-bar" id="future-plan-notice" data-testid="future-plan-notice">' +
+      '  <section class="page-section" aria-labelledby="home-assessment-heading">' +
+      '    <div class="card future-notice-bar" id="home-assessment-card" data-testid="home-assessment-card">' +
       '      <div class="future-notice-top">' +
       '        <div class="future-notice-copy">' +
-      '          <span class="badge badge-planned">' + icon('lock', 'nl-icon-sm') + '<span>แผนพัฒนาขั้นถัดไป</span></span>' +
+      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งานแล้ว • 30 ข้อ / 30 นาที</span></span>' +
       '          <div>' +
-      '            <h2 id="future-plan-heading" class="future-bar-title">ระบบ Pre-test / Post-test และข้อสอบปลายภาค (W18)</h2>' +
-      '            <p class="future-bar-desc">ปัจจุบันเปิดใช้งานระบบบัญชีนักเรียน/ครู แดชบอร์ดครู และซิงก์ความก้าวหน้าผ่าน Supabase (v3.0.0) เรียบร้อยแล้ว ส่วนการตรวจข้อสอบฝั่งเซิร์ฟเวอร์จะพัฒนาต่อในเฟสถัดไป</p>' +
+      '            <h2 id="home-assessment-heading" class="future-bar-title">แบบทดสอบก่อนเรียน (Pre-test) และหลังเรียน (Post-test)</h2>' +
+      '            <p class="future-bar-desc">ทำแบบทดสอบรายบุคคลได้ชุดละ 1 ครั้ง ตรวจคะแนนและบันทึกผลฝั่งเซิร์ฟเวอร์อัตโนมัติ (ส่วนข้อสอบปลายภาค W18 จะเปิดเพิ่มเติมในขั้นถัดไป)</p>' +
       '          </div>' +
       '        </div>' +
-      '        <button type="button" class="btn btn-ghost btn-sm" data-future-trigger aria-haspopup="dialog">' + icon('info', 'nl-icon-sm') + '<span>ดูรายละเอียดเฟส 2</span></button>' +
+      '        <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '          <a href="#/assessment" class="btn btn-primary btn-sm">' + icon('award', 'nl-icon-sm') + '<span>เข้าสู่หน้าแบบทดสอบ Pre/Post</span></a>' +
+      (isTeacher
+        ? '<a href="#/teacher" class="btn btn-secondary btn-sm">' + icon('users', 'nl-icon-sm') + '<span>เปิด/ปิดระบบสอบ (แดชบอร์ดครู)</span></a>'
+        : '') +
+      '        </div>' +
       '      </div>' +
       '      <div class="future-chips-row">' + futureChipsHtml + '</div>' +
       '    </div>' +
@@ -851,9 +858,12 @@
       '    <div class="card-muted" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center;">' +
       '      <div>' +
       '        <strong>สัปดาห์ที่ 18: การสอบปลายภาคและการประเมินสมรรถนะรายวิชา</strong>' +
-      '        <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-top: 4px;">ทฤษฎี 1 ชั่วโมง + ปฏิบัติ 3 ชั่วโมง ประเมินผลรวมหน่วยที่ 1 ถึง 6 (ยังไม่เปิดโหมดสอบในเวอร์ชันนี้ — เตรียมเชื่อมพร้อมระบบล็อกอินและคลังคะแนนในเฟส 2)</p>' +
+      '        <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-top: 4px;">ทฤษฎี 1 ชั่วโมง + ปฏิบัติ 3 ชั่วโมง ประเมินผลรวมหน่วยที่ 1 ถึง 6 (แบบทดสอบ Pre-test / Post-test 30 ข้อ เปิดใช้งานแล้วที่หน้าแบบทดสอบ ส่วนข้อสอบปลายภาค W18 จะเปิดในขั้นถัดไป)</p>' +
       '      </div>' +
-      '      <a href="#/progress" class="btn btn-secondary btn-sm">ดูความก้าวหน้าการเรียนของฉัน</a>' +
+      '      <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '        <a href="#/assessment" class="btn btn-primary btn-sm">ไปหน้าแบบทดสอบ Pre/Post</a>' +
+      '        <a href="#/progress" class="btn btn-secondary btn-sm">ดูความก้าวหน้าการเรียนของฉัน</a>' +
+      '      </div>' +
       '    </div>' +
       '  </section>' +
       '</div>';
