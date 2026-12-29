@@ -352,7 +352,7 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     const firstCard = page.getByTestId('lesson-card-w01');
     await expect(firstCard.locator('.lesson-status')).toBeVisible();
     await expect(firstCard.locator('.lesson-progress')).toBeVisible();
-    await expect(firstCard.locator('.lesson-quick a')).toHaveCount(3);
+    await expect(firstCard.locator('.lesson-quick a')).toHaveCount(5);
 
     // 1100px, 1024px & 960px show inline search and collapse nav into drawer toggle; 390px hides topbar signout (stays in drawer)
     for (const tabletW of [1100, 1024, 960]) {

@@ -474,31 +474,43 @@
       '  <summary>เปลี่ยนบทเรียน</summary>' +
       renderUnitSwitcherHtml(unit.id, mode) +
       '</details>' +
-      '  <p class="activity-nav-label">กิจกรรมในบทเรียน <span>เลือกได้ตามต้องการ</span></p>' +
+      '  <p class="activity-nav-label">กิจกรรมในบทเรียน <span>เรียงตามลำดับการเรียนรู้รายสัปดาห์</span></p>' +
       '  <nav class="pillar-tabs" aria-label="กิจกรรมในบทเรียน">' +
+      '    <a href="#/unit/' + esc(unit.id) + '/pretest" class="pillar-tab' + (mode === 'pretest' ? ' is-active' : '') + '"' +
+      (mode === 'pretest' ? ' aria-current="page"' : '') + ' data-testid="pillar-tab-pretest">' +
+      '      <span class="pillar-step-num">1</span>' +
+      icon('compass', 'nl-icon-sm') +
+      '      <span>ก่อนเรียน</span>' +
+      '    </a>' +
       '    <a href="#/unit/' + esc(unit.id) + '/slides" class="pillar-tab' + (mode === 'slides' ? ' is-active' : '') + '"' +
       (mode === 'slides' ? ' aria-current="page"' : '') + ' data-testid="pillar-tab-slides">' +
-      '      <span class="pillar-step-num">1</span>' +
+      '      <span class="pillar-step-num">2</span>' +
       icon('slides', 'nl-icon-sm') +
       '      <span>สไลด์ (' + slideCount + ' หน้า)</span>' +
       '    </a>' +
       '    <a href="#/unit/' + esc(unit.id) + '/study" class="pillar-tab' + (mode === 'study' ? ' is-active' : '') + '"' +
       (mode === 'study' ? ' aria-current="page"' : '') + ' data-testid="pillar-tab-study">' +
-      '      <span class="pillar-step-num">2</span>' +
+      '      <span class="pillar-step-num">3</span>' +
       icon('book', 'nl-icon-sm') +
       '      <span>เนื้อหาและใบงาน</span>' +
       '    </a>' +
       '    <a href="#/unit/' + esc(unit.id) + '/lab" class="pillar-tab' + (mode === 'lab' ? ' is-active' : '') + '"' +
       (mode === 'lab' ? ' aria-current="page"' : '') + ' data-testid="pillar-tab-lab">' +
-      '      <span class="pillar-step-num">3</span>' +
+      '      <span class="pillar-step-num">4</span>' +
       icon('flask', 'nl-icon-sm') +
       '      <span>ทดลองแล็บ</span>' +
       '    </a>' +
       '    <a href="#/unit/' + esc(unit.id) + '/practice" class="pillar-tab' + (mode === 'practice' ? ' is-active' : '') + '"' +
       (mode === 'practice' ? ' aria-current="page"' : '') + ' data-testid="pillar-tab-practice">' +
-      '      <span class="pillar-step-num">4</span>' +
+      '      <span class="pillar-step-num">5</span>' +
       icon('clipboard', 'nl-icon-sm') +
       '      <span>ฝึกปฏิบัติ</span>' +
+      '    </a>' +
+      '    <a href="#/unit/' + esc(unit.id) + '/posttest" class="pillar-tab' + (mode === 'posttest' ? ' is-active' : '') + '"' +
+      (mode === 'posttest' ? ' aria-current="page"' : '') + ' data-testid="pillar-tab-posttest">' +
+      '      <span class="pillar-step-num">6</span>' +
+      icon('award', 'nl-icon-sm') +
+      '      <span>หลังเรียน</span>' +
       '    </a>' +
       '  </nav>' +
       (objectivesHtml
@@ -1987,17 +1999,21 @@
       return function () {};
     }
 
-    var safeMode = (mode === 'slides' || mode === 'study' || mode === 'practice') ? mode : 'lab';
+    var safeMode = (mode === 'pretest' || mode === 'slides' || mode === 'study' || mode === 'practice' || mode === 'posttest') ? mode : 'lab';
     if (cachedLab && cachedLab.unitId !== unitId) releaseCachedLab();
     if (NetLab.progress) NetLab.progress.setLastActivity(unitId, safeMode);
     var meta = NetLab.COURSE_META || { code: '21900-1005' };
-    var modeLabel = safeMode === 'slides'
-      ? 'สไลด์เนื้อหา'
-      : safeMode === 'study'
-        ? 'ใบเนื้อหาและใบงาน'
-        : safeMode === 'practice'
-          ? 'คู่มือปฏิบัติการและ Rubric'
-          : 'กิจกรรมทดลองโต้ตอบ';
+    var modeLabel = safeMode === 'pretest'
+      ? 'ทดสอบก่อนเรียน (10 ข้อ)'
+      : safeMode === 'posttest'
+        ? 'ทดสอบหลังเรียน (10 ข้อ)'
+        : safeMode === 'slides'
+          ? 'สไลด์เนื้อหา'
+          : safeMode === 'study'
+            ? 'ใบเนื้อหาและใบงาน'
+            : safeMode === 'practice'
+              ? 'คู่มือปฏิบัติการและ Rubric'
+              : 'กิจกรรมทดลองโต้ตอบ';
     document.title = unit.weekLabel + ' (' + modeLabel + ') | ' + meta.code;
 
     container.innerHTML =
@@ -2052,7 +2068,13 @@
 
     var modeUnmount = null;
 
-    if (safeMode === 'slides') {
+    if (safeMode === 'pretest' || safeMode === 'posttest') {
+      if (typeof NetLab.renderWeeklyAssessmentPanel === 'function') {
+        modeUnmount = NetLab.renderWeeklyAssessmentPanel(bodyEl, unit, safeMode, ctx);
+      } else {
+        bodyEl.innerHTML = '<div class="card"><p>ระบบแบบทดสอบกำลังโหลด กรุณารีเฟรชหน้า</p></div>';
+      }
+    } else if (safeMode === 'slides') {
       modeUnmount = mountSlidesMode(bodyEl, unit, ctx, container);
     } else if (safeMode === 'study') {
       modeUnmount = mountStudyMode(bodyEl, unit, container);

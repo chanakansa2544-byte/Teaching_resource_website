@@ -508,9 +508,11 @@
                 '    <span class="lesson-go">' + (status === 'not-started' ? 'เริ่มเรียน' : 'เรียนต่อ') + ' →</span>' +
                 '  </div>' +
                 '  <div class="lesson-quick">' +
+                '    <a href="#/unit/' + esc(item.id) + '/pretest" class="lesson-sub-link">ก่อนเรียน</a>' +
                 '    <a href="#/unit/' + esc(item.id) + '/slides" class="lesson-sub-link">สไลด์</a>' +
                 '    <a href="#/unit/' + esc(item.id) + '/study" class="lesson-sub-link">ใบงาน</a>' +
                 '    <a href="#/unit/' + esc(item.id) + '/lab" class="lesson-sub-link">แล็บ</a>' +
+                '    <a href="#/unit/' + esc(item.id) + '/posttest" class="lesson-sub-link">หลังเรียน</a>' +
                 '  </div>' +
                 '</article>'
               );
@@ -596,16 +598,12 @@
     var heroCtaHtml = isTeacher
       ? '<a href="#/teacher" class="btn btn-primary hero-primary-cta" data-testid="teacher-dashboard-cta">' +
         icon('users', 'nl-icon-sm') + '<span>แดชบอร์ดครูผู้สอน</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
-        '<a href="#/assessment" class="btn btn-secondary" data-testid="home-assessment-cta">' +
-        icon('award', 'nl-icon-sm') + '<span>แบบทดสอบก่อน/หลังเรียน</span></a>' +
         '<a href="#/progress" class="btn btn-secondary" data-testid="teacher-progress-cta">' +
         icon('award', 'nl-icon-sm') + '<span>ความก้าวหน้านักเรียน</span></a>' +
         '<a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-ghost" data-testid="continue-learning">' +
         icon('book', 'nl-icon-sm') + '<span>เปิดสื่อการสอน</span></a>'
       : '<a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-primary hero-primary-cta" data-testid="continue-learning">' +
         icon('book', 'nl-icon-sm') + '<span>' + esc(startLabel) + '</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
-        '<a href="#/assessment" class="btn btn-secondary" data-testid="home-assessment-cta">' +
-        icon('award', 'nl-icon-sm') + '<span>แบบทดสอบก่อน/หลังเรียน</span></a>' +
         '<a href="#/glossary" class="btn btn-secondary">' +
         icon('book', 'nl-icon-sm') + '<span>คลังคำศัพท์ &amp; Flashcards</span></a>' +
         '<a href="#/progress" class="btn btn-ghost">' +
@@ -638,19 +636,19 @@
       '        </div>' +
       '      </div>' +
       '      <details class="quick-steps-card"' + (global.matchMedia('(min-width: 769px)').matches ? ' open' : '') + '>' +
-      '        <summary class="quick-steps-title">เส้นทางการเรียนที่แนะนำ</summary>' +
+      '        <summary class="quick-steps-title">เส้นทางการเรียนประจำสัปดาห์</summary>' +
       '        <ol class="quick-steps-list">' +
       '          <li>' +
       '            <span class="step-dot">1</span>' +
-      '            <div><strong>ดูสไลด์</strong><span>ทำความรู้จักแนวคิดสำคัญ</span></div>' +
+      '            <div><strong>ทดสอบก่อนเรียน (10 ข้อ)</strong><span>วัดพื้นฐานก่อนเริ่มบทเรียนในแต่ละสัปดาห์</span></div>' +
       '          </li>' +
       '          <li>' +
       '            <span class="step-dot">2</span>' +
-      '            <div><strong>อ่านและทำใบงาน</strong><span>ทบทวนความเข้าใจ</span></div>' +
+      '            <div><strong>เรียนสไลด์ ใบงาน และแล็บ</strong><span>ทำความเข้าใจเนื้อหาและลงมือทดลองปฏิบัติ</span></div>' +
       '          </li>' +
       '          <li>' +
       '            <span class="step-dot">3</span>' +
-      '            <div><strong>ทดลองแล็บและฝึกปฏิบัติ</strong><span>เลือกย้อนกลับไปทบทวนได้ทุกเมื่อ</span></div>' +
+      '            <div><strong>ทดสอบหลังเรียน (10 ข้อ)</strong><span>เปรียบเทียบพัฒนาการก่อนเรียน–หลังเรียนรายสัปดาห์</span></div>' +
       '          </li>' +
       '        </ol>' +
       '      </details>' +
@@ -682,22 +680,19 @@
       '    </div>' +
       '  </section>' +
 
-      '  <section class="page-section" aria-labelledby="home-assessment-heading">' +
-      '    <div class="card future-notice-bar" id="home-assessment-card" data-testid="home-assessment-card">' +
+      '  <section class="page-section" aria-label="แผนพัฒนาในอนาคต">' +
+      '    <div class="card future-notice-bar" data-testid="home-roadmap-notice">' +
       '      <div class="future-notice-top">' +
       '        <div class="future-notice-copy">' +
-      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งานแล้ว • 30 ข้อ / 30 นาที</span></span>' +
+      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>Pre-test &amp; Post-test รายสัปดาห์ • 17 สัปดาห์ × 10 ข้อ</span></span>' +
       '          <div>' +
-      '            <h2 id="home-assessment-heading" class="future-bar-title">แบบทดสอบก่อนเรียน (Pre-test) และหลังเรียน (Post-test)</h2>' +
-      '            <p class="future-bar-desc">ทำแบบทดสอบรายบุคคลได้ชุดละ 1 ครั้ง ตรวจคะแนนและบันทึกผลฝั่งเซิร์ฟเวอร์อัตโนมัติ (ส่วนข้อสอบปลายภาค W18 จะเปิดเพิ่มเติมในขั้นถัดไป)</p>' +
+      '            <h2 class="future-bar-title">ทดสอบก่อนเรียน–หลังเรียนครบทุกสัปดาห์ในบทเรียน</h2>' +
+      '            <p class="future-bar-desc">เปิดทำแบบทดสอบก่อนเรียนและหลังเรียนได้โดยตรงในแต่ละบทเรียน (แท็บ 1 และแท็บ 6) ส่วนข้อสอบปลายภาค W18 และสถิติวิเคราะห์ข้อสอบจะเปิดเพิ่มเติมในเฟสถัดไป</p>' +
       '          </div>' +
       '        </div>' +
-      '        <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-      '          <a href="#/assessment" class="btn btn-primary btn-sm">' + icon('award', 'nl-icon-sm') + '<span>เข้าสู่หน้าแบบทดสอบ Pre/Post</span></a>' +
       (isTeacher
-        ? '<a href="#/teacher" class="btn btn-secondary btn-sm">' + icon('users', 'nl-icon-sm') + '<span>เปิด/ปิดระบบสอบ (แดชบอร์ดครู)</span></a>'
-        : '') +
-      '        </div>' +
+        ? '<a href="#/teacher" class="btn btn-secondary btn-sm">' + icon('users', 'nl-icon-sm') + '<span>เปิด/ปิดสิทธิ์สอบรายสัปดาห์ (แดชบอร์ดครู)</span></a>'
+        : '<a href="#/progress" class="btn btn-secondary btn-sm">' + icon('award', 'nl-icon-sm') + '<span>ดูพัฒนาการทั้ง 17 สัปดาห์</span></a>') +
       '      </div>' +
       '      <div class="future-chips-row">' + futureChipsHtml + '</div>' +
       '    </div>' +
@@ -1103,15 +1098,16 @@
         renderPlannedFallback(main, '');
       }
     } else if (route === 'assessment') {
-      updateActiveNav('assessment');
-      var kindParam = parsed.parts && parsed.parts[1] ? parsed.parts[1] : '';
-      if (typeof NetLab.renderAssessmentView === 'function') {
+      global.history.replaceState(null, '', '#/progress');
+      updateActiveNav('progress');
+      if (typeof NetLab.renderProgressView === 'function') {
         activeController = new AbortController();
-        var assessUnmount = NetLab.renderAssessmentView(main, kindParam, {
-          signal: activeController.signal
+        var prRedirectUnmount = NetLab.renderProgressView(main, {
+          signal: activeController.signal,
+          studentCode: ''
         });
-        if (typeof assessUnmount === 'function') {
-          activeUnmount = assessUnmount;
+        if (typeof prRedirectUnmount === 'function') {
+          activeUnmount = prRedirectUnmount;
         }
       } else {
         renderPlannedFallback(main, '');
@@ -1125,7 +1121,7 @@
       updateActiveNav('unit');
       var unitId = parsed.parts[1] || '';
       var mode = parsed.parts[2] || 'lab';
-      var validModes = { lab: true, slides: true, study: true, practice: true };
+      var validModes = { pretest: true, slides: true, study: true, lab: true, practice: true, posttest: true };
       var hasDemoUnit = NetLab.DEMO_UNITS && Object.prototype.hasOwnProperty.call(NetLab.DEMO_UNITS, unitId);
 
       if (!hasDemoUnit || !validModes[mode]) {

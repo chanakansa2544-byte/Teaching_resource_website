@@ -92,11 +92,14 @@
         return (
           '<tr data-testid="progress-row-' + esc(wkId) + '">' +
           '  <td class="mono"><strong>ส.' + esc(w.week) + '</strong></td>' +
-          '  <td><a href="#/unit/' + esc(wkId) + '/lab">' + esc(w.title) + '</a></td>' +
+          '  <td><a href="#/unit/' + esc(wkId) + '/slides">' + esc(w.title) + '</a></td>' +
+          '  <td class="mono" data-testid="student-pre-' + esc(wkId) + '"><a href="#/unit/' + esc(wkId) + '/pretest" class="table-inline-link">ทำก่อนเรียน</a></td>' +
           '  <td>' + (lesson.slidesRead ? 'อ่านแล้ว' : '—') + '</td>' +
           '  <td>' + (lesson.studyRead ? 'อ่านแล้ว' : '—') + '</td>' +
           '  <td class="mono">' + esc(scoreText) + '</td>' +
           '  <td class="mono">' + checklistSum.done + ' / ' + checklistSum.total + '</td>' +
+          '  <td class="mono" data-testid="student-post-' + esc(wkId) + '"><a href="#/unit/' + esc(wkId) + '/posttest" class="table-inline-link">ทำหลังเรียน</a></td>' +
+          '  <td class="mono" data-testid="student-gain-' + esc(wkId) + '">—</td>' +
           '  <td>' + getStatusText(status) + '</td>' +
           '</tr>'
         );
@@ -108,35 +111,23 @@
       '  <section class="page-header-card">' +
       '    <span class="badge badge-primary">' + icon('award', 'nl-icon-sm') + '<span>ซิงก์ความก้าวหน้ากับบัญชีของคุณ</span></span>' +
       '    <h1 class="page-title" style="margin-top: 10px;">ความก้าวหน้าการเรียนของฉัน</h1>' +
-      '    <p class="section-subtitle">ติดตามผลการเปิดอ่านสไลด์ ใบเนื้อหา คะแนนใบงาน และ Checklist ปฏิบัติการครบทั้ง 17 สัปดาห์ของรายวิชา 21900-1005</p>' +
+      '    <p class="section-subtitle">ติดตามผลสอบก่อนเรียน–หลังเรียน (10 ข้อ/สัปดาห์) การเปิดอ่านสไลด์ ใบเนื้อหา คะแนนใบงาน และ Checklist ปฏิบัติการครบทั้ง 17 สัปดาห์ของรายวิชา 21900-1005</p>' +
       '    <div class="local-notice-banner" data-testid="local-only-notice">' +
       icon('info', 'nl-icon-sm') +
-      '      <span>บันทึกความก้าวหน้าและคะแนนใบงานผูกกับบัญชีของคุณผ่าน Supabase (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)</span>' +
-      '    </div>' +
-      '  </section>' +
-      '  <section class="card" id="student-prepost-card" data-testid="student-prepost-card">' +
-      '    <div class="teacher-summary-head">' +
-      '      <div>' +
-      '        <h2 class="section-title">คะแนนแบบทดสอบก่อนเรียน และหลังเรียน (30 ข้อ)</h2>' +
-      '        <p class="section-subtitle">ผลคะแนนตรวจฝั่งเซิร์ฟเวอร์สำหรับเปรียบเทียบพัฒนาการก่อน–หลังเรียน</p>' +
-      '      </div>' +
-      '      <a href="#/assessment" class="btn btn-secondary btn-sm">ไปหน้าแบบทดสอบ</a>' +
-      '    </div>' +
-      '    <div class="assessment-progress-strip" id="student-prepost-strip">' +
-      '      <span class="badge">Pre-test: กำลังตรวจสอบ...</span>' +
-      '      <span class="badge">Post-test: กำลังตรวจสอบ...</span>' +
+      '      <span>บันทึกความก้าวหน้า คะแนนใบงาน และคะแนนสอบก่อน–หลังเรียนผูกกับบัญชีของคุณผ่าน Supabase (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)</span>' +
       '    </div>' +
       '  </section>' +
 
       '  <section class="card">' +
       '    <div class="teacher-summary-head">' +
       '      <div>' +
-      '        <h2 class="section-title">สรุปความก้าวหน้าการเรียนทั้ง 17 สัปดาห์</h2>' +
-      '        <p class="section-subtitle">บทเรียนจะขึ้นเครื่องหมาย ✓ เรียนแล้ว เมื่อตรวจใบงานผ่าน &ge; 70% หรือผ่านการตรวจสอบ Checklist ปฏิบัติการครบ 100%</p>' +
+      '        <h2 class="section-title">สรุปความก้าวหน้าและพัฒนาการทั้ง 17 สัปดาห์</h2>' +
+      '        <p class="section-subtitle">บทเรียนจะขึ้นเครื่องหมาย ✓ เรียนแล้ว เมื่อตรวจใบงานผ่าน &ge; 70% หรือผ่านการตรวจสอบ Checklist ปฏิบัติการครบ 100% — และเทียบคะแนนก่อนเรียนกับหลังเรียนรายสัปดาห์</p>' +
       '      </div>' +
       '      <div class="teacher-meter-box">' +
       '        <div class="teacher-meter-value mono" data-testid="course-completion-meter">' + summary.completedWeeks + ' / ' + summary.totalWeeks + ' สัปดาห์ (' + summary.pct + '%)</div>' +
       '        <div class="practice-progress-track" aria-hidden="true"><div class="practice-progress-fill" style="width: ' + summary.pct + '%;"></div></div>' +
+      '        <div id="student-prepost-summary" class="mono" style="font-size: var(--text-xs); color: var(--ink-muted);">สอบก่อนเรียน: — / 17 • สอบหลังเรียน: — / 17</div>' +
       '        <div style="font-size: var(--text-xs); color: var(--ink-muted);">Flashcards: จำได้แล้ว ' + flashStats.mastered + ' • ทบทวน ' + flashStats.review + ' • ยังไม่ระบุ ' + flashStats.unseen + '</div>' +
       '      </div>' +
       '    </div>' +
@@ -146,10 +137,13 @@
       '          <tr>' +
       '            <th scope="col">สัปดาห์</th>' +
       '            <th scope="col">หัวข้อบทเรียน</th>' +
+      '            <th scope="col">ก่อนเรียน (10)</th>' +
       '            <th scope="col">สไลด์</th>' +
       '            <th scope="col">ใบเนื้อหา</th>' +
       '            <th scope="col">ใบงานล่าสุด</th>' +
       '            <th scope="col">Checklist ปฏิบัติ</th>' +
+      '            <th scope="col">หลังเรียน (10)</th>' +
+      '            <th scope="col">พัฒนาการ</th>' +
       '            <th scope="col">ผลสรุป</th>' +
       '          </tr>' +
       '        </thead>' +
@@ -159,26 +153,51 @@
       '  </section>' +
       '</div>';
 
-    var stripEl = container.querySelector('#student-prepost-strip');
-    if (stripEl && NetLab.db && typeof NetLab.db.rpc === 'function') {
-      NetLab.db.rpc('get_my_prepost_status').then(function (res) {
+    if (NetLab.db && typeof NetLab.db.rpc === 'function') {
+      NetLab.db.rpc('get_weekly_prepost_status', { p_week: null }).then(function (res) {
         if (signal && signal.aborted) return;
-        if (!res || res.error || !res.data) {
-          stripEl.innerHTML =
-            '<span class="badge" data-testid="student-pretest-score">Pre-test: ยังไม่ทำ</span>' +
-            '<span class="badge" data-testid="student-posttest-score">Post-test: ยังไม่ทำ</span>';
-          return;
+        if (!res || res.error || !res.data) return;
+        var subs = Array.isArray(res.data.submissions) ? res.data.submissions : [];
+        var preMap = Object.create(null);
+        var postMap = Object.create(null);
+        for (var i = 0; i < subs.length; i++) {
+          var s = subs[i];
+          if (!s || !s.week) continue;
+          if (s.kind === 'pretest') preMap[s.week] = s;
+          if (s.kind === 'posttest') postMap[s.week] = s;
         }
-        var subs = res.data.submissions || {};
-        var pre = subs.pretest;
-        var post = subs.posttest;
-        stripEl.innerHTML =
-          '<span class="badge ' + (pre ? 'badge-success' : '') + '" data-testid="student-pretest-score">Pre-test: ' +
-          (pre ? (pre.score + ' / ' + pre.max_score + ' (' + (pre.pct || 0) + '%)') : 'ยังไม่ทำ') +
-          '</span>' +
-          '<span class="badge ' + (post ? 'badge-success' : '') + '" data-testid="student-posttest-score">Post-test: ' +
-          (post ? (post.score + ' / ' + post.max_score + ' (' + (post.pct || 0) + '%)') : 'ยังไม่ทำ') +
-          '</span>';
+        var preDone = 0;
+        var postDone = 0;
+        for (var w = 0; w < weeks.length; w++) {
+          var wkId = weeks[w].demoUnitId || padWeek(weeks[w].week);
+          var pre = preMap[wkId];
+          var post = postMap[wkId];
+          var preCell = container.querySelector('[data-testid="student-pre-' + wkId + '"]');
+          var postCell = container.querySelector('[data-testid="student-post-' + wkId + '"]');
+          var gainCell = container.querySelector('[data-testid="student-gain-' + wkId + '"]');
+          if (pre) {
+            preDone += 1;
+            if (preCell) {
+              preCell.innerHTML = '<a href="#/unit/' + esc(wkId) + '/pretest" class="table-inline-score"><strong>' + pre.score + '/' + pre.max_score + '</strong></a>';
+            }
+          }
+          if (post) {
+            postDone += 1;
+            if (postCell) {
+              postCell.innerHTML = '<a href="#/unit/' + esc(wkId) + '/posttest" class="table-inline-score"><strong>' + post.score + '/' + post.max_score + '</strong></a>';
+            }
+          }
+          if (pre && post && gainCell) {
+            var diff = Number(post.score) - Number(pre.score);
+            var cls = diff > 0 ? 'badge-success' : (diff === 0 ? 'badge-primary' : 'badge-amber');
+            var txt = diff > 0 ? '+' + diff : String(diff);
+            gainCell.innerHTML = '<span class="badge ' + cls + ' mono">' + esc(txt) + '</span>';
+          }
+        }
+        var sumEl = container.querySelector('#student-prepost-summary');
+        if (sumEl) {
+          sumEl.textContent = 'สอบก่อนเรียน: ' + preDone + ' / ' + weeks.length + ' • สอบหลังเรียน: ' + postDone + ' / ' + weeks.length;
+        }
       }).catch(function () {
         /* ignore optional pre/post fetch failures */
       });
@@ -352,14 +371,20 @@
       return map;
     }
 
-    function extractPrePostFromScores(scores) {
-      var out = { pretest: null, posttest: null };
+    function extractPrePostByWeek(scores) {
+      var out = { pre: Object.create(null), post: Object.create(null), preCount: 0, postCount: 0 };
       if (!Array.isArray(scores)) return out;
       for (var i = 0; i < scores.length; i++) {
         var r = scores[i];
-        if (!r || !r.kind) continue;
-        if (r.kind === 'pretest' && !out.pretest) out.pretest = r;
-        if (r.kind === 'posttest' && !out.posttest) out.posttest = r;
+        if (!r || !r.kind || !r.week) continue;
+        if (r.kind === 'pretest' && !out.pre[r.week]) {
+          out.pre[r.week] = r;
+          out.preCount += 1;
+        }
+        if (r.kind === 'posttest' && !out.post[r.week]) {
+          out.post[r.week] = r;
+          out.postCount += 1;
+        }
       }
       return out;
     }
@@ -417,7 +442,7 @@
         ? progressData.lessons
         : {};
       var latestScoreByWeek = buildLatestScoreByWeek(state.studentScores);
-      var prepostScores = extractPrePostFromScores(state.studentScores);
+      var prepostByWeek = extractPrePostByWeek(state.studentScores);
       var flashStats = computeFlashcardStats(progressData);
 
       var completedWeeks = 0;
@@ -445,24 +470,39 @@
           scoreText = lesson.lastScore.earned + ' / ' + lesson.lastScore.total + ' (' + (lesson.lastScore.pct || 0) + '%)';
         }
 
+        var preRow = prepostByWeek.pre[wkId];
+        var postRow = prepostByWeek.post[wkId];
+        var preText = preRow ? (preRow.score + '/' + preRow.max_score) : '—';
+        var postText = postRow ? (postRow.score + '/' + postRow.max_score) : '—';
+        var gainHtml = '—';
+        if (preRow && postRow) {
+          var diff = Number(postRow.score) - Number(preRow.score);
+          var diffCls = diff > 0 ? 'badge-success' : (diff === 0 ? 'badge-primary' : 'badge-amber');
+          var diffTxt = diff > 0 ? '+' + diff : String(diff);
+          gainHtml = '<span class="badge ' + diffCls + ' mono">' + esc(diffTxt) + '</span>';
+        }
+
         // Security rule: ignore student-writable manualOverride; derive completion strictly from verified worksheet pass or 100% checklist.
         var isComplete = lesson.worksheetPassed === true || (totalSteps > 0 && doneSteps >= totalSteps);
         var status = 'not-started';
         if (isComplete) {
           status = 'complete';
           completedWeeks += 1;
-        } else if (lesson.slidesRead || lesson.studyRead || lesson.worksheetChecked || doneSteps > 0 || Boolean(scoreRow)) {
+        } else if (lesson.slidesRead || lesson.studyRead || lesson.worksheetChecked || doneSteps > 0 || Boolean(scoreRow) || Boolean(preRow) || Boolean(postRow)) {
           status = 'in-progress';
         }
 
         return (
           '<tr data-testid="progress-row-' + esc(wkId) + '">' +
           '  <td class="mono"><strong>ส.' + esc(w.week) + '</strong></td>' +
-          '  <td><a href="#/unit/' + esc(wkId) + '/lab">' + esc(w.title) + '</a></td>' +
+          '  <td><a href="#/unit/' + esc(wkId) + '/slides">' + esc(w.title) + '</a></td>' +
+          '  <td class="mono" data-testid="teacher-pre-' + esc(wkId) + '">' + esc(preText) + '</td>' +
           '  <td>' + (lesson.slidesRead ? 'อ่านแล้ว' : '—') + '</td>' +
           '  <td>' + (lesson.studyRead ? 'อ่านแล้ว' : '—') + '</td>' +
           '  <td class="mono">' + esc(scoreText) + '</td>' +
           '  <td class="mono">' + doneSteps + ' / ' + totalSteps + '</td>' +
+          '  <td class="mono" data-testid="teacher-post-' + esc(wkId) + '">' + esc(postText) + '</td>' +
+          '  <td class="mono" data-testid="teacher-gain-' + esc(wkId) + '">' + gainHtml + '</td>' +
           '  <td>' + getStatusText(status) + '</td>' +
           '</tr>'
         );
@@ -504,12 +544,9 @@
             '    <div class="teacher-meter-box">' +
             '      <div class="teacher-meter-value mono" data-testid="course-completion-meter">' + completedWeeks + ' / ' + totalWeeksCount + ' สัปดาห์ (' + overallPct + '%)</div>' +
             '      <div class="practice-progress-track" aria-hidden="true"><div class="practice-progress-fill" style="width: ' + overallPct + '%;"></div></div>' +
+            '      <div class="mono" style="font-size: var(--text-xs); color: var(--ink-muted);" data-testid="teacher-progress-prepost-summary">สอบก่อนเรียน: ' + prepostByWeek.preCount + ' / ' + totalWeeksCount + ' • สอบหลังเรียน: ' + prepostByWeek.postCount + ' / ' + totalWeeksCount + '</div>' +
             '      <div style="font-size: var(--text-xs); color: var(--ink-muted);">Flashcards: จำได้แล้ว ' + flashStats.mastered + ' • ทบทวน ' + flashStats.review + ' • ยังไม่ระบุ ' + flashStats.unseen + '</div>' +
             '    </div>' +
-            '  </div>' +
-            '  <div class="assessment-progress-strip" style="margin-top: 12px;" data-testid="teacher-progress-prepost">' +
-            '    <span class="badge ' + (prepostScores.pretest ? 'badge-success' : '') + '">Pre-test: ' + (prepostScores.pretest ? (prepostScores.pretest.score + ' / ' + prepostScores.pretest.max_score) : 'ยังไม่ทำ') + '</span>' +
-            '    <span class="badge ' + (prepostScores.posttest ? 'badge-success' : '') + '">Post-test: ' + (prepostScores.posttest ? (prepostScores.posttest.score + ' / ' + prepostScores.posttest.max_score) : 'ยังไม่ทำ') + '</span>' +
             '  </div>' +
             '  <div class="table-scroll" style="margin-top: 16px;">' +
             '    <table class="data-table" data-testid="progress-table">' +
@@ -517,10 +554,13 @@
             '        <tr>' +
             '          <th scope="col">สัปดาห์</th>' +
             '          <th scope="col">หัวข้อบทเรียน</th>' +
+            '          <th scope="col">ก่อนเรียน (10)</th>' +
             '          <th scope="col">สไลด์</th>' +
             '          <th scope="col">ใบเนื้อหา</th>' +
             '          <th scope="col">ใบงานล่าสุด</th>' +
             '          <th scope="col">Checklist ปฏิบัติ</th>' +
+            '          <th scope="col">หลังเรียน (10)</th>' +
+            '          <th scope="col">พัฒนาการ</th>' +
             '          <th scope="col">ผลสรุป</th>' +
             '        </tr>' +
             '      </thead>' +

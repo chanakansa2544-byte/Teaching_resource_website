@@ -4044,16 +4044,29 @@ code, pre, .mono {
 
 .workspace-header .pillar-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
   padding: 6px;
+}
+
+@media (max-width: 1023px) {
+  .workspace-header .pillar-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-header .pillar-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .workspace-header .pillar-tab {
   min-width: 0;
   min-height: 48px;
-  padding: 8px;
-  line-height: 1.4;
+  padding: 8px 6px;
+  font-size: var(--text-xs);
+  line-height: 1.35;
   text-align: center;
 }
 
@@ -6031,7 +6044,8 @@ body.app-auth-locked .footer-links {
 
 .lesson-quick {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px dashed var(--border);
@@ -6498,9 +6512,95 @@ body.app-auth-locked .footer-links {
   justify-items: start;
 }
 
+.assessment-gain-box {
+  padding: var(--space-150) var(--space-200);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: grid;
+  gap: 10px;
+}
+
+.assessment-gain-title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.assessment-gain-metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.assessment-gain-stat {
+  display: grid;
+  gap: 2px;
+}
+
+.assessment-gain-label {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.assessment-gain-arrow {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.assessment-gain-delta {
+  margin-left: auto;
+}
+
+.teacher-assessment-week-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-assessment-week-bar .form-input {
+  min-width: 240px;
+  max-width: 100%;
+}
+
+.teacher-assessment-bulk-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.table-inline-link {
+  font-size: var(--text-xs);
+  color: var(--primary-ink);
+  text-decoration: underline;
+}
+
+.table-inline-score {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.table-inline-score:hover {
+  color: var(--primary-ink);
+  text-decoration: underline;
+}
+
 @media (max-width: 768px) {
   .assessment-runner-bar {
     position: static;
+  }
+  .assessment-gain-delta {
+    margin-left: 0;
+  }
+  .teacher-assessment-week-bar .form-input {
+    min-width: 0;
+    width: 100%;
   }
 }
 

@@ -14,7 +14,8 @@ export async function mockSupabase(page, options = {}) {
     className = role === 'teacher' ? 'STAFF_TEST' : 'TEST',
     initialProgress = null,
     failSync = false,
-    assessmentOpen = { pretest: true, posttest: false },
+    assessmentOpen = { pretest: true, posttest: true },
+    weeklyAssessmentOpen = null,
     initialSubmissions = {},
   } = options;
 
@@ -27,6 +28,7 @@ export async function mockSupabase(page, options = {}) {
     initialProgress,
     failSync,
     assessmentOpen,
+    weeklyAssessmentOpen,
     initialSubmissions,
   });
 
@@ -96,17 +98,38 @@ export async function mockSupabase(page, options = {}) {
     releasedCodes: [],
     passwordResets: [],
     failSync: Boolean(cfg.failSync),
-    assessmentSettings: {
-      pretest: { kind: 'pretest', is_open: cfg.assessmentOpen ? cfg.assessmentOpen.pretest !== false : true, time_limit_minutes: 30, updated_at: '2026-12-29T00:00:00Z' },
-      posttest: { kind: 'posttest', is_open: cfg.assessmentOpen ? Boolean(cfg.assessmentOpen.posttest) : false, time_limit_minutes: 30, updated_at: '2026-12-29T00:00:00Z' },
-    },
-    assessmentItems: [
-      { item_no: 1, item_id: 'test-q01', unit: 1, week: 1, stem: 'Mock Q1: Protocol meaning?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Option C', 'ง': 'Correct Key D' }, answer_key: 'ง' },
-      { item_no: 2, item_id: 'test-q02', unit: 3, week: 8, stem: 'Mock Q2: LAN standard?', choices: { 'ก': 'Option A', 'ข': 'Correct Key B', 'ค': 'Option C', 'ง': 'Option D' }, answer_key: 'ข' },
-      { item_no: 3, item_id: 'test-q03', unit: 5, week: 15, stem: 'Mock Q3: DMZ purpose?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Correct Key C', 'ง': 'Option D' }, answer_key: 'ค' },
-    ],
+    weeklyAssessmentSettings: (function () {
+      var map = {};
+      for (var wi = 1; wi <= 17; wi++) {
+        var wk = 'w' + (wi < 10 ? '0' + wi : String(wi));
+        ['pretest', 'posttest'].forEach(function (k) {
+          var wkOverride = cfg.weeklyAssessmentOpen && cfg.weeklyAssessmentOpen[wk];
+          var isOpen = wkOverride && typeof wkOverride[k] === 'boolean'
+            ? wkOverride[k]
+            : (cfg.assessmentOpen && typeof cfg.assessmentOpen[k] === 'boolean' ? cfg.assessmentOpen[k] : true);
+          map[wk + ':' + k] = {
+            week: wk,
+            kind: k,
+            is_open: Boolean(isOpen),
+            time_limit_minutes: 15,
+            updated_at: '2026-12-29T00:00:00Z'
+          };
+        });
+      }
+      return map;
+    })(),
     assessmentSubmissions: cfg.initialSubmissions ? JSON.parse(JSON.stringify(cfg.initialSubmissions)) : {},
   };
+
+  function getWeeklyMockItems(weekCode) {
+    var wNum = parseInt(String(weekCode || 'w01').slice(1), 10) || 1;
+    var uNum = Math.min(6, Math.ceil(wNum / 3));
+    return [
+      { item_no: 1, item_id: 'mock-' + weekCode + '-q01', unit: uNum, week: wNum, stem: 'Mock ' + weekCode + ' Q1: Protocol meaning?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Option C', 'ง': 'Correct Key D' }, answer_key: 'ง' },
+      { item_no: 2, item_id: 'mock-' + weekCode + '-q02', unit: uNum, week: wNum, stem: 'Mock ' + weekCode + ' Q2: Network concept?', choices: { 'ก': 'Option A', 'ข': 'Correct Key B', 'ค': 'Option C', 'ง': 'Option D' }, answer_key: 'ข' },
+      { item_no: 3, item_id: 'mock-' + weekCode + '-q03', unit: uNum, week: wNum, stem: 'Mock ' + weekCode + ' Q3: Standard rule?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Correct Key C', 'ง': 'Option D' }, answer_key: 'ค' },
+    ];
+  }
 
   if (cfg.role === 'teacher') {
     state.roster[0].claimed_by = 'uuid-student-test';
@@ -126,19 +149,22 @@ export async function mockSupabase(page, options = {}) {
     });
     if (cfg.initialSubmissions) {
       Object.keys(cfg.initialSubmissions).forEach(function (subUid) {
-        var subMap = cfg.initialSubmissions[subUid] || {};
-        ['pretest', 'posttest'].forEach(function (k) {
-          var sub = subMap[k];
-          if (sub) {
-            state.scoreRows.push({
-              user_id: subUid,
-              week: k === 'pretest' ? 'w01' : 'w17',
-              kind: k,
-              score: sub.score,
-              max_score: sub.max_score,
-              created_at: sub.submitted_at || '2026-12-29T02:00:00Z',
-            });
-          }
+        var wkMap = cfg.initialSubmissions[subUid] || {};
+        Object.keys(wkMap).forEach(function (wk) {
+          var subMap = wkMap[wk] || {};
+          ['pretest', 'posttest'].forEach(function (k) {
+            var sub = subMap[k];
+            if (sub) {
+              state.scoreRows.push({
+                user_id: subUid,
+                week: wk,
+                kind: k,
+                score: sub.score,
+                max_score: sub.max_score,
+                created_at: sub.submitted_at || '2026-12-29T02:00:00Z',
+              });
+            }
+          });
         });
       });
     }
@@ -377,102 +403,132 @@ export async function mockSupabase(page, options = {}) {
           }
         },
         rpc: async function (fn, args) {
-          if (fn === 'get_my_prepost_status') {
+          if (fn === 'get_weekly_prepost_status') {
             if (!state.session) return { data: null, error: { message: 'unauthenticated' } };
+            var filterWeek = (args && args.p_week) || null;
             var uid = state.session.user.id;
-            var uSubs = state.assessmentSubmissions[uid] || {};
-            return {
-              data: {
-                settings: [state.assessmentSettings.pretest, state.assessmentSettings.posttest],
-                submissions: {
-                  pretest: uSubs.pretest || null,
-                  posttest: uSubs.posttest || null,
-                },
-              },
-              error: null,
-            };
+            var settingsList = [];
+            Object.keys(state.weeklyAssessmentSettings).sort().forEach(function (k) {
+              var st = state.weeklyAssessmentSettings[k];
+              if (!filterWeek || st.week === filterWeek) settingsList.push(st);
+            });
+            var uWkMap = state.assessmentSubmissions[uid] || {};
+            var subsList = [];
+            Object.keys(uWkMap).sort().forEach(function (wk) {
+              if (filterWeek && wk !== filterWeek) return;
+              ['pretest', 'posttest'].forEach(function (k) {
+                if (uWkMap[wk] && uWkMap[wk][k]) {
+                  subsList.push(Object.assign({ week: wk, kind: k }, uWkMap[wk][k]));
+                }
+              });
+            });
+            return { data: { settings: settingsList, submissions: subsList }, error: null };
           }
-          if (fn === 'get_prepost_items') {
+          if (fn === 'get_weekly_prepost_items') {
             if (!state.session) return { data: null, error: { message: 'unauthenticated' } };
+            var gWeek = (args && args.p_week) || 'w01';
             var gKind = args && args.p_kind;
             var gUid = state.session.user.id;
             var gIsTeacher = state.profiles[gUid] && state.profiles[gUid].role === 'teacher';
-            var gSetting = state.assessmentSettings[gKind];
-            if (!gSetting) return { data: { status: 'closed', items: [] }, error: null };
-            var existingSub = state.assessmentSubmissions[gUid] && state.assessmentSubmissions[gUid][gKind];
+            var gSetting = state.weeklyAssessmentSettings[gWeek + ':' + gKind];
+            if (!gSetting) return { data: { status: 'closed', week: gWeek, kind: gKind, items: [] }, error: null };
+            var peerKind = gKind === 'pretest' ? 'posttest' : 'pretest';
+            var uWkSubs = (state.assessmentSubmissions[gUid] && state.assessmentSubmissions[gUid][gWeek]) || {};
+            var existingSub = uWkSubs[gKind] || null;
+            var peerSub = uWkSubs[peerKind] || null;
             if (!gIsTeacher && existingSub) {
-              return { data: { status: 'already_submitted', submission: existingSub, items: [] }, error: null };
+              return { data: { status: 'already_submitted', week: gWeek, kind: gKind, submission: existingSub, peer_submission: peerSub, items: [] }, error: null };
             }
             if (!gIsTeacher && !gSetting.is_open) {
-              return { data: { status: 'closed', time_limit_minutes: gSetting.time_limit_minutes, items: [] }, error: null };
+              return { data: { status: 'closed', week: gWeek, kind: gKind, time_limit_minutes: gSetting.time_limit_minutes, items: [] }, error: null };
             }
+            var gItems = getWeeklyMockItems(gWeek);
             return {
               data: {
                 status: 'open',
                 is_preview: Boolean(gIsTeacher),
+                week: gWeek,
+                kind: gKind,
                 time_limit_minutes: gSetting.time_limit_minutes,
-                items: state.assessmentItems.map(function (it) {
+                peer_submission: peerSub,
+                items: gItems.map(function (it) {
                   return { item_no: it.item_no, item_id: it.item_id, unit: it.unit, week: it.week, stem: it.stem, choices: it.choices };
                 }),
               },
               error: null,
             };
           }
-          if (fn === 'submit_prepost_assessment') {
+          if (fn === 'submit_weekly_prepost') {
             if (!state.session) return { data: null, error: { message: 'unauthenticated' } };
+            var sWeek = (args && args.p_week) || 'w01';
             var sKind = args && args.p_kind;
             var sAns = (args && args.p_answers) || {};
             var sUid = state.session.user.id;
             var sIsTeacher = state.profiles[sUid] && state.profiles[sUid].role === 'teacher';
-            var maxScore = state.assessmentItems.length;
+            var sItems = getWeeklyMockItems(sWeek);
+            var maxScore = sItems.length;
             var score = 0;
-            for (var qi = 0; qi < state.assessmentItems.length; qi++) {
-              var qItem = state.assessmentItems[qi];
+            for (var qi = 0; qi < sItems.length; qi++) {
+              var qItem = sItems[qi];
               if (sAns[qItem.item_id] === qItem.answer_key) score += 1;
             }
             var pct = Math.round((score / maxScore) * 100);
             var nowIso = new Date().toISOString();
             if (sIsTeacher) {
-              return { data: { already_submitted: false, is_preview: true, kind: sKind, score: score, max_score: maxScore, pct: pct, submitted_at: nowIso }, error: null };
+              return { data: { already_submitted: false, is_preview: true, week: sWeek, kind: sKind, score: score, max_score: maxScore, pct: pct, submitted_at: nowIso, peer_submission: null }, error: null };
             }
             if (!state.assessmentSubmissions[sUid]) state.assessmentSubmissions[sUid] = {};
-            if (state.assessmentSubmissions[sUid][sKind]) {
-              var prevSub = state.assessmentSubmissions[sUid][sKind];
-              return { data: { already_submitted: true, is_preview: false, kind: sKind, score: prevSub.score, max_score: prevSub.max_score, pct: prevSub.pct, submitted_at: prevSub.submitted_at }, error: null };
+            if (!state.assessmentSubmissions[sUid][sWeek]) state.assessmentSubmissions[sUid][sWeek] = {};
+            var sPeerKind = sKind === 'pretest' ? 'posttest' : 'pretest';
+            var sPeerSub = state.assessmentSubmissions[sUid][sWeek][sPeerKind] || null;
+            if (state.assessmentSubmissions[sUid][sWeek][sKind]) {
+              var prevSub = state.assessmentSubmissions[sUid][sWeek][sKind];
+              return { data: { already_submitted: true, is_preview: false, week: sWeek, kind: sKind, score: prevSub.score, max_score: prevSub.max_score, pct: prevSub.pct, submitted_at: prevSub.submitted_at, peer_submission: sPeerSub }, error: null };
             }
-            if (!state.assessmentSettings[sKind] || !state.assessmentSettings[sKind].is_open) {
+            var sSetting = state.weeklyAssessmentSettings[sWeek + ':' + sKind];
+            if (!sSetting || !sSetting.is_open) {
               return { data: null, error: { message: 'assessment_closed' } };
             }
-            var savedSub = { kind: sKind, score: score, max_score: maxScore, pct: pct, submitted_at: nowIso };
-            state.assessmentSubmissions[sUid][sKind] = savedSub;
-            state.scoreRows.unshift({ user_id: sUid, week: sKind === 'pretest' ? 'w01' : 'w17', kind: sKind, score: score, max_score: maxScore, created_at: nowIso });
-            return { data: { already_submitted: false, is_preview: false, kind: sKind, score: score, max_score: maxScore, pct: pct, submitted_at: nowIso }, error: null };
+            var savedSub = { week: sWeek, kind: sKind, score: score, max_score: maxScore, pct: pct, submitted_at: nowIso };
+            state.assessmentSubmissions[sUid][sWeek][sKind] = savedSub;
+            state.scoreRows.unshift({ user_id: sUid, week: sWeek, kind: sKind, score: score, max_score: maxScore, created_at: nowIso });
+            return { data: { already_submitted: false, is_preview: false, week: sWeek, kind: sKind, score: score, max_score: maxScore, pct: pct, submitted_at: nowIso, peer_submission: sPeerSub }, error: null };
           }
-          if (fn === 'teacher_set_assessment_open') {
+          if (fn === 'teacher_set_weekly_assessment_open') {
             if (!state.session || state.profiles[state.session.user.id]?.role !== 'teacher') {
               return { data: null, error: { message: 'forbidden' } };
             }
-            var tKind = args && args.p_kind;
+            var tWeek = (args && args.p_week) || 'all';
+            var tKind = (args && args.p_kind) || 'all';
             var tOpen = Boolean(args && args.p_is_open);
-            if (!state.assessmentSettings[tKind]) return { data: null, error: { message: 'invalid_kind' } };
-            state.assessmentSettings[tKind].is_open = tOpen;
-            state.assessmentSettings[tKind].updated_at = new Date().toISOString();
-            return { data: state.assessmentSettings[tKind], error: null };
+            var cnt = 0;
+            Object.keys(state.weeklyAssessmentSettings).forEach(function (k) {
+              var st = state.weeklyAssessmentSettings[k];
+              if ((tWeek === 'all' || st.week === tWeek) && (tKind === 'all' || st.kind === tKind)) {
+                st.is_open = tOpen;
+                st.updated_at = new Date().toISOString();
+                cnt += 1;
+              }
+            });
+            return { data: { ok: true, week: tWeek, kind: tKind, is_open: tOpen, updated_count: cnt }, error: null };
           }
-          if (fn === 'teacher_prepost_summary') {
+          if (fn === 'teacher_weekly_prepost_summary') {
             if (!state.session || state.profiles[state.session.user.id]?.role !== 'teacher') {
               return { data: null, error: { message: 'forbidden' } };
             }
             var ppRows = Object.keys(state.assessmentSubmissions).map(function (u) {
-              var sMap = state.assessmentSubmissions[u] || {};
+              var wkMap = state.assessmentSubmissions[u] || {};
+              var preDone = 0;
+              var postDone = 0;
+              Object.keys(wkMap).forEach(function (wk) {
+                if (wkMap[wk] && wkMap[wk].pretest) preDone += 1;
+                if (wkMap[wk] && wkMap[wk].posttest) postDone += 1;
+              });
               return {
                 user_id: u,
-                pretest_score: sMap.pretest ? sMap.pretest.score : null,
-                pretest_max: sMap.pretest ? sMap.pretest.max_score : null,
-                pretest_at: sMap.pretest ? sMap.pretest.submitted_at : null,
-                posttest_score: sMap.posttest ? sMap.posttest.score : null,
-                posttest_max: sMap.posttest ? sMap.posttest.max_score : null,
-                posttest_at: sMap.posttest ? sMap.posttest.submitted_at : null,
+                pretest_done: preDone,
+                posttest_done: postDone,
+                by_week: wkMap
               };
             });
             return { data: ppRows, error: null };

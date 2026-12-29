@@ -54,95 +54,136 @@ test.afterAll(async () => {
   }
 });
 
-test.describe('v3.0.0 Pre-test / Post-test (Set A)', () => {
-  test('1. Student sees Pre-test open and Post-test closed, and direct navigation to closed Post-test is blocked', async ({ page }) => {
+test.describe('v3.0.0 Per-Week Pre-test / Post-test (Weeks 1–17)', () => {
+  test('1. Student takes w01 Pre-test inside unit workspace, cannot retake w01, and can take w02 Pre-test independently', async ({ page }) => {
     await mockSupabase(page, {
       loggedIn: true,
       role: 'student',
-      assessmentOpen: { pretest: true, posttest: false },
     });
 
-    await page.goto(`${baseUrl}/index.html#/assessment`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('assessment-hub-grid')).toBeVisible();
-    await expect(page.getByTestId('assessment-status-pretest')).toContainText('เปิดให้เข้าสอบ');
-    await expect(page.getByTestId('assessment-status-posttest')).toContainText('ยังไม่เปิดสอบ');
-    await expect(page.getByTestId('assessment-start-btn-pretest')).toBeVisible();
-    await expect(page.getByTestId('assessment-locked-btn-posttest')).toBeDisabled();
-
-    // Direct navigation to closed posttest must not render items
-    await page.goto(`${baseUrl}/index.html#/assessment/posttest`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('assessment-closed')).toBeVisible();
-    await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
-  });
-
-  test('2. Student completes Pre-test, receives server-graded score, cannot retake, and sees score in #/progress', async ({ page }) => {
-    await mockSupabase(page, {
-      loggedIn: true,
-      role: 'student',
-      assessmentOpen: { pretest: true, posttest: false },
-    });
-
-    await page.goto(`${baseUrl}/index.html#/assessment/pretest`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('pillar-tab-pretest')).toBeVisible();
+    await expect(page.getByTestId('pillar-tab-posttest')).toBeVisible();
     await expect(page.getByTestId('assessment-runner')).toBeVisible();
+    await expect(page.getByTestId('assessment-runner')).toHaveAttribute('data-week', 'w01');
     await expect(page.getByTestId('assessment-timer')).toBeVisible();
     await expect(page.getByTestId('assessment-answered-count')).toContainText('0 / 3');
 
-    // Select correct answers for the 3 mock items regardless of shuffled order
-    await page.locator('input[data-item-id="test-q01"][value="ง"]').check();
-    await page.locator('input[data-item-id="test-q02"][value="ข"]').check();
-    await page.locator('input[data-item-id="test-q03"][value="ค"]').check();
+    await page.locator('input[data-item-id="mock-w01-q01"][value="ง"]').check();
+    await page.locator('input[data-item-id="mock-w01-q02"][value="ข"]').check();
+    await page.locator('input[data-item-id="mock-w01-q03"][value="ค"]').check();
     await expect(page.getByTestId('assessment-answered-count')).toContainText('3 / 3');
 
     await page.getByTestId('assessment-submit-btn').click();
     await expect(page.getByTestId('assessment-result')).toBeVisible();
     await expect(page.getByTestId('assessment-result-score')).toContainText('3 / 3');
 
-    // Returning via Hub and reopening #/assessment/pretest must show recorded submission and block retake
-    await page.getByTestId('assessment-back-hub-btn').click();
-    await expect(page.getByTestId('assessment-status-pretest')).toContainText('ทำแบบทดสอบแล้ว');
-    await expect(page.getByTestId('assessment-hub-score-pretest')).toContainText('3 / 3');
-    await page.getByTestId('assessment-view-btn-pretest').click();
+    // Switch to slides tab then back to pretest: must show recorded result and block retake
+    await page.getByTestId('pillar-tab-slides').click();
+    await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
+    await page.getByTestId('pillar-tab-pretest').click();
     await expect(page.getByTestId('assessment-result')).toBeVisible();
     await expect(page.getByTestId('assessment-result-score')).toContainText('3 / 3');
     await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
 
-    // Check #/progress student Pre-test display
-    await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('student-prepost-card')).toBeVisible();
-    await expect(page.getByTestId('student-pretest-score')).toContainText('3 / 3');
-    await expect(page.getByTestId('student-posttest-score')).toContainText('ยังไม่ทำ');
+    // Navigate to w02 Pre-test: must be open & independent
+    await page.goto(`${baseUrl}/index.html#/unit/w02/pretest`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('assessment-runner')).toBeVisible();
+    await expect(page.getByTestId('assessment-runner')).toHaveAttribute('data-week', 'w02');
+    await expect(page.locator('input[data-item-id="mock-w02-q01"]')).toHaveCount(4);
   });
 
-  test('3. Teacher sees Pre-test score, toggles Post-test open, and previews exam without saving student record', async ({ page }) => {
+  test('2. Student completes w01 Pre-test (1/3) and Post-test (3/3), sees +2 gain, and verifies #/progress table', async ({ page }) => {
+    await mockSupabase(page, {
+      loggedIn: true,
+      role: 'student',
+    });
+
+    // Submit Pre-test with 1 correct, 2 wrong
+    await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('assessment-runner')).toBeVisible();
+    await page.locator('input[data-item-id="mock-w01-q01"][value="ง"]').check(); // right
+    await page.locator('input[data-item-id="mock-w01-q02"][value="ก"]').check(); // wrong
+    await page.locator('input[data-item-id="mock-w01-q03"][value="ก"]').check(); // wrong
+    await page.getByTestId('assessment-submit-btn').click();
+    await expect(page.getByTestId('assessment-result-score')).toContainText('1 / 3');
+
+    // Submit Post-test with all 3 correct
+    await page.getByTestId('pillar-tab-posttest').click();
+    await expect(page.getByTestId('assessment-runner')).toBeVisible();
+    await expect(page.getByTestId('assessment-runner')).toHaveAttribute('data-kind', 'posttest');
+    await page.locator('input[data-item-id="mock-w01-q01"][value="ง"]').check();
+    await page.locator('input[data-item-id="mock-w01-q02"][value="ข"]').check();
+    await page.locator('input[data-item-id="mock-w01-q03"][value="ค"]').check();
+    await page.getByTestId('assessment-submit-btn').click();
+
+    await expect(page.getByTestId('assessment-result-score')).toContainText('3 / 3');
+    await expect(page.getByTestId('assessment-gain-box')).toBeVisible();
+    await expect(page.getByTestId('assessment-gain-delta')).toContainText('+2');
+
+    // Check #/progress table displays w01 pre, post, and gain +2
+    await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('student-pre-w01')).toContainText('1/3');
+    await expect(page.getByTestId('student-post-w01')).toContainText('3/3');
+    await expect(page.getByTestId('student-gain-w01')).toContainText('+2');
+  });
+
+  test('3. Closed week Post-test blocks student runner cleanly', async ({ page }) => {
+    await mockSupabase(page, {
+      loggedIn: true,
+      role: 'student',
+      weeklyAssessmentOpen: {
+        w01: { pretest: true, posttest: false },
+      },
+    });
+
+    await page.goto(`${baseUrl}/index.html#/unit/w01/posttest`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('assessment-closed')).toBeVisible();
+    await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
+  });
+
+  test('4. Teacher toggles weekly Pre/Post controls, previews w01 Pre-test without saving, and inspects student 17-week gain', async ({ page }) => {
     await mockSupabase(page, {
       loggedIn: true,
       role: 'teacher',
-      assessmentOpen: { pretest: true, posttest: false },
+      weeklyAssessmentOpen: {
+        w01: { pretest: true, posttest: false },
+      },
       initialSubmissions: {
         'uuid-student-test': {
-          pretest: { kind: 'pretest', score: 24, max_score: 30, pct: 80, submitted_at: '2026-12-29T02:00:00Z' },
+          w01: {
+            pretest: { week: 'w01', kind: 'pretest', score: 6, max_score: 10, pct: 60, submitted_at: '2026-12-29T02:00:00Z' },
+            posttest: { week: 'w01', kind: 'posttest', score: 9, max_score: 10, pct: 90, submitted_at: '2026-12-29T03:00:00Z' },
+          },
         },
       },
     });
 
     await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('teacher-assessment-controls')).toBeVisible();
-    await expect(page.locator('tr[data-student-row="TEST0001"]')).toContainText('Pre-test: 24/30');
-    await expect(page.locator('tr[data-student-row="TEST0001"]')).not.toContainText('w01: 24/30');
+    await expect(page.getByTestId('teacher-assess-week-select')).toHaveValue('w01');
+    await expect(page.locator('tr[data-student-row="TEST0001"]')).toContainText('6/10');
+    await expect(page.locator('tr[data-student-row="TEST0001"]')).toContainText('9/10');
 
-    // Toggle Post-test open
+    // Toggle w01 Post-test open
     const togglePostBtn = page.getByTestId('toggle-posttest-btn');
     await expect(togglePostBtn).toContainText('เปิดให้เข้าสอบ');
     await togglePostBtn.click();
-    await expect(page.getByTestId('teacher-notice')).toContainText('เปิด แบบทดสอบหลังเรียน');
+    await expect(page.getByTestId('teacher-notice')).toContainText('เปิด แบบทดสอบหลังเรียน W01');
     await expect(page.getByTestId('toggle-posttest-btn')).toContainText('ปิดระบบสอบ');
 
-    // Teacher can preview closed/open assessment and submit preview without writing to teacher account
-    await page.goto(`${baseUrl}/index.html#/assessment/pretest`, { waitUntil: 'domcontentloaded' });
+    // Teacher inspects student 17-week table in #/progress/TEST0001
+    await page.goto(`${baseUrl}/index.html#/progress/TEST0001`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-pre-w01')).toContainText('6/10');
+    await expect(page.getByTestId('teacher-post-w01')).toContainText('9/10');
+    await expect(page.getByTestId('teacher-gain-w01')).toContainText('+3');
+
+    // Teacher previews #/unit/w01/pretest without persisting teacher submission
+    await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('assessment-runner')).toBeVisible();
-    await page.locator('input[data-item-id="test-q01"][value="ง"]').check();
-    await page.locator('input[data-item-id="test-q02"][value="ข"]').check();
-    await page.locator('input[data-item-id="test-q03"][value="ค"]').check();
+    await page.locator('input[data-item-id="mock-w01-q01"][value="ง"]').check();
+    await page.locator('input[data-item-id="mock-w01-q02"][value="ข"]').check();
+    await page.locator('input[data-item-id="mock-w01-q03"][value="ค"]').check();
     await page.getByTestId('assessment-submit-btn').click();
     await expect(page.getByTestId('assessment-result')).toContainText('โหมดครู');
 
@@ -153,40 +194,35 @@ test.describe('v3.0.0 Pre-test / Post-test (Set A)', () => {
     expect(teacherSubCount).toBe(0);
   });
 
-  test('4. Mobile (390px) and Desktop (1440px) #/assessment layouts have zero horizontal overflow', async ({ page }) => {
+  test('5. Navigation hygiene (no standalone assessment button or GitHub links) and 320–1440px responsive overflow check', async ({ page }) => {
     await mockSupabase(page, { loggedIn: true, role: 'student' });
 
-    for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('home-assessment-cta')).toHaveCount(0);
+    await expect(page.getByTestId('home-assessment-card')).toHaveCount(0);
+    await expect(page.locator('.topbar-nav a[href="#/assessment"]')).toHaveCount(0);
+
+    const hasGithubLink = await page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('a'));
+      return links.some((a) => /github\.com|คลังโค้ด/i.test((a.href || '') + ' ' + (a.textContent || '')));
+    });
+    expect(hasGithubLink).toBe(false);
+
+    // Legacy #/assessment hash redirects cleanly to #/progress
+    await page.goto(`${baseUrl}/index.html#/assessment`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('progress-panel')).toBeVisible();
+
+    for (const vp of [{ width: 320, height: 844 }, { width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(vp);
-      await page.goto(`${baseUrl}/index.html#/assessment`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('assessment-hub-grid')).toBeVisible();
-      const hubOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(hubOverflow).toBeLessThanOrEqual(0);
-
-      await page.goto(`${baseUrl}/index.html#/assessment/pretest`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('assessment-runner')).toBeVisible();
-      const runOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(runOverflow).toBeLessThanOrEqual(0);
-    }
-  });
+      const runnerOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(runnerOverflow).toBeLessThanOrEqual(0);
 
-  test('5. Home surfaces Pre/Post live entry for students & teachers and hides GitHub repo links', async ({ page }) => {
-    for (const role of ['student', 'teacher']) {
-      await mockSupabase(page, { loggedIn: true, role });
-      await page.goto('about:blank');
-      await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
-
-      await expect(page.getByTestId('home-assessment-cta')).toBeVisible();
-      await expect(page.getByTestId('home-assessment-card')).toBeVisible();
-      await expect(page.getByTestId('home-assessment-card')).toContainText('เปิดใช้งานแล้ว');
-      await expect(page.getByTestId('future-plan-notice')).toHaveCount(0);
-
-      // Zero GitHub links in footer or page
-      const hasGithubLink = await page.evaluate(() => {
-        const links = Array.from(document.querySelectorAll('a'));
-        return links.some((a) => /github\.com|คลังโค้ด/i.test((a.href || '') + ' ' + (a.textContent || '')));
-      });
-      expect(hasGithubLink).toBe(false);
+      await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('progress-panel')).toBeVisible();
+      const progOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(progOverflow).toBeLessThanOrEqual(0);
     }
   });
 });

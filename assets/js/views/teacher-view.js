@@ -130,9 +130,9 @@
   function formatScoreText(scoreRow) {
     if (!scoreRow) return '-';
     var label = scoreRow.kind === 'pretest'
-      ? 'Pre-test'
+      ? (scoreRow.week + ' Pre')
       : (scoreRow.kind === 'posttest'
-        ? 'Post-test'
+        ? (scoreRow.week + ' Post')
         : (scoreRow.kind === 'exam' ? 'Final' : scoreRow.week));
     return label + ': ' + scoreRow.score + '/' + scoreRow.max_score;
   }
@@ -184,10 +184,8 @@
       progressByUser: Object.create(null),
       latestScoreByUser: Object.create(null),
       prepostByUser: Object.create(null),
-      assessmentSettings: {
-        pretest: { kind: 'pretest', is_open: false, time_limit_minutes: 30 },
-        posttest: { kind: 'posttest', is_open: false, time_limit_minutes: 30 }
-      },
+      selectedAssessWeek: 'w01',
+      weeklySettings: Object.create(null),
       filterClass: 'all',
       filterStatus: 'all', // 'all' | 'claimed' | 'unclaimed'
       sortBy: 'code_asc',
@@ -296,8 +294,8 @@
             : db.from('scores').select('user_id, week, kind, score, max_score, created_at').order('created_at', { ascending: false })
         ];
         if (typeof db.rpc === 'function') {
-          rpcCalls.push(db.rpc('get_my_prepost_status').catch(function () { return { data: null, error: null }; }));
-          rpcCalls.push(db.rpc('teacher_prepost_summary').catch(function () { return { data: null, error: null }; }));
+          rpcCalls.push(db.rpc('get_weekly_prepost_status', { p_week: null }).catch(function () { return { data: null, error: null }; }));
+          rpcCalls.push(db.rpc('teacher_weekly_prepost_summary').catch(function () { return { data: null, error: null }; }));
         }
         var results = await Promise.all(rpcCalls);
         if ((signal && signal.aborted) || mySeq !== state.loadSeq) return;
@@ -334,19 +332,16 @@
         }
         state.latestScoreByUser = scoreMap;
 
-        var ppSettings = {
-          pretest: { kind: 'pretest', is_open: false, time_limit_minutes: 30 },
-          posttest: { kind: 'posttest', is_open: false, time_limit_minutes: 30 }
-        };
+        var wSettings = Object.create(null);
         if (results[4] && !results[4].error && results[4].data && Array.isArray(results[4].data.settings)) {
           for (var si = 0; si < results[4].data.settings.length; si++) {
             var stObj = results[4].data.settings[si];
-            if (stObj && (stObj.kind === 'pretest' || stObj.kind === 'posttest')) {
-              ppSettings[stObj.kind] = stObj;
+            if (stObj && stObj.week && (stObj.kind === 'pretest' || stObj.kind === 'posttest')) {
+              wSettings[stObj.week + ':' + stObj.kind] = stObj;
             }
           }
         }
-        state.assessmentSettings = ppSettings;
+        state.weeklySettings = wSettings;
 
         var ppMap = Object.create(null);
         if (results[5] && !results[5].error && Array.isArray(results[5].data)) {
@@ -507,10 +502,14 @@
 
     function formatPrePostText(ppRow, kind) {
       if (!ppRow) return '-';
-      var sc = kind === 'pretest' ? ppRow.pretest_score : ppRow.posttest_score;
-      var mx = kind === 'pretest' ? ppRow.pretest_max : ppRow.posttest_max;
-      if (sc == null || mx == null) return '-';
-      return sc + '/' + mx;
+      var wk = state.selectedAssessWeek || 'w01';
+      var wkObj = ppRow.by_week && ppRow.by_week[wk];
+      var sub = wkObj ? wkObj[kind] : null;
+      var doneCount = kind === 'pretest' ? Number(ppRow.pretest_done || 0) : Number(ppRow.posttest_done || 0);
+      if (sub && sub.score != null) {
+        return sub.score + '/' + sub.max_score + (doneCount > 1 ? ' (' + doneCount + '/17)' : '');
+      }
+      return doneCount > 0 ? ('รวม ' + doneCount + '/17') : '-';
     }
 
     function buildRosterRowsHtml(filtered) {
@@ -708,8 +707,8 @@
             '            <th>เวลาที่สมัคร</th>' +
             '            <th>สัปดาห์ที่เรียนแล้ว</th>' +
             '            <th>คะแนนล่าสุด</th>' +
-            '            <th>Pre-test</th>' +
-            '            <th>Post-test</th>' +
+            '            <th>Pre-test (' + esc((state.selectedAssessWeek || 'w01').toUpperCase()) + ')</th>' +
+            '            <th>Post-test (' + esc((state.selectedAssessWeek || 'w01').toUpperCase()) + ')</th>' +
             '            <th>การจัดการ</th>' +
             '          </tr>' +
             '        </thead>' +
@@ -720,30 +719,53 @@
             '  <section class="card teacher-shell" data-testid="teacher-assessment-controls">' +
             '    <div class="teacher-shell-head">' +
             '      <div>' +
-            '        <h2 class="teacher-section-title">ควบคุมแบบทดสอบก่อนเรียน–หลังเรียน (Pre/Post 30 ข้อ)</h2>' +
-            '        <p style="color: var(--ink-muted); font-size: var(--text-xs); margin-top: 4px;">เปิดให้นักเรียนทำข้อสอบเมื่อถึงเวลา และปิดรับคำตอบหลังเสร็จสิ้น (จำกัดสิทธิ์คนละ 1 ครั้ง/ชุด)</p>' +
+            '        <h2 class="teacher-section-title">ควบคุมแบบทดสอบก่อน–หลังเรียนรายสัปดาห์ (ส.1–ส.17 • สัปดาห์ละ 10 ข้อ)</h2>' +
+            '        <p style="color: var(--ink-muted); font-size: var(--text-xs); margin-top: 4px;">เลือกสัปดาห์เพื่อเปิด/ปิดระบบสอบก่อนเรียน–หลังเรียน (จำกัดคนละ 1 ครั้ง/สัปดาห์/ชุด และแสดงคะแนนสัปดาห์ที่เลือกในตารางด้านบน)</p>' +
             '      </div>' +
-            '      <a href="#/assessment" class="btn btn-secondary btn-sm" data-testid="teacher-assessment-preview-link">ทดสอบดูหน้าสอบ</a>' +
+            '      <div class="teacher-assessment-week-bar">' +
+            '        <select class="form-input" id="teacher-assess-week-select" data-testid="teacher-assess-week-select" aria-label="เลือกสัปดาห์ที่ต้องการควบคุม">' +
+            (function () {
+              var weeksArr = Array.isArray(NetLab.WEEKS) ? NetLab.WEEKS : [];
+              var selWk = state.selectedAssessWeek || 'w01';
+              var opts = [];
+              for (var wi = 1; wi <= TOTAL_WEEKS; wi++) {
+                var wkId = 'w' + (wi < 10 ? '0' + wi : String(wi));
+                var wkMeta = weeksArr[wi - 1];
+                var wkLabel = 'สัปดาห์ที่ ' + wi + (wkMeta ? ' — ' + wkMeta.title : '');
+                opts.push('<option value="' + esc(wkId) + '"' + (selWk === wkId ? ' selected' : '') + '>' + esc(wkLabel) + '</option>');
+              }
+              return opts.join('');
+            })() +
+            '        </select>' +
+            '        <a href="#/unit/' + esc(state.selectedAssessWeek || 'w01') + '/pretest" class="btn btn-secondary btn-sm" data-testid="teacher-assessment-preview-link">เปิดดูข้อสอบ ' + esc((state.selectedAssessWeek || 'w01').toUpperCase()) + '</a>' +
+            '      </div>' +
             '    </div>' +
             '    <div class="teacher-assessment-grid">' +
             ['pretest', 'posttest'].map(function (k) {
-              var st = (state.assessmentSettings && state.assessmentSettings[k]) || { is_open: false, time_limit_minutes: 30 };
+              var selWk = state.selectedAssessWeek || 'w01';
+              var st = (state.weeklySettings && state.weeklySettings[selWk + ':' + k]) || { is_open: true, time_limit_minutes: 15 };
               var openNow = Boolean(st.is_open);
-              var label = k === 'pretest' ? 'แบบทดสอบก่อนเรียน (Pre-test)' : 'แบบทดสอบหลังเรียน (Post-test)';
+              var label = (k === 'pretest' ? 'แบบทดสอบก่อนเรียน (Pre-test)' : 'แบบทดสอบหลังเรียน (Post-test)') + ' — ' + selWk.toUpperCase();
               return (
                 '<div class="card-muted teacher-assessment-card" data-testid="teacher-assessment-card-' + k + '">' +
                 '  <div class="teacher-assessment-info">' +
-                '    <strong>' + label + '</strong>' +
+                '    <strong>' + esc(label) + '</strong>' +
                 '    <span class="badge ' + (openNow ? 'badge-success' : 'badge-planned') + '">' + (openNow ? 'กำลังเปิดรับคำตอบ' : 'ปิดรับคำตอบ') + '</span>' +
                 '  </div>' +
                 '  <button type="button" class="btn ' + (openNow ? 'btn-secondary' : 'btn-primary') + ' btn-sm" ' +
-                'data-action="toggle-assessment" data-kind="' + k + '" data-open="' + (openNow ? '1' : '0') + '" ' +
+                'data-action="toggle-assessment" data-week="' + esc(selWk) + '" data-kind="' + k + '" data-open="' + (openNow ? '1' : '0') + '" ' +
                 'data-testid="toggle-' + k + '-btn"' + (state.busy ? ' disabled' : '') + '>' +
                 (openNow ? 'ปิดระบบสอบ' : 'เปิดให้เข้าสอบ') +
                 '  </button>' +
                 '</div>'
               );
             }).join('') +
+            '    </div>' +
+            '    <div class="teacher-assessment-bulk-row">' +
+            '      <span style="font-size: var(--text-xs); color: var(--ink-muted);">ตั้งค่าด่วนครบทั้ง 17 สัปดาห์:</span>' +
+            '      <button type="button" class="btn btn-ghost btn-sm" data-action="bulk-assessment" data-kind="all" data-open="1"' + (state.busy ? ' disabled' : '') + '>เปิดสอบทั้งหมด (ส.1–ส.17)</button>' +
+            '      <button type="button" class="btn btn-ghost btn-sm" data-action="bulk-assessment" data-kind="posttest" data-open="0"' + (state.busy ? ' disabled' : '') + '>ปิด Post-test ทุกสัปดาห์</button>' +
+            '      <button type="button" class="btn btn-ghost btn-sm" data-action="bulk-assessment" data-kind="posttest" data-open="1"' + (state.busy ? ' disabled' : '') + '>เปิด Post-test ทุกสัปดาห์</button>' +
             '    </div>' +
             '  </section>' +
             '  <section class="card teacher-shell">' +
@@ -801,9 +823,20 @@
       return null;
     }
 
+    function formatWeeklySummaryCsv(ppRow) {
+      if (!ppRow || !ppRow.by_week) return '';
+      var keys = Object.keys(ppRow.by_week).sort();
+      return keys.map(function (wk) {
+        var entry = ppRow.by_week[wk] || {};
+        var preS = entry.pretest ? entry.pretest.score + '/' + entry.pretest.max_score : '-';
+        var postS = entry.posttest ? entry.posttest.score + '/' + entry.posttest.max_score : '-';
+        return wk + ':' + preS + '->' + postS;
+      }).join('; ');
+    }
+
     function handleExportCsv() {
       var rows = getFilteredStudents();
-      var header = ['student_code', 'full_name', 'class_name', 'status', 'claimed_at', 'completed_weeks', 'latest_score', 'pretest_score', 'posttest_score'];
+      var header = ['student_code', 'full_name', 'class_name', 'status', 'claimed_at', 'completed_weeks', 'latest_score', 'pretest_weeks_done', 'posttest_weeks_done', 'weekly_pre_post_detail'];
       var lines = [header.map(csvCell).join(',')];
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
@@ -820,8 +853,9 @@
           isClaimed ? (r.claimed_at || '') : '',
           isClaimed ? weeksDone : 0,
           (isClaimed && scoreRow) ? formatScoreText(scoreRow) : '',
-          (isClaimed && ppRow && ppRow.pretest_score != null) ? (ppRow.pretest_score + '/' + ppRow.pretest_max) : '',
-          (isClaimed && ppRow && ppRow.posttest_score != null) ? (ppRow.posttest_score + '/' + ppRow.posttest_max) : ''
+          (isClaimed && ppRow) ? (ppRow.pretest_done || 0) : 0,
+          (isClaimed && ppRow) ? (ppRow.posttest_done || 0) : 0,
+          (isClaimed && ppRow) ? formatWeeklySummaryCsv(ppRow) : ''
         ].map(csvCell).join(','));
       }
       var dateTag = getLocalDateTag();
@@ -971,25 +1005,54 @@
         }
         if (action === 'toggle-assessment') {
           if (state.busy) return;
+          var targetWeek = actionBtn.getAttribute('data-week') || state.selectedAssessWeek || 'w01';
           var targetKind = actionBtn.getAttribute('data-kind');
           var currentlyOpen = actionBtn.getAttribute('data-open') === '1';
           if (targetKind !== 'pretest' && targetKind !== 'posttest') return;
           state.busy = true;
           try {
-            var toggleRes = await NetLab.db.rpc('teacher_set_assessment_open', {
+            var toggleRes = await NetLab.db.rpc('teacher_set_weekly_assessment_open', {
+              p_week: targetWeek,
               p_kind: targetKind,
               p_is_open: !currentlyOpen
             });
             if (signal && signal.aborted) return;
             if (toggleRes && toggleRes.error) throw new Error('เปลี่ยนสถานะแบบทดสอบไม่สำเร็จ');
-            var thKind = targetKind === 'pretest' ? 'แบบทดสอบก่อนเรียน (Pre-test)' : 'แบบทดสอบหลังเรียน (Post-test)';
-            flashNotice((currentlyOpen ? 'ปิด ' : 'เปิด ') + thKind + ' เรียบร้อยแล้ว');
+            var thKind = targetKind === 'pretest' ? 'แบบทดสอบก่อนเรียน' : 'แบบทดสอบหลังเรียน';
+            flashNotice((currentlyOpen ? 'ปิด ' : 'เปิด ') + thKind + ' ' + targetWeek.toUpperCase() + ' เรียบร้อยแล้ว');
             state.busy = false;
             await loadDashboardData(false);
           } catch (err) {
             if (signal && signal.aborted) return;
             state.busy = false;
             state.error = err.message || 'เปลี่ยนสถานะแบบทดสอบไม่สำเร็จ';
+            render();
+          } finally {
+            state.busy = false;
+          }
+          return;
+        }
+        if (action === 'bulk-assessment') {
+          if (state.busy) return;
+          var bKind = actionBtn.getAttribute('data-kind') || 'all';
+          var bOpen = actionBtn.getAttribute('data-open') === '1';
+          state.busy = true;
+          try {
+            var bulkRes = await NetLab.db.rpc('teacher_set_weekly_assessment_open', {
+              p_week: 'all',
+              p_kind: bKind,
+              p_is_open: bOpen
+            });
+            if (signal && signal.aborted) return;
+            if (bulkRes && bulkRes.error) throw new Error('อัปเดตสถานะแบบทดสอบทั้งหมดไม่สำเร็จ');
+            var bulkLabel = bKind === 'posttest' ? 'Post-test ทุกสัปดาห์' : 'Pre-test และ Post-test ทุกสัปดาห์';
+            flashNotice((bOpen ? 'เปิด ' : 'ปิด ') + bulkLabel + ' เรียบร้อยแล้ว');
+            state.busy = false;
+            await loadDashboardData(false);
+          } catch (err) {
+            if (signal && signal.aborted) return;
+            state.busy = false;
+            state.error = err.message || 'อัปเดตสถานะแบบทดสอบทั้งหมดไม่สำเร็จ';
             render();
           } finally {
             state.busy = false;
@@ -1077,6 +1140,9 @@
         render();
       } else if (target.id === 'teacher-sort-by') {
         state.sortBy = target.value || 'code_asc';
+        render();
+      } else if (target.id === 'teacher-assess-week-select') {
+        state.selectedAssessWeek = target.value || 'w01';
         render();
       }
     }, listenerOpts);

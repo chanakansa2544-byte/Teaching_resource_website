@@ -1,7 +1,7 @@
 /* ==========================================================================
-   NetLab 21900-1005 — Pre-test & Post-test Assessment View (#/assessment)
-   Set A (30 items) with server-side RPC item fetch (no answer keys sent)
-   and server-side grading via SECURITY DEFINER RPCs.
+   NetLab 21900-1005 — Per-Week Pre-test & Post-test Assessment Panel
+   10 items per week (Weeks 1–17) mounted inside #/unit/<week>/pretest|posttest
+   Server-side RPC item fetch (no answer keys sent) & server-side grading.
    Owner: คุณ ชนกันต์ แสงขัติย์ (Chanakan)
    ========================================================================== */
 (function (global) {
@@ -14,16 +14,16 @@
   var KIND_META = {
     pretest: {
       kind: 'pretest',
-      title: 'แบบทดสอบก่อนเรียน (Pre-test)',
+      titlePrefix: 'แบบทดสอบก่อนเรียน',
       shortTitle: 'ก่อนเรียน (Pre-test)',
-      desc: 'วัดความรู้พื้นฐานก่อนเริ่มเรียนรายวิชา 21900-1005 เครือข่ายคอมพิวเตอร์ ครบทั้ง 6 หน่วย 17 สัปดาห์ (30 ข้อ • 30 นาที)',
+      desc: 'วัดความรู้พื้นฐานก่อนเริ่มเรียนบทเรียนประจำสัปดาห์ (10 ข้อ • 15 นาที)',
       icon: 'compass'
     },
     posttest: {
       kind: 'posttest',
-      title: 'แบบทดสอบหลังเรียน (Post-test)',
+      titlePrefix: 'แบบทดสอบหลังเรียน',
       shortTitle: 'หลังเรียน (Post-test)',
-      desc: 'วัดผลสัมฤทธิ์ทางการเรียนหลังจบเนื้อหารายวิชา 21900-1005 เพื่อเปรียบเทียบพัฒนาการ (30 ข้อ • 30 นาที)',
+      desc: 'วัดความเข้าใจหลังเรียนจบเนื้อหา สไลด์ ใบงาน และแล็บประจำสัปดาห์ (10 ข้อ • 15 นาที)',
       icon: 'award'
     }
   };
@@ -45,6 +45,15 @@
   function parseKind(raw) {
     var k = String(raw || '').trim().toLowerCase();
     return (k === 'pretest' || k === 'posttest') ? k : '';
+  }
+
+  function parseWeekNumber(unitId) {
+    var m = /^w(\d{2})$/i.exec(String(unitId || '').trim());
+    return m ? parseInt(m[1], 10) : 1;
+  }
+
+  function padWeek(n) {
+    return 'w' + (n < 10 ? '0' + n : String(n));
   }
 
   function formatThaiDateTime(iso) {
@@ -82,8 +91,8 @@
     return out;
   }
 
-  function getDraftKey(userId, kind) {
-    return DRAFT_PREFIX + String(userId || 'anon') + ':' + String(kind || '');
+  function getDraftKey(userId, weekId, kind) {
+    return DRAFT_PREFIX + String(userId || 'anon') + ':' + String(weekId || '') + ':' + String(kind || '');
   }
 
   function readDraft(key, itemIds) {
@@ -140,155 +149,106 @@
 
   NetLab.clearAssessmentDrafts = clearAllDrafts;
 
-  function renderResultHtml(kind, result) {
-    var meta = KIND_META[kind] || KIND_META.pretest;
-    var score = Number(result.score || 0);
-    var maxScore = Number(result.max_score || 30);
-    var pct = result.pct != null ? Number(result.pct) : (maxScore > 0 ? Math.round((score / maxScore) * 100) : 0);
-    var isPreview = Boolean(result.is_preview);
+  function renderGainBannerHtml(kind, result, peerSub) {
+    if (!peerSub || peerSub.score == null) return '';
+    var pre = kind === 'pretest' ? result : peerSub;
+    var post = kind === 'posttest' ? result : peerSub;
+    var preScore = Number(pre.score || 0);
+    var postScore = Number(post.score || 0);
+    var preMax = Number(pre.max_score || 10);
+    var postMax = Number(post.max_score || 10);
+    var diff = postScore - preScore;
+    var diffLabel = diff > 0 ? '+' + diff + ' คะแนน' : (diff === 0 ? 'เท่าเดิม (0)' : diff + ' คะแนน');
+    var diffBadgeCls = diff > 0 ? 'badge-success' : (diff === 0 ? 'badge-primary' : 'badge-amber');
 
     return (
-      '<section class="card assessment-result-card" data-testid="assessment-result">' +
+      '<div class="assessment-gain-box" data-testid="assessment-gain-box">' +
+      '  <div class="assessment-gain-title">เปรียบเทียบพัฒนาการก่อนเรียน – หลังเรียน</div>' +
+      '  <div class="assessment-gain-metrics">' +
+      '    <div class="assessment-gain-stat">' +
+      '      <span class="assessment-gain-label">ก่อนเรียน (Pre-test)</span>' +
+      '      <strong class="mono">' + preScore + ' / ' + preMax + '</strong>' +
+      '    </div>' +
+      '    <span class="assessment-gain-arrow" aria-hidden="true">→</span>' +
+      '    <div class="assessment-gain-stat">' +
+      '      <span class="assessment-gain-label">หลังเรียน (Post-test)</span>' +
+      '      <strong class="mono">' + postScore + ' / ' + postMax + '</strong>' +
+      '    </div>' +
+      '    <span class="badge ' + diffBadgeCls + ' mono assessment-gain-delta" data-testid="assessment-gain-delta">พัฒนาการ ' + esc(diffLabel) + '</span>' +
+      '  </div>' +
+      '</div>'
+    );
+  }
+
+  function renderResultHtml(unit, kind, result, peerSub) {
+    var meta = KIND_META[kind] || KIND_META.pretest;
+    var score = Number(result.score || 0);
+    var maxScore = Number(result.max_score || 10);
+    var pct = result.pct != null ? Number(result.pct) : (maxScore > 0 ? Math.round((score / maxScore) * 100) : 0);
+    var isPreview = Boolean(result.is_preview);
+    var weekNum = parseWeekNumber(unit.id);
+    var nextWeekId = weekNum < 17 ? padWeek(weekNum + 1) : '';
+
+    var nextStepHtml = '';
+    if (kind === 'pretest') {
+      nextStepHtml =
+        '<a href="#/unit/' + esc(unit.id) + '/slides" class="btn btn-primary" data-testid="assessment-next-step-btn">' +
+        icon('slides', 'nl-icon-sm') + '<span>เริ่มเรียนสไลด์ ' + esc(unit.weekLabel) + '</span></a>';
+    } else if (nextWeekId) {
+      nextStepHtml =
+        '<a href="#/unit/' + esc(nextWeekId) + '/pretest" class="btn btn-primary" data-testid="assessment-next-step-btn">' +
+        icon('arrow-right', 'nl-icon-sm') + '<span>ไปสัปดาห์ที่ ' + (weekNum + 1) + ' (ก่อนเรียน)</span></a>';
+    } else {
+      nextStepHtml =
+        '<a href="#/progress" class="btn btn-primary" data-testid="assessment-next-step-btn">' +
+        icon('award', 'nl-icon-sm') + '<span>ดูสรุปความก้าวหน้าครบ 17 สัปดาห์</span></a>';
+    }
+
+    return (
+      '<section class="card assessment-result-card" data-testid="assessment-result" data-week="' + esc(unit.id) + '" data-kind="' + esc(kind) + '">' +
       '  <div class="assessment-result-head">' +
       '    <span class="badge ' + (isPreview ? 'badge-accent' : 'badge-success') + '">' +
       icon(isPreview ? 'users' : 'check-circle', 'nl-icon-sm') +
       '      <span>' + (isPreview ? 'ผลทดสอบในโหมดครู (ไม่ได้บันทึกลงคะแนนนักเรียน)' : 'บันทึกคะแนนเข้าระบบเรียบร้อยแล้ว') + '</span>' +
       '    </span>' +
-      '    <h1 class="page-title" style="margin-top: 10px;">' + esc(meta.title) + '</h1>' +
+      '    <h2 class="page-title" style="margin-top: 10px;">' + esc(meta.titlePrefix) + ' — ' + esc(unit.weekLabel) + '</h2>' +
       '  </div>' +
       '  <div class="assessment-score-hero">' +
       '    <div class="assessment-score-num mono" data-testid="assessment-result-score">' + score + ' / ' + maxScore + '</div>' +
       '    <div class="assessment-score-pct mono">' + pct + '%</div>' +
       '    <div class="assessment-score-meta">ส่งคำตอบเมื่อ: ' + esc(formatThaiDateTime(result.submitted_at)) + '</div>' +
       '  </div>' +
+      (!isPreview ? renderGainBannerHtml(kind, result, peerSub) : '') +
       '  <div class="local-notice-banner">' +
       icon('info', 'nl-icon-sm') +
       '    <span>เพื่อรักษาความยุติธรรมของการวัดพัฒนาการก่อนเรียน–หลังเรียน ระบบจะสงวนเฉลยคำตอบรายข้อไว้ที่ครูผู้สอนเท่านั้น</span>' +
       '  </div>' +
       '  <div class="assessment-result-actions">' +
-      '    <a href="#/assessment" class="btn btn-primary" data-testid="assessment-back-hub-btn">กลับหน้าแบบทดสอบ</a>' +
-      '    <a href="#/progress" class="btn btn-secondary">ดูความก้าวหน้า</a>' +
+      nextStepHtml +
+      '    <a href="#/progress" class="btn btn-secondary">ดูความก้าวหน้าทั้ง 17 สัปดาห์</a>' +
       '    <a href="#/home" class="btn btn-ghost">กลับหน้าหลัก</a>' +
       '  </div>' +
       '</section>'
     );
   }
 
-  function renderHubView(container, ctx) {
-    var signal = ctx && ctx.signal;
-    var isTeacher = Boolean(NetLab.auth && typeof NetLab.auth.isTeacher === 'function' && NetLab.auth.isTeacher());
-    document.title = 'แบบทดสอบก่อน/หลังเรียน | ' + (NetLab.COURSE_META ? NetLab.COURSE_META.code : '21900-1005');
-
-    container.innerHTML =
-      '<div class="container assessment-page" data-testid="assessment-hub">' +
-      '  <section class="page-header-card">' +
-      '    <span class="badge badge-primary">' + icon('book', 'nl-icon-sm') + '<span>แบบทดสอบวัดพัฒนาการรายวิชา 21900-1005</span></span>' +
-      '    <h1 class="page-title" style="margin-top: 10px;">แบบทดสอบก่อนเรียน และหลังเรียน (30 ข้อ)</h1>' +
-      '    <p class="section-subtitle">ทำแบบทดสอบได้ชุดละ 1 ครั้ง ใช้เวลาชุดละ 30 นาที คะแนนจะถูกตรวจและบันทึกฝั่งเซิร์ฟเวอร์อัตโนมัติ</p>' +
-      (isTeacher
-        ? '<div class="teacher-notice-box" style="margin-top: 12px;" data-testid="assessment-teacher-preview-banner">' +
-          '<strong>โหมดครูผู้สอน:</strong> คุณสามารถกดเข้าดูและทดลองทำแบบทดสอบได้แม้จะยังไม่เปิดให้นักเรียน โดยคะแนนทดลองจะไม่ถูกบันทึก — เปิด/ปิดสิทธิ์สอบได้ที่ <a href="#/teacher">แดชบอร์ดครู</a>' +
-          '</div>'
-        : '') +
-      '  </section>' +
-      '  <div id="assessment-hub-body" class="card"><p style="color: var(--ink-muted);">กำลังโหลดสถานะแบบทดสอบ...</p></div>' +
-      '</div>';
-
-    var bodyEl = container.querySelector('#assessment-hub-body');
-
-    (async function () {
-      var db = NetLab.db;
-      if (!db || typeof db.rpc !== 'function') {
-        if (bodyEl && !(signal && signal.aborted)) {
-          bodyEl.innerHTML = '<div class="login-error" role="alert">ระบบฐานข้อมูลยังไม่พร้อมใช้งาน</div>';
-        }
-        return;
-      }
-      try {
-        var res = await db.rpc('get_my_prepost_status');
-        if (signal && signal.aborted) return;
-        if (res && res.error) throw new Error(res.error.message || 'ไม่สามารถโหลดสถานะแบบทดสอบได้');
-
-        var data = (res && res.data) || {};
-        var settingsList = Array.isArray(data.settings) ? data.settings : [];
-        var settingsByKind = Object.create(null);
-        for (var i = 0; i < settingsList.length; i++) {
-          if (settingsList[i] && settingsList[i].kind) {
-            settingsByKind[settingsList[i].kind] = settingsList[i];
-          }
-        }
-        var subs = (data && data.submissions) || {};
-
-        var cardsHtml = ['pretest', 'posttest'].map(function (k) {
-          var meta = KIND_META[k];
-          var setting = settingsByKind[k] || { kind: k, is_open: false, time_limit_minutes: 30 };
-          var sub = subs[k] || null;
-          var isOpen = Boolean(setting.is_open);
-          var statusBadge = sub
-            ? '<span class="badge badge-success" data-testid="assessment-status-' + esc(k) + '">ทำแบบทดสอบแล้ว</span>'
-            : (isOpen
-              ? '<span class="badge badge-primary" data-testid="assessment-status-' + esc(k) + '">เปิดให้เข้าสอบ</span>'
-              : '<span class="badge badge-planned" data-testid="assessment-status-' + esc(k) + '">ยังไม่เปิดสอบ</span>');
-
-          var ctaHtml = '';
-          if (sub) {
-            ctaHtml =
-              '<div class="assessment-hub-score mono" data-testid="assessment-hub-score-' + esc(k) + '">คะแนนที่ได้: <strong>' + sub.score + ' / ' + sub.max_score + '</strong> (' + (sub.pct || 0) + '%)</div>' +
-              '<a href="#/assessment/' + esc(k) + '" class="btn btn-secondary" data-testid="assessment-view-btn-' + esc(k) + '">ดูผลคะแนน</a>';
-          } else if (isOpen || isTeacher) {
-            var btnLabel = isTeacher
-              ? 'ทดลองเปิดดูข้อสอบ (โหมดครู)'
-              : (k === 'pretest' ? 'เริ่มทำแบบทดสอบก่อนเรียน' : 'เริ่มทำแบบทดสอบหลังเรียน');
-            ctaHtml =
-              '<a href="#/assessment/' + esc(k) + '" class="btn btn-primary" data-testid="assessment-start-btn-' + esc(k) + '">' +
-              icon('arrow-right', 'nl-icon-sm') + '<span>' + esc(btnLabel) + '</span></a>';
-          } else {
-            ctaHtml =
-              '<button type="button" class="btn btn-secondary" disabled data-testid="assessment-locked-btn-' + esc(k) + '">รอครูผู้สอนเปิดระบบสอบ</button>';
-          }
-
-          return (
-            '<article class="card assessment-hub-card" data-testid="assessment-card-' + esc(k) + '">' +
-            '  <div class="assessment-hub-card-head">' +
-            '    <span class="badge badge-accent">' + icon(meta.icon, 'nl-icon-sm') + '<span>' + esc(meta.shortTitle) + '</span></span>' +
-            statusBadge +
-            '  </div>' +
-            '  <h2 class="section-title">' + esc(meta.title) + '</h2>' +
-            '  <p class="section-subtitle">' + esc(meta.desc) + '</p>' +
-            '  <div class="assessment-hub-meta">เวลาจำกัด: <strong>' + esc(setting.time_limit_minutes || 30) + ' นาที</strong> • จำนวนข้อ: <strong>30 ข้อ</strong></div>' +
-            '  <div class="assessment-hub-card-foot">' + ctaHtml + '</div>' +
-            '</article>'
-          );
-        }).join('');
-
-        if (bodyEl) {
-          bodyEl.outerHTML = '<div class="assessment-hub-grid" data-testid="assessment-hub-grid">' + cardsHtml + '</div>';
-        }
-      } catch (err) {
-        if (signal && signal.aborted) return;
-        if (bodyEl) {
-          bodyEl.innerHTML = '<div class="login-error" role="alert" data-testid="assessment-error">' + esc((err && err.message) || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
-        }
-      }
-    })();
-
-    return function () {};
-  }
-
-  function renderRunnerView(container, kind, ctx) {
+  NetLab.renderWeeklyAssessmentPanel = function (container, unitObj, kindParam, ctx) {
+    if (!container) return function () {};
+    var unit = typeof unitObj === 'string'
+      ? ((NetLab.DEMO_UNITS && NetLab.DEMO_UNITS[unitObj]) || { id: unitObj, weekLabel: unitObj.toUpperCase(), title: '' })
+      : unitObj;
+    var kind = parseKind(kindParam) || 'pretest';
     var signal = ctx && ctx.signal;
     var listenerOpts = signal ? { signal: signal } : false;
     var meta = KIND_META[kind];
     var auth = NetLab.auth || {};
     var userId = auth.user ? auth.user.id : 'anon';
-    var draftKey = getDraftKey(userId, kind);
-
-    document.title = meta.title + ' | ' + (NetLab.COURSE_META ? NetLab.COURSE_META.code : '21900-1005');
+    var draftKey = getDraftKey(userId, unit.id, kind);
 
     var state = {
       phase: 'loading', // 'loading' | 'closed' | 'already_submitted' | 'active' | 'submitting' | 'result' | 'error'
       isPreview: false,
-      timeLimitMin: 30,
+      timeLimitMin: 15,
       itemsById: Object.create(null),
       order: [],
       choiceOrders: Object.create(null),
@@ -296,6 +256,7 @@
       startedAt: Date.now(),
       confirmUnanswered: false,
       result: null,
+      peerSubmission: null,
       errorMsg: ''
     };
 
@@ -309,7 +270,7 @@
     }
 
     function getRemainingSec() {
-      var totalSec = Math.max(60, (state.timeLimitMin || 30) * 60);
+      var totalSec = Math.max(60, (state.timeLimitMin || 15) * 60);
       var elapsedSec = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
       return Math.max(0, totalSec - elapsedSec);
     }
@@ -326,8 +287,7 @@
     function countAnswered() {
       var cnt = 0;
       for (var i = 0; i < state.order.length; i++) {
-        var id = state.order[i];
-        if (state.answers[id]) cnt += 1;
+        if (state.answers[state.order[i]]) cnt += 1;
       }
       return cnt;
     }
@@ -361,7 +321,7 @@
         var timerEl = container.querySelector('[data-testid="assessment-timer"]');
         if (timerEl) {
           timerEl.textContent = formatMmSs(rem);
-          timerEl.classList.toggle('is-low', rem <= 180);
+          timerEl.classList.toggle('is-low', rem <= 120);
         }
         if (rem <= 0) {
           stopTimer();
@@ -398,7 +358,8 @@
 
       var elapsedSec = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
       try {
-        var res = await db.rpc('submit_prepost_assessment', {
+        var res = await db.rpc('submit_weekly_prepost', {
+          p_week: unit.id,
           p_kind: kind,
           p_answers: state.answers,
           p_duration_sec: elapsedSec
@@ -408,14 +369,16 @@
           throw new Error(res.error.message || 'ไม่สามารถส่งคำตอบได้');
         }
         removeDraft(draftKey);
-        state.result = (res && res.data) || { score: 0, max_score: total, pct: 0, submitted_at: new Date().toISOString() };
+        var payload = (res && res.data) || { score: 0, max_score: total, pct: 0, submitted_at: new Date().toISOString() };
+        state.result = payload;
+        if (payload.peer_submission) state.peerSubmission = payload.peer_submission;
         state.phase = 'result';
         render();
       } catch (err) {
         if (signal && signal.aborted) return;
         state.phase = 'active';
         state.errorMsg = (err && err.message === 'assessment_closed')
-          ? 'แบบทดสอบถูกปิดรับคำตอบแล้ว'
+          ? 'แบบทดสอบสัปดาห์นี้ถูกปิดรับคำตอบแล้ว'
           : ((err && err.message) || 'เกิดข้อผิดพลาดในการส่งคำตอบ กรุณาลองอีกครั้ง');
         render();
         if (getRemainingSec() > 0) {
@@ -429,22 +392,22 @@
 
       if (state.phase === 'loading') {
         container.innerHTML =
-          '<div class="container assessment-page">' +
-          '  <div class="card"><p style="color: var(--ink-muted);">กำลังเตรียมชุดข้อสอบ ' + esc(meta.shortTitle) + '...</p></div>' +
+          '<div class="assessment-page">' +
+          '  <div class="card"><p style="color: var(--ink-muted);">กำลังเตรียม' + esc(meta.titlePrefix) + ' ' + esc(unit.weekLabel) + '...</p></div>' +
           '</div>';
         return;
       }
 
       if (state.phase === 'closed') {
         container.innerHTML =
-          '<div class="container assessment-page">' +
-          '  <section class="card assessment-closed-card" data-testid="assessment-closed">' +
-          '    <span class="badge badge-planned">' + icon('lock', 'nl-icon-sm') + '<span>ยังไม่เปิดให้ทำแบบทดสอบ</span></span>' +
-          '    <h1 class="page-title" style="margin-top: 10px;">' + esc(meta.title) + '</h1>' +
-          '    <p style="color: var(--ink-muted); margin-top: 6px;">ขณะนี้ครูผู้สอนยังไม่ได้เปิดให้เข้าทำแบบทดสอบชุดนี้ กรุณารอฟังคำชี้แจงจากครูผู้สอนในห้องเรียน</p>' +
+          '<div class="assessment-page">' +
+          '  <section class="card assessment-closed-card" data-testid="assessment-closed" data-week="' + esc(unit.id) + '" data-kind="' + esc(kind) + '">' +
+          '    <span class="badge badge-planned">' + icon('lock', 'nl-icon-sm') + '<span>ยังไม่เปิดให้ทำแบบทดสอบสัปดาห์นี้</span></span>' +
+          '    <h2 class="page-title" style="margin-top: 10px;">' + esc(meta.titlePrefix) + ' — ' + esc(unit.weekLabel) + '</h2>' +
+          '    <p style="color: var(--ink-muted); margin-top: 6px;">ขณะนี้ครูผู้สอนปิดรับคำตอบสำหรับชุดทดสอบนี้ไว้ชั่วคราว กรุณารอคำชี้แจงจากครูผู้สอน หรือศึกษาสไลด์เนื้อหาบทเรียนรอได้ทันที</p>' +
           '    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px;">' +
-          '      <a href="#/assessment" class="btn btn-primary">กลับหน้าแบบทดสอบ</a>' +
-          '      <a href="#/home" class="btn btn-ghost">กลับหน้าหลัก</a>' +
+          '      <a href="#/unit/' + esc(unit.id) + '/slides" class="btn btn-primary">เปิดดูสไลด์บทเรียน</a>' +
+          '      <a href="#/progress" class="btn btn-ghost">ดูความก้าวหน้า</a>' +
           '    </div>' +
           '  </section>' +
           '</div>';
@@ -453,18 +416,18 @@
 
       if (state.phase === 'already_submitted' || state.phase === 'result') {
         container.innerHTML =
-          '<div class="container assessment-page">' +
-          renderResultHtml(kind, state.result || {}) +
+          '<div class="assessment-page">' +
+          renderResultHtml(unit, kind, state.result || {}, state.peerSubmission) +
           '</div>';
         return;
       }
 
       if (state.phase === 'error' && state.order.length === 0) {
         container.innerHTML =
-          '<div class="container assessment-page">' +
+          '<div class="assessment-page">' +
           '  <section class="card">' +
           '    <div class="login-error" role="alert" data-testid="assessment-error">' + esc(state.errorMsg) + '</div>' +
-          '    <div style="margin-top: 12px;"><a href="#/assessment" class="btn btn-secondary">กลับหน้าแบบทดสอบ</a></div>' +
+          '    <div style="margin-top: 12px;"><a href="#/unit/' + esc(unit.id) + '/slides" class="btn btn-secondary">ไปหน้าสไลด์บทเรียน</a></div>' +
           '  </section>' +
           '</div>';
         return;
@@ -509,9 +472,9 @@
           '<article class="card assessment-q-card" id="assess-q-' + idx + '" data-testid="assessment-question-' + esc(id) + '">' +
           '  <div class="assessment-q-head">' +
           '    <span class="badge badge-primary">ข้อที่ ' + (idx + 1) + ' / ' + total + '</span>' +
-          '    <span class="assessment-q-unit">หน่วยที่ ' + esc(item.unit) + ' • สัปดาห์ที่ ' + esc(item.week) + '</span>' +
+          '    <span class="assessment-q-unit">' + esc(unit.weekLabel) + '</span>' +
           '  </div>' +
-          '  <h2 class="assessment-q-stem">' + esc(item.stem) + '</h2>' +
+          '  <h3 class="assessment-q-stem">' + esc(item.stem) + '</h3>' +
           '  <div class="assessment-choices">' + choicesHtml + '</div>' +
           '</article>'
         );
@@ -528,17 +491,18 @@
         : '';
 
       container.innerHTML =
-        '<div class="container assessment-page" data-testid="assessment-runner" data-kind="' + esc(kind) + '">' +
+        '<div class="assessment-page" data-testid="assessment-runner" data-week="' + esc(unit.id) + '" data-kind="' + esc(kind) + '">' +
         '  <div class="card assessment-runner-bar" data-testid="assessment-runner-bar">' +
         '    <div class="assessment-runner-title-wrap">' +
-        '      <h1 class="assessment-runner-title">' + esc(meta.title) + '</h1>' +
+        '      <h2 class="assessment-runner-title">' + esc(meta.titlePrefix) + ' ' + esc(unit.weekLabel) + ' (' + total + ' ข้อ)</h2>' +
         (state.isPreview
           ? '<span class="badge badge-accent">โหมดทดสอบสำหรับครู (ไม่บันทึกคะแนน)</span>'
           : '') +
         '    </div>' +
+        '    <p style="font-size: var(--text-xs); color: var(--ink-muted);">' + esc(meta.desc) + '</p>' +
         '    <div class="assessment-runner-stats">' +
         '      <span class="badge badge-primary mono" data-testid="assessment-answered-count">ตอบแล้ว ' + answered + ' / ' + total + ' ข้อ</span>' +
-        '      <span class="badge badge-amber mono assessment-timer' + (rem <= 180 ? ' is-low' : '') + '" data-testid="assessment-timer" aria-label="เวลาที่เหลือ">' + formatMmSs(rem) + '</span>' +
+        '      <span class="badge badge-amber mono assessment-timer' + (rem <= 120 ? ' is-low' : '') + '" data-testid="assessment-timer" aria-label="เวลาที่เหลือ">' + formatMmSs(rem) + '</span>' +
         '    </div>' +
         '    <div class="assessment-nav-pills" aria-label="นำทางรายข้อ">' + navPillsHtml + '</div>' +
         '  </div>' +
@@ -547,7 +511,7 @@
         '  <section class="card assessment-submit-card">' +
         confirmHtml +
         '    <div class="assessment-submit-row">' +
-        '      <a href="#/assessment" class="btn btn-ghost">ออกกลับหน้าแบบทดสอบ</a>' +
+        '      <a href="#/unit/' + esc(unit.id) + '/slides" class="btn btn-ghost">ไปดูสไลด์บทเรียน</a>' +
         '      <button type="button" class="btn btn-primary" id="assessment-submit-btn" data-testid="assessment-submit-btn"' +
         (state.phase === 'submitting' ? ' disabled' : '') + '>' +
         (state.phase === 'submitting' ? 'กำลังตรวจและบันทึกคะแนน...' : 'ส่งคำตอบแบบทดสอบ') +
@@ -566,7 +530,6 @@
       state.confirmUnanswered = false;
       persistDraft();
 
-      // Update selected visual class cleanly without full DOM re-render (preserves scroll position)
       var card = target.closest('.assessment-q-card');
       if (card) {
         var labels = card.querySelectorAll('.assessment-choice-label');
@@ -622,11 +585,13 @@
         return;
       }
       try {
-        var res = await db.rpc('get_prepost_items', { p_kind: kind });
+        var res = await db.rpc('get_weekly_prepost_items', { p_week: unit.id, p_kind: kind });
         if (signal && signal.aborted) return;
         if (res && res.error) throw new Error(res.error.message || 'ไม่สามารถโหลดข้อสอบได้');
 
         var payload = (res && res.data) || {};
+        state.peerSubmission = payload.peer_submission || null;
+
         if (payload.status === 'already_submitted') {
           removeDraft(draftKey);
           state.result = payload.submission || {};
@@ -643,7 +608,7 @@
         var items = Array.isArray(payload.items) ? payload.items : [];
         if (items.length === 0) {
           state.phase = 'error';
-          state.errorMsg = 'ยังไม่มีข้อมูลข้อสอบในระบบ';
+          state.errorMsg = 'ยังไม่มีข้อมูลข้อสอบสำหรับสัปดาห์นี้ในระบบ';
           render();
           return;
         }
@@ -656,7 +621,7 @@
         }
 
         state.isPreview = Boolean(payload.is_preview);
-        state.timeLimitMin = Number(payload.time_limit_minutes || 30);
+        state.timeLimitMin = Number(payload.time_limit_minutes || 15);
 
         var existingDraft = readDraft(draftKey, itemIds);
         if (existingDraft) {
@@ -688,14 +653,15 @@
     return function () {
       stopTimer();
     };
-  }
+  };
 
-  NetLab.renderAssessmentView = function (container, kindParam, ctx) {
-    if (!container) return function () {};
-    var kind = parseKind(kindParam);
-    if (!kind) {
-      return renderHubView(container, ctx || {});
+  NetLab.renderAssessmentView = function (container) {
+    if (global.location.hash !== '#/progress') {
+      global.history.replaceState(null, '', '#/progress');
     }
-    return renderRunnerView(container, kind, ctx || {});
+    if (container) {
+      container.innerHTML = '<div class="container"><div class="card"><p>กำลังนำทางไปยังหน้าความก้าวหน้ารายสัปดาห์...</p></div></div>';
+    }
+    return function () {};
   };
 })(window);
