@@ -159,6 +159,9 @@
       return;
     }
 
+    if (teacherBypass && !isTeacherRole()) {
+      teacherBypass = false;
+    }
     if (teacherBypass) return;
 
     var evtCode = evt.code || '';
@@ -188,7 +191,7 @@
   }
 
   function handleContextMenu(evt) {
-    if (teacherBypass) return;
+    if (teacherBypass && isTeacherRole()) return;
     if (isEditableTarget(evt.target)) return;
     evt.preventDefault();
     tamperEventsCount += 1;
@@ -196,7 +199,7 @@
   }
 
   function handleDragStart(evt) {
-    if (teacherBypass) return;
+    if (teacherBypass && isTeacherRole()) return;
     if (isEditableTarget(evt.target)) return;
     if (evt.target && evt.target.tagName === 'IMG') {
       evt.preventDefault();
@@ -204,7 +207,7 @@
   }
 
   function checkDockedDevTools() {
-    if (teacherBypass || devToolsOverlayOpen) return;
+    if ((teacherBypass && isTeacherRole()) || devToolsOverlayOpen) return;
     // Skip automated headless browsers or environments without outer chrome metrics
     if (global.navigator && global.navigator.webdriver) return;
     if (!global.outerWidth || !global.outerHeight) return;
@@ -242,7 +245,7 @@
     var expectedText = scoreBannerEl.textContent;
 
     activeScoreObserver = new global.MutationObserver(function () {
-      if (teacherBypass || restoring) return;
+      if ((teacherBypass && isTeacherRole()) || restoring) return;
       if (scoreBannerEl.textContent !== expectedText) {
         restoring = true;
         tamperEventsCount += 1;
@@ -320,8 +323,8 @@
   }
 
   NetLab.security = Object.freeze({
-    isProtected: function () { return !teacherBypass; },
-    isTeacherBypass: function () { return Boolean(teacherBypass); },
+    isProtected: function () { return !(teacherBypass && isTeacherRole()); },
+    isTeacherBypass: function () { return Boolean(teacherBypass && isTeacherRole()); },
     setTeacherBypass: function (enabled) { return setTeacherBypass(enabled, false); },
     getTamperCount: function () { return tamperEventsCount; },
     guardScoreElement: guardScoreElement,

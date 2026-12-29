@@ -30,6 +30,13 @@
     return NetLab.icons && NetLab.icons.svg ? NetLab.icons.svg(name, cls) : '';
   }
 
+  function isTeacherSession() {
+    if (NetLab.auth && typeof NetLab.auth.isTeacher === 'function') {
+      return Boolean(NetLab.auth.isTeacher());
+    }
+    return Boolean(NetLab.auth && NetLab.auth.user && NetLab.auth.role === 'teacher');
+  }
+
   function closeDiagramLightbox(restoreFocus) {
     if (!activeLightbox) return;
     var lb = activeLightbox;
@@ -435,7 +442,7 @@
   }
 
   function syncWorkspaceProgressBadge(container, unitId) {
-    if (!container) return;
+    if (!container || isTeacherSession()) return;
     var badgeEl = container.querySelector('[data-testid="unit-progress-badge"]');
     if (!badgeEl) return;
     var info = renderUnitProgressBadgeInner(unitId);
@@ -444,6 +451,7 @@
   }
 
   function renderHeaderHtml(unit, mode) {
+    var isTeacher = isTeacherSession();
     var slideCount = Array.isArray(unit.slides) ? unit.slides.length : 0;
     var objectives = Array.isArray(unit.objectives) ? unit.objectives : [];
     var objectivesHtml = objectives
@@ -451,7 +459,12 @@
         return '<li>' + esc(obj) + '</li>';
       })
       .join('');
-    var progressBadge = renderUnitProgressBadgeInner(unit.id);
+    var metaBadgeHtml = isTeacher
+      ? '<span class="badge badge-accent" data-testid="teacher-mode-badge">' + icon('users', 'nl-icon-sm') + '<span>โหมดผู้สอน • Preview สื่อการสอน</span></span>'
+      : (function () {
+          var progressBadge = renderUnitProgressBadgeInner(unit.id);
+          return '<span class="' + esc(progressBadge.cls) + '" data-testid="unit-progress-badge">' + progressBadge.html + '</span>';
+        })();
 
     return (
       '<section class="workspace-header unit-accent-' + esc(unit.id) + '" aria-label="หัวข้อหน่วยการเรียนและแถบสลับเสาการเรียนรู้">' +
@@ -464,7 +477,7 @@
       '      <span>' + esc(unit.weekLabel) + '</span>' +
       '    </nav>' +
       '    <div class="workspace-meta-badges">' +
-      '      <span class="' + esc(progressBadge.cls) + '" data-testid="unit-progress-badge">' + progressBadge.html + '</span>' +
+      metaBadgeHtml +
       '    </div>' +
       '  </div>' +
       '  <div class="workspace-title-row">' +
@@ -595,7 +608,8 @@
       return null;
     }
 
-    var savedLesson = NetLab.progress && NetLab.progress.getState().lessons[unit.id];
+    var isTeacher = isTeacherSession();
+    var savedLesson = !isTeacher && NetLab.progress && NetLab.progress.getState().lessons[unit.id];
     var idx = savedLesson ? savedLesson.lastSlide : 0;
     if (idx < 0 || idx >= slides.length) idx = 0;
 
@@ -668,11 +682,11 @@
     mobileOutline.addEventListener('change', syncOutlineLayout);
 
     function renderSlide() {
-      if (NetLab.progress) {
+      if (!isTeacher && NetLab.progress) {
         NetLab.progress.markSlideVisited(unit.id, idx);
         syncWorkspaceProgressBadge(rootContainer, unit.id);
       }
-      var lessonProgress = NetLab.progress && NetLab.progress.getState().lessons[unit.id];
+      var lessonProgress = !isTeacher && NetLab.progress && NetLab.progress.getState().lessons[unit.id];
       var visitedCount = lessonProgress ? lessonProgress.slideVisits.filter(function (n) {
         return n < slides.length;
       }).length : 0;
@@ -762,7 +776,9 @@
           (s.lead ? '<p class="slide-stage-lead">' + esc(s.lead) + '</p>' : '') +
           bodyContentHtml +
           takeawayHtml +
-          '<p class="slide-visit-note">เปิดดูแล้ว ' + visitedCount + ' จาก ' + slides.length + ' หน้า</p>' +
+          (isTeacher
+            ? '<p class="slide-visit-note" data-testid="teacher-slide-note">สไลด์ที่ ' + (idx + 1) + ' จาก ' + slides.length + ' หน้า • โหมดผู้สอน (ไม่บันทึกความก้าวหน้าส่วนตัว)</p>'
+            : '<p class="slide-visit-note">เปิดดูแล้ว ' + visitedCount + ' จาก ' + slides.length + ' หน้า</p>') +
           '<div class="slide-controls">' +
           '  <button type="button" class="btn btn-secondary btn-sm" data-testid="slide-prev"' + (idx === 0 ? ' disabled' : '') + '>' +
           icon('chevron-left', 'nl-icon-sm') + '<span>สไลด์ก่อนหน้า</span>' +
@@ -946,7 +962,8 @@
   }
 
   function mountStudyMode(bodyEl, unit, rootContainer) {
-    if (NetLab.progress && typeof NetLab.progress.markStudyVisited === 'function') {
+    var isTeacher = isTeacherSession();
+    if (!isTeacher && NetLab.progress && typeof NetLab.progress.markStudyVisited === 'function') {
       NetLab.progress.markStudyVisited(unit.id);
       syncWorkspaceProgressBadge(rootContainer, unit.id);
     }
@@ -1297,7 +1314,11 @@
         '  <div>' +
         '    <span class="badge badge-accent">' + icon('check-circle', 'nl-icon-sm') + '<span>แบบฝึกทบทวนพร้อมตรวจคำตอบทันที</span></span>' +
         '    <h2 class="section-title" style="margin-top: 8px;">' + esc(worksheet.title) + '</h2>' +
-        '    <p class="section-subtitle" style="margin-top: 4px;">ประมวลผลตรวจคะแนนและแสดงเฉลยในหน่วยความจำทันที พร้อมระบบป้องกันการแก้ไขผลคะแนนบนหน้าเว็บ</p>' +
+        '    <p class="section-subtitle" style="margin-top: 4px;">' +
+        (isTeacher
+          ? 'โหมดผู้สอน: ทดลองตรวจใบงานในหน่วยความจำเท่านั้น ไม่บันทึกคะแนนหรือความก้าวหน้าส่วนตัว'
+          : 'ประมวลผลตรวจคะแนนและแสดงเฉลยในหน่วยความจำทันที พร้อมระบบป้องกันการแก้ไขผลคะแนนบนหน้าเว็บ') +
+        '</p>' +
         '  </div>' +
         '  <span class="badge badge-primary">คะแนนเต็ม ' + esc(totalScore) + ' คะแนน</span>' +
         '</div>' +
@@ -1459,7 +1480,7 @@
             earnedScore += Number(items[k].points || 0);
           }
         }
-        if (NetLab.progress && typeof NetLab.progress.recordWorksheetResult === 'function') {
+        if (!isTeacher && NetLab.progress && typeof NetLab.progress.recordWorksheetResult === 'function') {
           NetLab.progress.recordWorksheetResult(unit.id, earnedScore, totalScore);
           syncWorkspaceProgressBadge(rootContainer, unit.id);
         }
@@ -1474,7 +1495,7 @@
       if (target.closest('[data-testid="reset-worksheet-btn"]')) {
         state.answers = {};
         state.checked = false;
-        if (NetLab.progress && typeof NetLab.progress.clearWorksheetResult === 'function') {
+        if (!isTeacher && NetLab.progress && typeof NetLab.progress.clearWorksheetResult === 'function') {
           NetLab.progress.clearWorksheetResult(unit.id);
           syncWorkspaceProgressBadge(rootContainer, unit.id);
         }
@@ -1606,7 +1627,58 @@
     return { ok: true, message: '✓ ระบบตรวจสอบหลักฐานผ่านแล้ว' };
   }
 
+  function renderTeacherVerifyPreviewHtml(step) {
+    var spec = getStepVerifySpec(step);
+    var verifyType = spec.type || 'evidence';
+    var typeLabel = verifyType === 'choice'
+      ? 'เลือกตอบตรวจสอบ'
+      : verifyType === 'answer' ? 'เติมคำตอบตรวจสอบ' : 'บันทึกหลักฐานปฏิบัติงาน';
+    var criteriaDetailHtml = '';
+
+    if (verifyType === 'choice' && Array.isArray(spec.options) && spec.options.length) {
+      criteriaDetailHtml =
+        '<div class="practice-verify-preview-detail">' +
+        '  <strong>ตัวเลือกในกิจกรรม:</strong> ' +
+        spec.options.map(function (opt) {
+          return '<span class="badge">' + esc(opt) + '</span>';
+        }).join(' ') +
+        '</div>';
+    } else if (verifyType === 'answer') {
+      var accepted = [];
+      if (spec.answer != null) accepted.push(spec.answer);
+      if (Array.isArray(spec.answers)) accepted = accepted.concat(spec.answers);
+      if (Array.isArray(spec.acceptedAnswers)) accepted = accepted.concat(spec.acceptedAnswers);
+      if (Array.isArray(spec.contains)) accepted = accepted.concat(spec.contains);
+      if (accepted.length) {
+        criteriaDetailHtml =
+          '<div class="practice-verify-preview-detail">' +
+          '  <strong>แนวคำตอบ/คำสำคัญที่ตรวจรับ:</strong> <span class="mono">' + esc(accepted.slice(0, 4).join(' / ')) + '</span>' +
+          '</div>';
+      }
+    } else {
+      var minLen = Number(spec.minLength) || 15;
+      var kws = Array.isArray(spec.keywords) ? spec.keywords : [];
+      criteriaDetailHtml =
+        '<div class="practice-verify-preview-detail">' +
+        '  <span>ความยาวขั้นต่ำ <strong>' + minLen + '</strong> ตัวอักษร</span>' +
+        (kws.length ? ' • <span>คำสำคัญที่ตรวจ: <span class="mono">' + esc(kws.slice(0, 6).join(', ')) + '</span></span>' : '') +
+        '</div>';
+    }
+
+    return (
+      '<div class="practice-verify-box practice-verify-preview" data-testid="practice-verify-preview-' + esc(step.id) + '">' +
+      '  <div class="practice-verify-prompt">' +
+      icon('shield', 'nl-icon-sm') +
+      '    <span><strong>ภารกิจตรวจหลักฐาน:</strong> ' + esc(spec.prompt) + '</span>' +
+      '    <span class="badge badge-primary" style="margin-left:auto;">' + esc(typeLabel) + '</span>' +
+      '  </div>' +
+      criteriaDetailHtml +
+      '</div>'
+    );
+  }
+
   function mountPracticeMode(bodyEl, unit, rootContainer) {
+    var isTeacher = isTeacherSession();
     var practices = NetLab.LAB_PRACTICES || {};
     var practice = practices[unit.id];
 
@@ -1642,6 +1714,61 @@
       })
       .join('');
 
+    var checklistSectionHtml = isTeacher
+      ? (
+        '  <section class="card practice-checklist-card" data-testid="practice-checklist">' +
+        '    <div class="practice-checklist-head">' +
+        '      <div>' +
+        '        <h2 class="section-title">ขั้นตอนการปฏิบัติงานหน้างาน (มุมมองสำหรับผู้สอน)</h2>' +
+        '        <p class="section-subtitle">แสดงลำดับขั้นตอนการฝึกปฏิบัติและเกณฑ์ภารกิจตรวจหลักฐานของนักเรียนทั้งหมดในรูปแบบอ่านอย่างเดียว</p>' +
+        '      </div>' +
+        '      <span class="badge badge-accent">' + icon('clipboard', 'nl-icon-sm') + '<span>' + steps.length + ' ขั้นตอน</span></span>' +
+        '    </div>' +
+        '    <div class="local-notice-banner teacher-practice-preview-notice" data-testid="teacher-practice-preview-notice">' +
+        icon('info', 'nl-icon-sm') +
+        '      <span>โหมดผู้สอน • Preview ขั้นตอนปฏิบัติการและเกณฑ์ตรวจหลักฐาน (ไม่บันทึกความก้าวหน้าส่วนตัว)</span>' +
+        '    </div>' +
+        '    <div class="practice-steps-list" id="practice-steps-list">' +
+        steps.map(function (step) {
+          return (
+            '<article class="practice-step-card" data-practice-step="' + esc(step.id) + '">' +
+            '  <div class="practice-step-header">' +
+            '    <span class="practice-step-num">' + esc(step.num) + '</span>' +
+            '    <div class="practice-step-content">' +
+            '      <strong class="practice-step-title">' + esc(step.title) + '</strong>' +
+            '      <span class="practice-step-detail">' + esc(step.detail) + '</span>' +
+            '    </div>' +
+            '    <div class="practice-step-badges">' +
+            '      <span class="badge practice-step-pts">' + esc(step.points) + '</span>' +
+            '    </div>' +
+            '  </div>' +
+            renderTeacherVerifyPreviewHtml(step) +
+            '</article>'
+          );
+        }).join('') +
+        '    </div>' +
+        '  </section>'
+      )
+      : (
+        '  <section class="card practice-checklist-card" data-testid="practice-checklist">' +
+        '    <div class="practice-checklist-head">' +
+        '      <div>' +
+        '        <h2 class="section-title">Checklist ขั้นตอนการปฏิบัติงานหน้างาน</h2>' +
+        '        <p class="section-subtitle">ทำภารกิจตรวจสอบหลักฐานในแต่ละขั้นตอนให้ผ่าน ระบบจะปลดล็อกเครื่องหมาย ✓ และบันทึกความก้าวหน้าให้อัตโนมัติ (ไม่สามารถกดติ๊กข้ามเองได้)</p>' +
+        '      </div>' +
+        '      <button type="button" class="btn btn-secondary btn-sm" data-testid="practice-reset-btn">' +
+        icon('refresh', 'nl-icon-sm') + '<span>ล้าง Checklist บทนี้</span>' +
+        '      </button>' +
+        '    </div>' +
+        '    <div class="practice-progress-wrap">' +
+        '      <div class="practice-progress-text" data-testid="practice-progress" role="status"></div>' +
+        '      <div class="practice-progress-track" aria-hidden="true"><div class="practice-progress-fill" id="practice-progress-fill"></div></div>' +
+        '    </div>' +
+        '    <div id="practice-complete-callout" class="feedback-box is-success" hidden></div>' +
+        '    <div class="practice-steps-list" id="practice-steps-list"></div>' +
+        '  </section>'
+      );
+
     bodyEl.innerHTML =
       '<div class="practice-panel" data-testid="practice-panel">' +
       '  <section class="card practice-header-card">' +
@@ -1665,23 +1792,7 @@
       '    </div>' +
       '  </section>' +
 
-      '  <section class="card practice-checklist-card" data-testid="practice-checklist">' +
-      '    <div class="practice-checklist-head">' +
-      '      <div>' +
-      '        <h2 class="section-title">Checklist ขั้นตอนการปฏิบัติงานหน้างาน</h2>' +
-      '        <p class="section-subtitle">ทำภารกิจตรวจสอบหลักฐานในแต่ละขั้นตอนให้ผ่าน ระบบจะปลดล็อกเครื่องหมาย ✓ และบันทึกความก้าวหน้าให้อัตโนมัติ (ไม่สามารถกดติ๊กข้ามเองได้)</p>' +
-      '      </div>' +
-      '      <button type="button" class="btn btn-secondary btn-sm" data-testid="practice-reset-btn">' +
-      icon('refresh', 'nl-icon-sm') + '<span>ล้าง Checklist บทนี้</span>' +
-      '      </button>' +
-      '    </div>' +
-      '    <div class="practice-progress-wrap">' +
-      '      <div class="practice-progress-text" data-testid="practice-progress" role="status"></div>' +
-      '      <div class="practice-progress-track" aria-hidden="true"><div class="practice-progress-fill" id="practice-progress-fill"></div></div>' +
-      '    </div>' +
-      '    <div id="practice-complete-callout" class="feedback-box is-success" hidden></div>' +
-      '    <div class="practice-steps-list" id="practice-steps-list"></div>' +
-      '  </section>' +
+      checklistSectionHtml +
 
       '  <section class="card practice-rubric-card" data-testid="practice-rubric">' +
       '    <div style="margin-bottom: 14px;">' +
@@ -1718,6 +1829,10 @@
       '    </div>' +
       '  </div>' +
       '</div>';
+
+    if (isTeacher) {
+      return null;
+    }
 
     var progressEl = bodyEl.querySelector('[data-testid="practice-progress"]');
     var fillEl = bodyEl.querySelector('#practice-progress-fill');
@@ -2001,7 +2116,7 @@
 
     var safeMode = (mode === 'pretest' || mode === 'slides' || mode === 'study' || mode === 'practice' || mode === 'posttest') ? mode : 'lab';
     if (cachedLab && cachedLab.unitId !== unitId) releaseCachedLab();
-    if (NetLab.progress) NetLab.progress.setLastActivity(unitId, safeMode);
+    if (!isTeacherSession() && NetLab.progress) NetLab.progress.setLastActivity(unitId, safeMode);
     var meta = NetLab.COURSE_META || { code: '21900-1005' };
     var modeLabel = safeMode === 'pretest'
       ? 'ทดสอบก่อนเรียน (10 ข้อ)'

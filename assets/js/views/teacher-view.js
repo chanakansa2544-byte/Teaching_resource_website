@@ -491,6 +491,71 @@
         );
       }
 
+      if (m.type === 'delete-code' && m.row) {
+        var ccRow = m.row;
+        var impact = getClassStudentImpact(ccRow.class_name);
+        var hasTeacherRoster = hasTeacherRosterForClass(ccRow.class_name);
+        var isActiveCode = Boolean(ccRow.active);
+        var blockedActiveStaff = isActiveCode && hasTeacherRoster;
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-delete-code-modal" role="alertdialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">ยืนยันการลบรหัสห้องเรียน</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          (state.modalError ? '<div class="login-error" role="alert" data-testid="teacher-modal-error">' + esc(state.modalError) + '</div>' : '') +
+          '    <p>ต้องการลบรหัส <code class="mono">' + esc(ccRow.code) + '</code> (ห้อง <strong>' + esc(ccRow.class_name) + '</strong>) ออกจากระบบหรือไม่?</p>' +
+          '    <div class="teacher-code-impact-box">' +
+          '      <div>สถานะปัจจุบัน: <strong>' + (isActiveCode ? 'เปิดรับสมัคร' : 'ปิดแล้ว') + '</strong></div>' +
+          '      <div>จำนวนนักเรียนในห้องนี้: <strong>' + impact.total + ' คน</strong> (สมัครบัญชีแล้ว <strong>' + impact.claimed + ' คน</strong>)</div>' +
+          '    </div>' +
+          (blockedActiveStaff
+            ? '<p class="teacher-warning-box"><strong>ป้องกันการลบ:</strong> รหัสนี้เชื่อมกับห้องของบัญชีครู/บุคลากรและยังเปิดใช้งานอยู่ กรุณากด &ldquo;ปิดรหัส&rdquo; ก่อนจึงจะลบได้</p>'
+            : (hasTeacherRoster
+              ? '<p class="teacher-warning-box"><strong>หมายเหตุ:</strong> รหัสนี้เป็นรหัสสำหรับบัญชีครู/บุคลากรที่ปิดรับสมัครแล้ว การลบจะทำให้ไม่สามารถใช้รหัสนี้สมัครบัญชีครูใหม่ได้</p>'
+              : '')) +
+          (isActiveCode && !blockedActiveStaff
+            ? '<p class="teacher-warning-box"><strong>คำแนะนำ:</strong> รหัสนี้กำลัง <strong>เปิดรับสมัคร</strong> อยู่ หากต้องการหยุดรับสมัครชั่วคราวแนะนำให้กด &ldquo;ปิดรหัส&rdquo; แทนการลบ</p>'
+            : '') +
+          '    <p class="teacher-notice-box">บัญชีนักเรียนที่สมัครแล้ว ความก้าวหน้าการเรียน และคะแนนทั้งหมดในห้องนี้จะ<strong>ยังคงอยู่ครบถ้วนไม่ถูกลบ</strong> — มีผลเฉพาะการป้องกันการสมัครใหม่ด้วยรหัสนี้เท่านั้น</p>' +
+          '    <div class="teacher-modal-actions">' +
+          '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '      <button type="button" class="btn btn-danger" id="teacher-delete-code-confirm" data-testid="teacher-delete-code-confirm-btn"' + (state.busy || blockedActiveStaff ? ' disabled' : '') + '>ยืนยันลบรหัสห้องเรียน</button>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      if (m.type === 'cleanup-codes') {
+        var eligibleCodes = getEligibleInactiveClassCodes();
+        return (
+          '<div class="modal-backdrop teacher-modal-backdrop" id="teacher-modal" data-testid="teacher-cleanup-codes-modal" role="alertdialog" aria-modal="true" aria-labelledby="teacher-modal-title">' +
+          '  <div class="modal-dialog">' +
+          '    <div class="modal-header">' +
+          '      <h2 id="teacher-modal-title">ยืนยันลบรหัสห้องที่ปิดแล้ว</h2>' +
+          '      <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="ปิดหน้าต่าง">✕</button>' +
+          '    </div>' +
+          (state.modalError ? '<div class="login-error" role="alert" data-testid="teacher-modal-error">' + esc(state.modalError) + '</div>' : '') +
+          '    <p>ระบบจะลบเฉพาะรหัสห้องเรียนของนักเรียนที่<strong>ปิดแล้ว</strong> จำนวน <strong>' + eligibleCodes.length + ' รหัส</strong> (ไม่ลบรหัสที่ยังเปิดรับสมัคร และไม่ลบรหัสครู/บุคลากร)</p>' +
+          (eligibleCodes.length > 0
+            ? '<div class="teacher-code-list">' +
+              eligibleCodes.map(function (cc) {
+                return '<span class="badge mono">' + esc(cc.code) + ' (' + esc(cc.class_name) + ')</span>';
+              }).join('') +
+              '</div>'
+            : '<p style="color: var(--ink-muted);">ไม่มีรหัสห้องที่ปิดแล้วที่เข้าเกณฑ์สำหรับล้างข้อมูล</p>') +
+          '    <p class="teacher-notice-box">บัญชีนักเรียนที่สมัครแล้ว ความก้าวหน้า และคะแนนทั้งหมดจะ<strong>ไม่ได้รับผลกระทบ</strong></p>' +
+          '    <div class="teacher-modal-actions">' +
+          '      <button type="button" class="btn btn-secondary" data-modal-close>ยกเลิก</button>' +
+          '      <button type="button" class="btn btn-danger" id="teacher-cleanup-codes-confirm" data-testid="teacher-cleanup-codes-confirm-btn"' + (state.busy || eligibleCodes.length === 0 ? ' disabled' : '') + '>ยืนยันลบรหัสที่ปิดแล้ว (' + eligibleCodes.length + ')</button>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
       if (m.type === 'export') {
         var count = getFilteredStudents().length;
         return (
@@ -612,11 +677,15 @@
         }).join('');
 
       var rosterClassMap = Object.create(null);
+      var teacherClassMap = Object.create(null);
       var studentClassMap = Object.create(null);
       for (var rcIdx = 0; rcIdx < state.roster.length; rcIdx++) {
         var rItem = state.roster[rcIdx];
         if (rItem && rItem.class_name) {
           rosterClassMap[rItem.class_name] = true;
+          if (rItem.role === 'teacher') {
+            teacherClassMap[rItem.class_name] = true;
+          }
           if (rItem.role === 'student') {
             studentClassMap[rItem.class_name] = true;
           }
@@ -628,17 +697,23 @@
       }).join('');
 
       var tableRowsHtml = buildRosterRowsHtml(filtered);
+      var eligibleInactiveCodes = getEligibleInactiveClassCodes();
 
       var classCodeRowsHtml = state.classCodes.length === 0
         ? '<tr><td colspan="4" class="teacher-empty-cell">ยังไม่มีรหัสห้องในระบบ</td></tr>'
         : state.classCodes.map(function (cc) {
             var isActive = Boolean(cc.active);
             var hasRosterMatch = Boolean(cc.class_name && rosterClassMap[cc.class_name]);
+            var hasTeacherRoster = Boolean(cc.class_name && teacherClassMap[cc.class_name]);
+            var deleteDisabled = isActive && hasTeacherRoster;
             return (
               '<tr data-class-code-row="' + esc(cc.code) + '">' +
               '  <td><code>' + esc(cc.code) + '</code></td>' +
               '  <td>' +
               esc(cc.class_name) +
+              (hasTeacherRoster
+                ? ' <span class="badge badge-primary teacher-staff-code-badge" data-testid="teacher-staff-code-badge">รหัสครู/บุคลากร</span>'
+                : '') +
               (!hasRosterMatch
                 ? ' <span class="badge badge-warning teacher-mismatch-badge" data-testid="class-code-mismatch">ไม่พบห้องนี้ในรายชื่อ</span>'
                 : '') +
@@ -653,6 +728,8 @@
               '    <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-code" data-code="' + esc(cc.code) + '" data-active="' + (isActive ? '1' : '0') + '">' +
               (isActive ? 'ปิดรหัส' : 'เปิดรหัส') +
               '    </button>' +
+              '    <button type="button" class="btn btn-ghost btn-sm teacher-danger-text" data-action="delete-code" data-code="' + esc(cc.code) + '" data-testid="delete-code-' + esc(cc.code) + '"' +
+              (deleteDisabled ? ' disabled title="ต้องกดปิดรหัสก่อนจึงจะลบรหัสสำหรับบัญชีครูได้"' : '') + '>ลบ</button>' +
               '  </td>' +
               '</tr>'
             );
@@ -802,7 +879,15 @@
             '    </form>' +
             '  </section>' +
             '  <section class="card teacher-shell">' +
-            '    <h2 class="teacher-section-title">รหัสห้องเรียนสำหรับสมัครสมาชิก</h2>' +
+            '    <div class="teacher-section-head">' +
+            '      <div>' +
+            '        <h2 class="teacher-section-title">รหัสห้องเรียนสำหรับสมัครสมาชิก</h2>' +
+            '        <p style="color: var(--ink-muted); font-size: var(--text-xs); margin-top: 4px;">ลบรหัสทดสอบหรือรหัสที่ปิดแล้วได้อย่างปลอดภัย โดยไม่กระทบข้อมูลนักเรียนที่สมัครบัญชีแล้ว</p>' +
+            '      </div>' +
+            '      <button type="button" class="btn btn-secondary btn-sm" id="teacher-cleanup-inactive-codes-btn" data-testid="teacher-cleanup-inactive-codes-btn"' + (state.busy || eligibleInactiveCodes.length === 0 ? ' disabled' : '') + '>' +
+            icon('trash', 'nl-icon-sm') + '<span>ลบรหัสที่ปิดแล้ว (' + eligibleInactiveCodes.length + ')</span>' +
+            '      </button>' +
+            '    </div>' +
             '    <form id="teacher-gen-code-form" data-testid="teacher-gen-code-form" class="teacher-inline-form">' +
             '      <div class="teacher-field teacher-field-wide">' +
             '        <label class="form-label" for="gen-class-name">ชื่อห้องเรียน</label>' +
@@ -835,6 +920,61 @@
         if (state.roster[i].student_code === code) return state.roster[i];
       }
       return null;
+    }
+
+    function findClassCodeRow(code) {
+      for (var i = 0; i < state.classCodes.length; i++) {
+        if (state.classCodes[i].code === code) return state.classCodes[i];
+      }
+      return null;
+    }
+
+    function hasTeacherRosterForClass(className) {
+      if (!className) return false;
+      for (var i = 0; i < state.roster.length; i++) {
+        var r = state.roster[i];
+        if (r && r.class_name === className && r.role === 'teacher') return true;
+      }
+      return false;
+    }
+
+    function getClassStudentImpact(className) {
+      var total = 0;
+      var claimed = 0;
+      if (!className) return { total: 0, claimed: 0 };
+      for (var i = 0; i < state.roster.length; i++) {
+        var r = state.roster[i];
+        if (r && r.role === 'student' && r.class_name === className) {
+          total += 1;
+          if (r.claimed_by) claimed += 1;
+        }
+      }
+      return { total: total, claimed: claimed };
+    }
+
+    function getEligibleInactiveClassCodes() {
+      var out = [];
+      for (var i = 0; i < state.classCodes.length; i++) {
+        var cc = state.classCodes[i];
+        if (cc && !cc.active && !hasTeacherRosterForClass(cc.class_name)) {
+          out.push(cc);
+        }
+      }
+      return out;
+    }
+
+    function mapClassCodeDeleteError(err) {
+      var raw = String((err && err.message) || err || '').trim();
+      if (raw.indexOf('cannot_delete_active_teacher_class_code') !== -1) {
+        return 'ไม่สามารถลบรหัสสำหรับบัญชีครูที่ยังเปิดอยู่ได้ กรุณากด "ปิดรหัส" ก่อนลบ';
+      }
+      if (raw.indexOf('class_code_not_found') !== -1) {
+        return 'ไม่พบรหัสห้องเรียนนี้ในระบบแล้ว';
+      }
+      if (raw.indexOf('forbidden') !== -1) {
+        return 'ไม่มีสิทธิ์ดำเนินการ (สำหรับครูผู้สอนเท่านั้น)';
+      }
+      return raw || 'ลบรหัสห้องเรียนไม่สำเร็จ';
     }
 
     function formatWeeklySummaryCsv(ppRow) {
@@ -904,6 +1044,13 @@
 
       if (target.closest('#teacher-export-confirm')) {
         handleExportCsv();
+        return;
+      }
+
+      if (target.closest('#teacher-cleanup-inactive-codes-btn')) {
+        state.modalError = '';
+        state.modal = { type: 'cleanup-codes' };
+        render();
         return;
       }
 
@@ -1014,6 +1161,15 @@
             render();
           } finally {
             state.busy = false;
+          }
+          return;
+        }
+        if (action === 'delete-code') {
+          var ccRowToDelete = findClassCodeRow(code);
+          if (ccRowToDelete) {
+            state.modalError = '';
+            state.modal = { type: 'delete-code', row: ccRowToDelete };
+            render();
           }
           return;
         }
@@ -1136,6 +1292,75 @@
           state.busy = false;
           state.modal = null;
           state.error = err.message || 'ลบรายชื่อไม่สำเร็จ';
+          render();
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+
+      if (target.closest('#teacher-delete-code-confirm') && state.modal && state.modal.type === 'delete-code' && state.modal.row) {
+        if (state.busy) return;
+        var targetClassCode = state.modal.row.code;
+        state.busy = true;
+        state.modalError = '';
+        render();
+        try {
+          if (!NetLab.db || typeof NetLab.db.rpc !== 'function') {
+            throw new Error('ระบบฐานข้อมูลยังไม่พร้อมใช้งาน');
+          }
+          var delCodeRes = await NetLab.db.rpc('teacher_delete_class_code', { p_code: targetClassCode });
+          if (signal && signal.aborted) return;
+          if (delCodeRes && delCodeRes.error) {
+            throw new Error(mapClassCodeDeleteError(delCodeRes.error));
+          }
+          var delPayload = (delCodeRes && delCodeRes.data) || {};
+          var deletedCodeName = delPayload.deleted_code || targetClassCode;
+          var impactedClaimed = Number(delPayload.claimed_student_count || 0);
+          state.modal = null;
+          state.modalError = '';
+          flashNotice(
+            'ลบรหัสห้อง ' + deletedCodeName + ' เรียบร้อยแล้ว' +
+            (impactedClaimed > 0 ? ' (บัญชีนักเรียนเดิม ' + impactedClaimed + ' คนยังใช้งานได้ตามปกติ)' : '')
+          );
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.busy = false;
+          state.modalError = mapClassCodeDeleteError(err);
+          render();
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+
+      if (target.closest('#teacher-cleanup-codes-confirm') && state.modal && state.modal.type === 'cleanup-codes') {
+        if (state.busy) return;
+        state.busy = true;
+        state.modalError = '';
+        render();
+        try {
+          if (!NetLab.db || typeof NetLab.db.rpc !== 'function') {
+            throw new Error('ระบบฐานข้อมูลยังไม่พร้อมใช้งาน');
+          }
+          var cleanupRes = await NetLab.db.rpc('teacher_cleanup_inactive_class_codes');
+          if (signal && signal.aborted) return;
+          if (cleanupRes && cleanupRes.error) {
+            throw new Error(mapClassCodeDeleteError(cleanupRes.error));
+          }
+          var cleanupPayload = (cleanupRes && cleanupRes.data) || {};
+          var deletedCount = Number(cleanupPayload.deleted_count || 0);
+          state.modal = null;
+          state.modalError = '';
+          flashNotice('ลบรหัสห้องที่ปิดแล้วจำนวน ' + deletedCount + ' รหัสเรียบร้อยแล้ว');
+          state.busy = false;
+          await loadDashboardData(false);
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.busy = false;
+          state.modalError = mapClassCodeDeleteError(err);
           render();
         } finally {
           state.busy = false;

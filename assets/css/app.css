@@ -6711,3 +6711,106 @@ body.app-auth-locked .footer-links {
   }
 }
 
+/* ==========================================================================
+   Milestone M3 — Teacher UX/UI Separation & Class-Code Delete Controls
+   ========================================================================== */
+
+.lesson-status.is-teacher {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  border: 1px solid var(--primary);
+}
+
+.lesson-card-footer-teacher {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.teacher-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.teacher-staff-code-badge {
+  margin-left: 6px;
+}
+
+.teacher-code-impact-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted, var(--surface));
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--ink);
+}
+
+.teacher-code-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface-muted, var(--surface));
+}
+
+.teacher-practice-preview-notice {
+  margin-top: 12px;
+  margin-bottom: 14px;
+}
+
+.practice-verify-preview {
+  display: grid;
+  gap: 8px;
+}
+
+.practice-verify-preview .practice-verify-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.practice-verify-preview-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .teacher-section-head .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .practice-verify-preview .practice-verify-prompt .badge {
+    margin-left: 0 !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .card,
+  .lab-card {
+    padding: 16px;
+  }
+}
+
+

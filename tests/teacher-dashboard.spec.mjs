@@ -470,4 +470,209 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     expect(hasCatchOnRpc).toBe('undefined');
     expect(pageErrors).toEqual([]);
   });
+
+  test('14. Delete single class code (inactive + active student), protect active staff code, preserve claimed students & block deleted-code signup', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-class-codes-table')).toBeVisible();
+
+    // Active staff/teacher class code shows badge and has delete button disabled while active
+    const staffRow = page.locator('[data-class-code-row="STAFFTEST-4M7P2"]');
+    await expect(staffRow.getByTestId('teacher-staff-code-badge')).toBeVisible();
+    await expect(page.getByTestId('delete-code-STAFFTEST-4M7P2')).toBeDisabled();
+
+    // Direct RPC attempt while active teacher class code is open must return error and keep code intact
+    const staffRpcErr = await page.evaluate(async () => {
+      return window.NetLab.db.rpc('teacher_delete_class_code', { p_code: 'STAFFTEST-4M7P2' });
+    });
+    expect(staffRpcErr.data).toBeNull();
+    expect(staffRpcErr.error && staffRpcErr.error.message).toBe('cannot_delete_active_teacher_class_code');
+    await expect(staffRow).toBeVisible();
+
+    // 1. Delete inactive code TESTCLOSED-2H5N via modal
+    await page.getByTestId('delete-code-TESTCLOSED-2H5N').click();
+    const deleteModal = page.getByTestId('teacher-delete-code-modal');
+    await expect(deleteModal).toBeVisible();
+    await expect(deleteModal).toContainText('TESTCLOSED-2H5N');
+    await expect(deleteModal).toContainText('TEST');
+    await expect(deleteModal).toContainText('ปิดแล้ว');
+    await page.getByTestId('teacher-delete-code-confirm-btn').click();
+    await expect(deleteModal).toHaveCount(0);
+    await expect(page.locator('[data-class-code-row="TESTCLOSED-2H5N"]')).toHaveCount(0);
+
+    // 2. Delete active student code TEST-9K2M4 -> warns about active status & reassures student data survival
+    await page.getByTestId('delete-code-TEST-9K2M4').click();
+    await expect(deleteModal).toBeVisible();
+    await expect(deleteModal).toContainText('TEST-9K2M4');
+    await expect(deleteModal).toContainText('เปิดรับสมัคร');
+    await expect(deleteModal).toContainText('ปิดรหัส');
+    await page.getByTestId('teacher-delete-code-confirm-btn').click();
+    await expect(deleteModal).toHaveCount(0);
+    await expect(page.locator('[data-class-code-row="TEST-9K2M4"]')).toHaveCount(0);
+
+    // Linked claimed student TEST0001 and progress/score rows stay completely intact
+    const row1 = page.locator('[data-student-row="TEST0001"]');
+    await expect(row1).toContainText('สมัครแล้ว');
+    await expect(row1).toContainText('2 / 17');
+    await expect(row1).toContainText('w02: 9/10');
+    const surviving = await page.evaluate(() => ({
+      hasProgress: Boolean(window.__mockSupabaseState.progressRows['uuid-student-test']),
+      scoreCount: window.__mockSupabaseState.scoreRows.length,
+    }));
+    expect(surviving.hasProgress).toBe(true);
+    expect(surviving.scoreCount).toBeGreaterThanOrEqual(1);
+
+    // 3. Deactivating STAFFTEST-4M7P2 enables deleting it
+    await staffRow.locator('[data-action="toggle-code"]').click();
+    await expect(staffRow).toContainText('ปิดแล้ว');
+    await expect(page.getByTestId('delete-code-STAFFTEST-4M7P2')).toBeEnabled();
+    await page.getByTestId('delete-code-STAFFTEST-4M7P2').click();
+    await expect(deleteModal).toBeVisible();
+    await page.getByTestId('teacher-delete-code-confirm-btn').click();
+    await expect(staffRow).toHaveCount(0);
+
+    // 4. Sign out in same page: deleted TEST-9K2M4 blocks new signup, while claimed TEST0001 still signs in with progress intact
+    await page.getByTestId('signout-btn').click();
+    await expect(page.getByTestId('login-view')).toBeVisible();
+    await page.getByTestId('tab-signup').click();
+    await page.locator('#signup-class-code').fill('TEST-9K2M4');
+    await page.locator('#signup-student-code').fill('TEST0002');
+    await page.locator('#signup-password').fill('TestPass123!');
+    await page.locator('#signup-confirm-password').fill('TestPass123!');
+    await page.getByTestId('signup-consent').check();
+    await page.getByTestId('signup-submit-btn').click();
+    await expect(page.getByTestId('login-error')).toContainText('สมัครไม่สำเร็จ');
+
+    await page.getByTestId('tab-signin').click();
+    await page.locator('#signin-student-code').fill('TEST0001');
+    await page.locator('#signin-password').fill('TestPass123!');
+    await page.getByTestId('signin-submit-btn').click();
+    await expect(page.getByTestId('auth-user-badge')).toContainText('นายทดสอบ ระบบหนึ่ง');
+    await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('course-completion-meter')).toContainText('2 / 17 สัปดาห์');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('15. Bulk cleanup of inactive class codes removes only inactive student codes and preserves active & teacher-class codes', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-class-codes-table')).toBeVisible();
+
+    // Close TESTB-6Q8W3 (eligible inactive student code) and STAFFTEST-4M7P2 (inactive teacher code - must be spared)
+    await page.locator('[data-class-code-row="TESTB-6Q8W3"] [data-action="toggle-code"]').click();
+    await page.locator('[data-class-code-row="STAFFTEST-4M7P2"] [data-action="toggle-code"]').click();
+    await expect(page.locator('[data-class-code-row="TESTB-6Q8W3"]')).toContainText('ปิดแล้ว');
+    await expect(page.locator('[data-class-code-row="STAFFTEST-4M7P2"]')).toContainText('ปิดแล้ว');
+
+    const cleanupBtn = page.getByTestId('teacher-cleanup-inactive-codes-btn');
+    await expect(cleanupBtn).toBeEnabled();
+    await cleanupBtn.click();
+
+    const cleanupModal = page.getByTestId('teacher-cleanup-codes-modal');
+    await expect(cleanupModal).toBeVisible();
+    await expect(cleanupModal).toContainText('TESTCLOSED-2H5N');
+    await expect(cleanupModal).toContainText('TESTB-6Q8W3');
+    await expect(cleanupModal).not.toContainText('STAFFTEST-4M7P2');
+    await expect(cleanupModal).not.toContainText('TEST-9K2M4');
+
+    await page.getByTestId('teacher-cleanup-codes-confirm-btn').click();
+    await expect(cleanupModal).toHaveCount(0);
+
+    await expect(page.locator('[data-class-code-row="TESTCLOSED-2H5N"]')).toHaveCount(0);
+    await expect(page.locator('[data-class-code-row="TESTB-6Q8W3"]')).toHaveCount(0);
+    await expect(page.locator('[data-class-code-row="TEST-9K2M4"]')).toBeVisible();
+    await expect(page.locator('[data-class-code-row="STAFFTEST-4M7P2"]')).toBeVisible();
+    await expect(cleanupBtn).toBeDisabled();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('16. Teacher routes responsive Light & Dark matrix (320..1440px) with zero overflow, zero topbar overlap & >=44px tap targets', async ({ page }) => {
+    test.setTimeout(120_000);
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+
+    const widths = [320, 390, 960, 1024, 1150, 1200, 1440];
+    const routes = ['#/home', '#/teacher', '#/roadmap', '#/glossary', '#/progress', '#/unit/w01/practice'];
+
+    for (const w of widths) {
+      await page.setViewportSize({ width: w, height: 844 });
+      for (const hash of routes) {
+        await page.evaluate((h) => { window.location.hash = h; }, hash);
+        await page.waitForTimeout(35);
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+          const metrics = await page.evaluate(() => {
+            const innerWidth = window.innerWidth;
+            const scrollWidth = document.documentElement.scrollWidth;
+            const bodyScrollWidth = document.body.scrollWidth;
+            const candidates = document.querySelectorAll(
+              '.topbar-inner > .brand-link, .topbar-inner > .topbar-nav, .topbar-inner > .global-search-wrap, .topbar-actions > button, .topbar-actions > span'
+            );
+            const items = [];
+            const clipped = [];
+            candidates.forEach((el) => {
+              if (el.closest('[hidden]') || el.hasAttribute('hidden')) return;
+              const cs = window.getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden') return;
+              const r = el.getBoundingClientRect();
+              if (r.width <= 0 || r.height <= 0) return;
+              if (r.left < -1 || r.right > innerWidth + 1) {
+                clipped.push({ cls: el.className, left: r.left, right: r.right, innerWidth });
+              }
+              items.push({ label: el.getAttribute('data-testid') || el.className || el.tagName, left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+            });
+            const overlaps = [];
+            for (let i = 0; i < items.length; i++) {
+              for (let j = i + 1; j < items.length; j++) {
+                const a = items[i];
+                const b = items[j];
+                const xOverlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                const yOverlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                if (xOverlap > 2 && yOverlap > 2) overlaps.push({ a: a.label, b: b.label });
+              }
+            }
+            return { innerWidth, scrollWidth, bodyScrollWidth, clipped, overlaps };
+          });
+          expect(metrics.scrollWidth, `${hash} @ ${w}px (${theme}) doc overflow`).toBeLessThanOrEqual(metrics.innerWidth);
+          expect(metrics.bodyScrollWidth, `${hash} @ ${w}px (${theme}) body overflow`).toBeLessThanOrEqual(metrics.innerWidth);
+          expect(metrics.clipped, `${hash} @ ${w}px (${theme}) clipped`).toEqual([]);
+          expect(metrics.overlaps, `${hash} @ ${w}px (${theme}) overlaps`).toEqual([]);
+        }
+      }
+    }
+
+    // Mobile 390px tap target check (>=44px) on teacher #/home and topbar controls
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'light');
+      window.location.hash = '#/home';
+    });
+    await expect(page.getByTestId('teacher-dashboard-cta')).toBeVisible();
+    const tapHeights = await page.evaluate(() => {
+      const els = [
+        document.querySelector('[data-menu-toggle]'),
+        document.querySelector('[data-theme-toggle]'),
+        document.querySelector('[data-testid="teacher-dashboard-cta"]'),
+        document.querySelector('[data-testid="teacher-progress-cta"]'),
+      ].filter(Boolean);
+      return els.map((el) => ({
+        id: el.getAttribute('data-testid') || el.className,
+        height: Math.round(el.getBoundingClientRect().height),
+      }));
+    });
+    for (const item of tapHeights) {
+      expect(item.height, `${item.id} tap target height`).toBeGreaterThanOrEqual(44);
+    }
+    expect(pageErrors).toEqual([]);
+  });
 });

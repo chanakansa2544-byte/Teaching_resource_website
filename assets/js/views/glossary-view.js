@@ -16,6 +16,13 @@
     return NetLab.icons && NetLab.icons.svg ? NetLab.icons.svg(name, cls) : '';
   }
 
+  function isTeacherSession() {
+    if (NetLab.auth && typeof NetLab.auth.isTeacher === 'function') {
+      return Boolean(NetLab.auth.isTeacher());
+    }
+    return Boolean(NetLab.auth && NetLab.auth.user && NetLab.auth.role === 'teacher');
+  }
+
   function shuffleArray(arr) {
     var copy = arr.slice();
     for (var i = copy.length - 1; i > 0; i--) {
@@ -30,6 +37,7 @@
   NetLab.renderGlossaryView = function (container, initialTermId, ctx) {
     if (!container) return function () {};
 
+    var isTeacher = isTeacherSession();
     var allTerms = Array.isArray(NetLab.GLOSSARY_TERMS) ? NetLab.GLOSSARY_TERMS.slice() : [];
     var meta = NetLab.COURSE_META || { code: '21900-1005', titleTh: 'เครือข่ายคอมพิวเตอร์' };
     document.title = 'คลังคำศัพท์ & Flashcards | ' + meta.code + ' ' + meta.titleTh;
@@ -52,6 +60,7 @@
     }
 
     function getFlashcardMap() {
+      if (isTeacher) return {};
       if (NetLab.progress && typeof NetLab.progress.getState === 'function') {
         var s = NetLab.progress.getState();
         return (s && s.flashcards) || {};
@@ -74,8 +83,10 @@
         var term = getTermById(state.orderedIds[i]);
         if (!term) continue;
         if (state.unitFilter !== 'all' && String(term.unitId) !== state.unitFilter) continue;
-        var st = cardMap[term.id] || 'unseen';
-        if (state.statusFilter !== 'all' && st !== state.statusFilter) continue;
+        if (!isTeacher) {
+          var st = cardMap[term.id] || 'unseen';
+          if (state.statusFilter !== 'all' && st !== state.statusFilter) continue;
+        }
         if (q) {
           var hay = (
             (term.term || '') + ' ' +
@@ -107,6 +118,25 @@
       }))
       .join('');
 
+    var subtitleText = isTeacher
+      ? 'ทบทวนคำศัพท์สำคัญทั้ง ' + allTerms.length + ' คำด้วยการพลิกการ์ด Flashcards หรือค้นหาในตารางคำศัพท์'
+      : 'ทบทวนคำศัพท์สำคัญทั้ง ' + allTerms.length + ' คำด้วยการพลิกการ์ด Flashcards หรือค้นหาในตารางคำศัพท์ (ซิงก์สถานะกับบัญชีของคุณอัตโนมัติ)';
+
+    var statusFilterRowHtml = isTeacher
+      ? '    <div class="filter-row">' +
+        '      <span class="badge badge-accent">' + icon('users', 'nl-icon-sm') + '<span>โหมดผู้สอน • แสดงคำศัพท์เพื่อประกอบการสอน</span></span>' +
+        '      <span id="glossary-filtered-count" style="font-size: var(--text-xs); color: var(--ink-muted); font-weight: 600;"></span>' +
+        '    </div>'
+      : '    <div class="filter-row">' +
+        '      <div class="filter-chips" role="group" aria-label="กรองตามสถานะการทบทวน">' +
+        '        <button type="button" class="filter-chip is-active" data-glossary-status="all">ทั้งหมด</button>' +
+        '        <button type="button" class="filter-chip" data-glossary-status="unseen">ยังไม่ระบุ</button>' +
+        '        <button type="button" class="filter-chip" data-glossary-status="mastered">จำได้แล้ว</button>' +
+        '        <button type="button" class="filter-chip" data-glossary-status="review">ทบทวนอีกครั้ง</button>' +
+        '      </div>' +
+        '      <span id="glossary-filtered-count" style="font-size: var(--text-xs); color: var(--ink-muted); font-weight: 600;"></span>' +
+        '    </div>';
+
     container.innerHTML =
       '<div class="container glossary-view" id="glossary-root" data-testid="glossary-view">' +
       '  <section class="page-header-card">' +
@@ -114,14 +144,14 @@
       '      <div>' +
       '        <span class="badge badge-primary">' + icon('book', 'nl-icon-sm') + '<span>คลังคำศัพท์มาตรฐาน ปวช.1 (หน่วยที่ 1–6)</span></span>' +
       '        <h1 class="page-title" style="margin-top: 10px;">คลังคำศัพท์ &amp; Flashcards เครือข่ายคอมพิวเตอร์</h1>' +
-      '        <p class="section-subtitle">ทบทวนคำศัพท์สำคัญทั้ง ' + allTerms.length + ' คำด้วยการพลิกการ์ด Flashcards หรือค้นหาในตารางคำศัพท์ (ซิงก์สถานะกับบัญชีของคุณอัตโนมัติ)</p>' +
+      '        <p class="section-subtitle">' + esc(subtitleText) + '</p>' +
       '      </div>' +
-      '      <div class="glossary-stats-row" id="glossary-stats-row"></div>' +
+      (isTeacher ? '' : '      <div class="glossary-stats-row" id="glossary-stats-row"></div>') +
       '    </div>' +
       '    <div class="glossary-mode-switcher" role="group" aria-label="สลับโหมดแสดงผลคลังคำศัพท์">' +
       '      <button type="button" class="btn btn-primary btn-sm" data-testid="glossary-mode-flashcards" data-glossary-mode="flashcards">' +
       icon('layers', 'nl-icon-sm') + '<span>โหมด Flashcards (พลิกการ์ด)</span></button>' +
-      '      <button type="button" class="btn btn-ghost btn-sm" data-testid="glossary-mode-table" data-glossary-mode="table">' +
+      '      <button type="button" class="btn btn-ghost btn-sm" id="glossary-table-btn" data-testid="glossary-mode-table" data-glossary-mode="table">' +
       icon('book', 'nl-icon-sm') + '<span>โหมดตารางคำศัพท์ (ทั้งหมด)</span></button>' +
       '    </div>' +
       '  </section>' +
@@ -134,15 +164,7 @@
       '        <input type="search" class="form-input" data-testid="glossary-search-input" placeholder="ค้นหาคำศัพท์ ภาษาไทย หรือคำอธิบาย..." value="" aria-label="ค้นหาคำศัพท์ในคลัง" />' +
       '      </div>' +
       '    </div>' +
-      '    <div class="filter-row">' +
-      '      <div class="filter-chips" role="group" aria-label="กรองตามสถานะการทบทวน">' +
-      '        <button type="button" class="filter-chip is-active" data-glossary-status="all">ทั้งหมด</button>' +
-      '        <button type="button" class="filter-chip" data-glossary-status="unseen">ยังไม่ระบุ</button>' +
-      '        <button type="button" class="filter-chip" data-glossary-status="mastered">จำได้แล้ว</button>' +
-      '        <button type="button" class="filter-chip" data-glossary-status="review">ทบทวนอีกครั้ง</button>' +
-      '      </div>' +
-      '      <span id="glossary-filtered-count" style="font-size: var(--text-xs); color: var(--ink-muted); font-weight: 600;"></span>' +
-      '    </div>' +
+      statusFilterRowHtml +
       '  </section>' +
 
       '  <section id="glossary-body-mount"></section>' +
@@ -172,7 +194,7 @@
     }
 
     function renderStats() {
-      if (!statsEl) return;
+      if (isTeacher || !statsEl) return;
       var stats = NetLab.progress && typeof NetLab.progress.getFlashcardStats === 'function'
         ? NetLab.progress.getFlashcardStats(allTerms.length)
         : { mastered: 0, review: 0, unseen: allTerms.length };
@@ -224,7 +246,7 @@
               '    <div>' + esc(t.definition) + '</div>' +
               (t.example ? '<div style="font-size: var(--text-xs); color: var(--ink-muted); margin-top: 4px;"><strong>ตัวอย่าง:</strong> ' + esc(t.example) + '</div>' : '') +
               '  </td>' +
-              '  <td>' + getStatusBadgeHtml(st) + '</td>' +
+              (isTeacher ? '' : '  <td>' + getStatusBadgeHtml(st) + '</td>') +
               '  <td>' +
               '    <div style="display: flex; flex-direction: column; gap: 6px;">' +
               '      <button type="button" class="btn btn-secondary btn-sm" data-open-flashcard="' + esc(t.id) + '">เปิดการ์ด</button>' +
@@ -246,7 +268,7 @@
           '          <th scope="col">ความหมาย (TH)</th>' +
           '          <th scope="col">หน่วย / หมวด</th>' +
           '          <th scope="col">คำอธิบาย &amp; ตัวอย่าง</th>' +
-          '          <th scope="col">สถานะ</th>' +
+          (isTeacher ? '' : '          <th scope="col">สถานะ</th>') +
           '          <th scope="col">ดำเนินการ</th>' +
           '        </tr>' +
           '      </thead>' +
@@ -261,13 +283,31 @@
       var currentTerm = filtered[state.currentIndex];
       var currentStatus = cardMap[currentTerm.id] || 'unseen';
 
+      var rateGroupHtml = isTeacher
+        ? ''
+        : (
+          '    <div class="flashcard-rate-group">' +
+          '      <button type="button" class="btn btn-primary btn-sm" data-testid="flashcard-mark-mastered">' +
+          icon('check-circle', 'nl-icon-sm') + '<span>จำได้แล้ว</span></button>' +
+          '      <button type="button" class="btn btn-secondary btn-sm" data-testid="flashcard-mark-review">' +
+          icon('refresh', 'nl-icon-sm') + '<span>ทบทวนอีกครั้ง</span></button>' +
+          '    </div>'
+        );
+
+      var resetBtnHtml = isTeacher
+        ? ''
+        : (
+          '      <button type="button" class="btn btn-ghost btn-sm" data-testid="flashcard-reset">' +
+          icon('trash', 'nl-icon-sm') + '<span>รีเซ็ตสถานะคำศัพท์</span></button>'
+        );
+
       mountEl.innerHTML =
         '<section class="flashcard-stage unit-accent-u' + esc(currentTerm.unitId) + '" data-testid="flashcard-stage">' +
         '  <div class="flashcard-stage-top">' +
         '    <span class="badge badge-primary" data-testid="flashcard-counter">การ์ดที่ ' + (state.currentIndex + 1) + ' จาก ' + filtered.length + '</span>' +
         '    <div class="flashcard-stage-badges">' +
         '      <span class="badge badge-unit">หน่วยที่ ' + esc(currentTerm.unitId) + ' • ' + esc(currentTerm.weekId.toUpperCase()) + '</span>' +
-        '      ' + getStatusBadgeHtml(currentStatus) +
+        (isTeacher ? '' : '      ' + getStatusBadgeHtml(currentStatus)) +
         '    </div>' +
         '  </div>' +
 
@@ -302,12 +342,7 @@
         '  </div>' +
 
         '  <div class="flashcard-actions">' +
-        '    <div class="flashcard-rate-group">' +
-        '      <button type="button" class="btn btn-primary btn-sm" data-testid="flashcard-mark-mastered">' +
-        icon('check-circle', 'nl-icon-sm') + '<span>จำได้แล้ว</span></button>' +
-        '      <button type="button" class="btn btn-secondary btn-sm" data-testid="flashcard-mark-review">' +
-        icon('refresh', 'nl-icon-sm') + '<span>ทบทวนอีกครั้ง</span></button>' +
-        '    </div>' +
+        rateGroupHtml +
         '    <div class="flashcard-nav-group">' +
         '      <button type="button" class="btn btn-ghost btn-sm" data-testid="flashcard-prev">' +
         icon('chevron-left', 'nl-icon-sm') + '<span>ก่อนหน้า</span></button>' +
@@ -315,8 +350,7 @@
         '<span>ถัดไป</span>' + icon('chevron-right', 'nl-icon-sm') + '</button>' +
         '      <button type="button" class="btn btn-ghost btn-sm" data-testid="flashcard-shuffle">' +
         icon('shuffle', 'nl-icon-sm') + '<span>สุ่มลำดับ</span></button>' +
-        '      <button type="button" class="btn btn-ghost btn-sm" data-testid="flashcard-reset">' +
-        icon('trash', 'nl-icon-sm') + '<span>รีเซ็ตสถานะคำศัพท์</span></button>' +
+        resetBtnHtml +
         '    </div>' +
         '  </div>' +
         '</section>';
@@ -426,7 +460,7 @@
       }
 
       if (target.closest('[data-testid="flashcard-reset"]')) {
-        if (NetLab.progress && typeof NetLab.progress.resetFlashcards === 'function') {
+        if (!isTeacher && NetLab.progress && typeof NetLab.progress.resetFlashcards === 'function') {
           NetLab.progress.resetFlashcards();
         }
         state.flipped = false;
@@ -435,6 +469,7 @@
       }
 
       if (target.closest('[data-testid="flashcard-mark-mastered"]') || target.closest('[data-testid="flashcard-mark-review"]')) {
+        if (isTeacher) return;
         var isMastered = Boolean(target.closest('[data-testid="flashcard-mark-mastered"]'));
         var filteredNow = getFilteredTerms();
         var termNow = filteredNow[state.currentIndex];

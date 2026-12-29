@@ -309,4 +309,54 @@ test.describe('v3.0.0 Per-Week Pre-test / Post-test (Weeks 1–17)', () => {
       }
     }
   });
+
+  test('6. Hygiene: zero .catch()/.finally() on Supabase builders and zero GitHub links across teacher & student views', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    for (const hash of ['#/home', '#/teacher', '#/roadmap', '#/glossary', '#/progress']) {
+      await page.goto(`${baseUrl}/index.html${hash}`, { waitUntil: 'domcontentloaded' });
+      const hasGithubLink = await page.evaluate(() => {
+        const links = Array.from(document.querySelectorAll('a'));
+        return links.some((a) => /github\.com|คลังโค้ด/i.test((a.href || '') + ' ' + (a.textContent || '')));
+      });
+      expect(hasGithubLink, `GitHub link found on ${hash}`).toBe(false);
+    }
+
+    const builderCheck = await page.evaluate(() => {
+      const db = window.NetLab.db;
+      const builders = [
+        db.from('class_codes').select('*'),
+        db.from('progress').upsert({}),
+        db.rpc('teacher_delete_class_code', { p_code: 'TEST-9K2M4' }),
+        db.rpc('teacher_cleanup_inactive_class_codes'),
+      ];
+      return builders.map((b) => ({
+        hasThen: typeof b.then === 'function',
+        catchType: typeof b.catch,
+        finallyType: typeof b.finally,
+      }));
+    });
+    for (const b of builderCheck) {
+      expect(b.hasThen).toBe(true);
+      expect(b.catchType).toBe('undefined');
+      expect(b.finallyType).toBe('undefined');
+    }
+
+    // Static check on assets/js/*.js: zero direct .catch( on Supabase builders
+    const jsDir = path.join(ROOT_DIR, 'assets', 'js');
+    async function collectJs(dir) {
+      const entries = await fs.readdir(dir, { withFileTypes: true });
+      let files = [];
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) files = files.concat(await collectJs(full));
+        else if (e.name.endsWith('.js')) files.push(full);
+      }
+      return files;
+    }
+    const jsFiles = await collectJs(jsDir);
+    for (const f of jsFiles) {
+      const src = await fs.readFile(f, 'utf8');
+      expect(src, `Direct .rpc/.from .catch in ${path.relative(ROOT_DIR, f)}`).not.toMatch(/\.(?:rpc|from)\([^)]*\)[\s\S]{0,160}\.\s*(?:catch|finally)\s*\(/);
+    }
+  });
 });

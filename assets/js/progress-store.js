@@ -155,7 +155,29 @@
     return clean;
   }
 
+  function isTeacherSession() {
+    if (NetLab.auth && typeof NetLab.auth.isTeacher === 'function') {
+      return Boolean(NetLab.auth.isTeacher());
+    }
+    return Boolean(NetLab.auth && NetLab.auth.user && NetLab.auth.role === 'teacher');
+  }
+
+  function purgeLocalProgressStorage() {
+    try {
+      if (global.localStorage) {
+        global.localStorage.removeItem(STORAGE_KEY);
+        global.localStorage.removeItem(OWNER_KEY);
+        global.localStorage.removeItem(PENDING_SCORES_KEY);
+      }
+    } catch (e) {
+      /* ignore storage errors */
+    }
+  }
+
   function getState() {
+    if (isTeacherSession()) {
+      return createDefaultState();
+    }
     try {
       if (!global.localStorage) return createDefaultState();
       var raw = global.localStorage.getItem(STORAGE_KEY);
@@ -452,6 +474,7 @@
   }
 
   async function upsertRemoteProgress(stateSnapshot) {
+    if (isTeacherSession()) return false;
     var user = getCurrentUser();
     var db = NetLab.db;
     if (!user || !db || typeof db.from !== 'function') return false;
@@ -499,6 +522,7 @@
   }
 
   function scheduleRemoteSync(stateSnapshot) {
+    if (isTeacherSession()) return;
     var user = getCurrentUser();
     if (!user || !NetLab.db) return;
     // CRITICAL (shared-PC safety): never upload before hydration finishes or while merge prompt is open
@@ -518,6 +542,7 @@
       global.clearTimeout(syncTimer);
       syncTimer = null;
     }
+    if (isTeacherSession()) return false;
     var user = getCurrentUser();
     if (!user || !NetLab.db) return false;
     if (hydratedUserId !== user.id || pendingMerge) return false;
@@ -525,6 +550,12 @@
   }
 
   async function hydrateFromRemote() {
+    if (isTeacherSession()) {
+      cancelPendingSync();
+      purgeLocalProgressStorage();
+      setSyncStatus('idle', '');
+      return createDefaultState();
+    }
     var user = getCurrentUser();
     var db = NetLab.db;
     if (!user || !db || typeof db.from !== 'function') return null;
@@ -633,6 +664,11 @@
   }
 
   async function resolvePendingMerge(shouldMerge) {
+    if (isTeacherSession()) {
+      pendingMerge = null;
+      mergeBaseDirty = false;
+      return createDefaultState();
+    }
     if (!pendingMerge) return getState();
     var user = getCurrentUser();
     var ctx = pendingMerge;
@@ -662,6 +698,7 @@
   }
 
   async function flushPendingScores() {
+    if (isTeacherSession()) return false;
     var user = getCurrentUser();
     var db = NetLab.db;
     if (!user || !db || typeof db.from !== 'function') return;
@@ -699,6 +736,7 @@
   }
 
   async function submitWorksheetScore(unitId, earned, total) {
+    if (isTeacherSession()) return false;
     var user = getCurrentUser();
     var db = NetLab.db;
     if (!user || !db || typeof db.from !== 'function') return false;
@@ -745,6 +783,9 @@
   }
 
   function saveState(state, opts) {
+    if (isTeacherSession()) {
+      return createDefaultState();
+    }
     var safe = cloneState(state);
     var user = getCurrentUser();
     var isOwnedAndReady = Boolean(user && user.id && hydratedUserId === user.id && !pendingMerge);
@@ -783,6 +824,7 @@
   }
 
   function markSlideVisited(unitId, index) {
+    if (isTeacherSession()) return createEmptyLesson();
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return null;
@@ -796,6 +838,7 @@
   }
 
   function setLastActivity(unitId, mode) {
+    if (isTeacherSession()) return;
     if (!/^w(0[1-9]|1[0-7])$/.test(unitId) ||
       ['slides', 'study', 'lab', 'practice'].indexOf(mode) < 0) return;
     var state = getState();
@@ -804,6 +847,7 @@
   }
 
   function markStudyVisited(unitId) {
+    if (isTeacherSession()) return createEmptyLesson();
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return null;
@@ -813,6 +857,7 @@
   }
 
   function recordWorksheetResult(unitId, earned, total) {
+    if (isTeacherSession()) return createEmptyLesson();
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return null;
@@ -836,6 +881,7 @@
   }
 
   function clearWorksheetResult(unitId) {
+    if (isTeacherSession()) return createEmptyLesson();
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return null;
@@ -848,6 +894,7 @@
   }
 
   function toggleChecklistStep(unitId, stepId, checked) {
+    if (isTeacherSession()) return getUnitChecklistSummary(unitId);
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson || !stepId) return null;
@@ -861,6 +908,7 @@
   }
 
   function resetUnitChecklist(unitId) {
+    if (isTeacherSession()) return getUnitChecklistSummary(unitId);
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return null;
@@ -874,6 +922,14 @@
     var practice = practices[unitId];
     var steps = practice && Array.isArray(practice.steps) ? practice.steps : [];
     var total = steps.length;
+    if (isTeacherSession()) {
+      return {
+        done: 0,
+        total: total,
+        pct: 0,
+        allDone: false
+      };
+    }
     var state = getState();
     var lesson = state.lessons[unitId] ? normalizeLesson(state.lessons[unitId]) : createEmptyLesson();
     var done = 0;
@@ -894,6 +950,7 @@
   }
 
   function isLessonComplete(unitId) {
+    if (isTeacherSession()) return false;
     if (!/^w(0[1-9]|1[0-7])$/.test(String(unitId || ''))) {
       return false;
     }
@@ -909,6 +966,7 @@
   }
 
   function getLessonStatus(unitId) {
+    if (isTeacherSession()) return 'not-started';
     if (isLessonComplete(unitId)) return 'complete';
     var state = getState();
     var lesson = state.lessons[unitId] ? normalizeLesson(state.lessons[unitId]) : createEmptyLesson();
@@ -925,6 +983,13 @@
   }
 
   function getCourseSummary() {
+    if (isTeacherSession()) {
+      return {
+        completedWeeks: 0,
+        totalWeeks: TOTAL_WEEKS,
+        pct: 0
+      };
+    }
     var ids = getAllWeekIds();
     var completedWeeks = 0;
     for (var i = 0; i < ids.length; i++) {
@@ -940,6 +1005,7 @@
   }
 
   function setFlashcardStatus(termId, status) {
+    if (isTeacherSession()) return null;
     if (!termId) return null;
     var state = getState();
     if (status === 'mastered' || status === 'review') {
@@ -952,11 +1018,18 @@
   }
 
   function getFlashcardStats(totalTerms) {
-    var state = getState();
     var terms = Array.isArray(NetLab.GLOSSARY_TERMS) ? NetLab.GLOSSARY_TERMS : null;
     var total = typeof totalTerms === 'number'
       ? Math.max(0, totalTerms)
       : (terms ? terms.length : 0);
+    if (isTeacherSession()) {
+      return {
+        mastered: 0,
+        review: 0,
+        unseen: total
+      };
+    }
+    var state = getState();
 
     var mastered = 0;
     var review = 0;
@@ -983,6 +1056,7 @@
   }
 
   function resetFlashcards() {
+    if (isTeacherSession()) return true;
     var state = getState();
     state.flashcards = {};
     saveState(state);
@@ -997,7 +1071,7 @@
   }
 
   function setManualOverride(unitId, val) {
-    if (!isTeacherUnlocked()) return false;
+    if (isTeacherSession() || !isTeacherUnlocked()) return false;
     var state = getState();
     var lesson = ensureLesson(state, unitId);
     if (!lesson) return false;
@@ -1011,7 +1085,7 @@
   }
 
   function markAllComplete() {
-    if (!isTeacherUnlocked()) return false;
+    if (isTeacherSession() || !isTeacherUnlocked()) return false;
     var state = getState();
     var ids = getAllWeekIds();
     for (var i = 0; i < ids.length; i++) {
@@ -1025,7 +1099,7 @@
   }
 
   function resetAllChecklists() {
-    if (!isTeacherUnlocked()) return false;
+    if (isTeacherSession() || !isTeacherUnlocked()) return false;
     var state = getState();
     var ids = getAllWeekIds();
     for (var i = 0; i < ids.length; i++) {
@@ -1038,7 +1112,7 @@
   }
 
   function resetAllProgress() {
-    if (!isTeacherUnlocked()) return false;
+    if (isTeacherSession() || !isTeacherUnlocked()) return false;
     saveState(createDefaultState());
     return true;
   }
@@ -1078,6 +1152,7 @@
 
   if (global.addEventListener) {
     global.addEventListener('online', function () {
+      if (isTeacherSession()) return;
       var u = getCurrentUser();
       if (!u || !NetLab.db) return;
       if (hydratedUserId !== u.id) {
@@ -1092,12 +1167,14 @@
       flushPendingScores();
     });
     global.addEventListener('pagehide', function () {
+      if (isTeacherSession()) return;
       if (syncDirty && getCurrentUser() && NetLab.db && !pendingMerge) {
         syncNow();
       }
     });
     if (global.document && global.document.addEventListener) {
       global.document.addEventListener('visibilitychange', function () {
+        if (isTeacherSession()) return;
         if (global.document.visibilityState === 'hidden' && syncDirty && getCurrentUser() && NetLab.db && !pendingMerge) {
           syncNow();
         }
@@ -1129,7 +1206,7 @@
     resetAllProgress: resetAllProgress,
     hydrateFromRemote: hydrateFromRemote,
     resolvePendingMerge: resolvePendingMerge,
-    hasPendingMerge: function () { return Boolean(pendingMerge); },
+    hasPendingMerge: function () { return !isTeacherSession() && Boolean(pendingMerge); },
     cancelPendingSync: cancelPendingSync,
     syncNow: syncNow,
     getSyncStatus: function () { return syncStatus; },

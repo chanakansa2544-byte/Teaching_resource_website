@@ -198,7 +198,9 @@
         if (myGen !== sessionGeneration) return state.role;
         state.profile = rosterRow;
 
-        if (state.role !== 'teacher' && NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
+        if (state.role === 'teacher') {
+          clearProgressCache();
+        } else if (NetLab.security && typeof NetLab.security.setTeacherBypass === 'function') {
           NetLab.security.setTeacherBypass(false);
         }
 

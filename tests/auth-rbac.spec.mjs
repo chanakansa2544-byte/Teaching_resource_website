@@ -265,4 +265,75 @@ test.describe('v3.0.0 Phase 1 & 2: Auth Gate & RBAC', () => {
       expect(overflow, `Login toggle overflow in ${theme} mode`).toBeLessThanOrEqual(0);
     }
   });
+
+  test('10. Student RBAC blocks teacher delete/cleanup/release RPCs and class_codes/roster mutations', async ({ page }) => {
+    await mockSupabase(page, { loggedIn: true, role: 'student' });
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('signout-btn')).toBeVisible();
+
+    const rbacRes = await page.evaluate(async () => {
+      const db = window.NetLab.db;
+      const delCode = await db.rpc('teacher_delete_class_code', { p_code: 'TEST-9K2M4' });
+      const cleanupCodes = await db.rpc('teacher_cleanup_inactive_class_codes');
+      const releaseStudent = await db.rpc('teacher_release_student', { p_student_code: 'TEST0001' });
+
+      const ccSelect = await db.from('class_codes').select('*');
+      const ccInsert = await db.from('class_codes').insert({ code: 'HACK-11111', class_name: 'TEST', active: true });
+      const ccUpdate = await db.from('class_codes').update({ active: false }).eq('code', 'TEST-9K2M4');
+      const ccDelete = await db.from('class_codes').delete().eq('code', 'TEST-9K2M4');
+
+      const rosterSelect = await db.from('roster').select('*');
+      const rosterInsert = await db.from('roster').insert({ student_code: 'HACK99', full_name: 'Hack', class_name: 'TEST' });
+      const rosterUpdate = await db.from('roster').update({ full_name: 'Hack' }).eq('student_code', 'TEST0001');
+      const rosterDelete = await db.from('roster').delete().eq('student_code', 'TEST0002');
+      const itemsSelect = await db.from('assessment_items').select('*');
+
+      return {
+        delCode,
+        cleanupCodes,
+        releaseStudent,
+        ccSelect,
+        ccInsert,
+        ccUpdate,
+        ccDelete,
+        rosterSelect,
+        rosterInsert,
+        rosterUpdate,
+        rosterDelete,
+        itemsSelect,
+        classCodeStillExists: Boolean(window.__mockSupabaseState.classCodes['TEST-9K2M4']),
+        closedCodeStillExists: Boolean(window.__mockSupabaseState.classCodes['TESTCLOSED-2H5N']),
+        studentStillClaimed: Boolean(window.__mockSupabaseState.roster[0].claimed_by),
+      };
+    });
+
+    expect(rbacRes.delCode.data).toBeNull();
+    expect(rbacRes.delCode.error && rbacRes.delCode.error.message).toBe('forbidden');
+    expect(rbacRes.cleanupCodes.data).toBeNull();
+    expect(rbacRes.cleanupCodes.error && rbacRes.cleanupCodes.error.message).toBe('forbidden');
+    expect(rbacRes.releaseStudent.data).toBeNull();
+    expect(rbacRes.releaseStudent.error && rbacRes.releaseStudent.error.message).toBe('forbidden');
+
+    expect(rbacRes.ccSelect.data).toEqual([]);
+    expect(rbacRes.ccInsert.data).toBeNull();
+    expect(rbacRes.ccInsert.error).toBeTruthy();
+    expect(rbacRes.ccUpdate.data).toBeNull();
+    expect(rbacRes.ccUpdate.error).toBeTruthy();
+    expect(rbacRes.ccDelete.data).toBeNull();
+    expect(rbacRes.ccDelete.error).toBeTruthy();
+
+    expect(rbacRes.rosterSelect.data.length).toBe(1);
+    expect(rbacRes.rosterSelect.data[0].student_code).toBe('TEST0001');
+    expect(rbacRes.rosterInsert.data).toBeNull();
+    expect(rbacRes.rosterInsert.error).toBeTruthy();
+    expect(rbacRes.rosterUpdate.data).toBeNull();
+    expect(rbacRes.rosterUpdate.error).toBeTruthy();
+    expect(rbacRes.rosterDelete.data).toBeNull();
+    expect(rbacRes.rosterDelete.error).toBeTruthy();
+    expect(rbacRes.itemsSelect.data).toEqual([]);
+
+    expect(rbacRes.classCodeStillExists).toBe(true);
+    expect(rbacRes.closedCodeStillExists).toBe(true);
+    expect(rbacRes.studentStillClaimed).toBe(true);
+  });
 });

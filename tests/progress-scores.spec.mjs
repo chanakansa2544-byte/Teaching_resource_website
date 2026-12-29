@@ -329,4 +329,169 @@ test.describe('v3.0.0 Phase 3 & 4: Progress Sync & Worksheet Scores', () => {
     await expect(page.getByTestId('login-view')).toBeVisible();
     expect(await page.evaluate(() => window.localStorage.getItem('netlab-pending-scores'))).toBeNull();
   });
+
+  test('10. Teacher role isolation: zero progress/score/localStorage writes, zero merge prompt & zero personal % UI across all routes', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const staleStudentData = {
+      version: 1,
+      lessons: {
+        w01: { slidesRead: true, studyRead: true, worksheetChecked: true, worksheetPassed: true, lastScore: { earned: 10, total: 10, pct: 100 }, checklist: {} },
+      },
+      flashcards: { lan: 'mastered' },
+    };
+
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.addInitScript((data) => {
+      window.localStorage.setItem('netlab-progress-v1', JSON.stringify(data));
+      window.localStorage.setItem('netlab-progress-owner', 'uuid-other-student');
+      window.localStorage.setItem('netlab-pending-scores', JSON.stringify({ owner: 'uuid-other-student', items: [{ week: 'w01', score: 9, maxScore: 10 }] }));
+    }, staleStudentData);
+
+    // 1. #/home — teacher badge & neutral lesson cards, zero student progress/sync copy or merge prompt
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('home-teacher-badge')).toBeVisible();
+    await expect(page.getByTestId('home-progress-summary')).toHaveCount(0);
+    await expect(page.getByTestId('progress-merge-prompt')).toHaveCount(0);
+    await expect(page.locator('.lesson-progress')).toHaveCount(0);
+    await expect(page.locator('#app-main')).not.toContainText('ซิงก์ความก้าวหน้าอัตโนมัติ');
+    await expect(page.locator('#app-main')).not.toContainText('0/5 ขั้นตอน');
+    await expect(page.locator('#app-main')).not.toContainText('ยังไม่เริ่ม');
+    await expect(page.locator('#app-main')).not.toContainText('กำลังเรียน');
+    await expect(page.locator('#app-main')).not.toContainText('เรียนต่อ');
+
+    const card1 = page.getByTestId('lesson-card-w01');
+    await expect(card1).toContainText('พร้อมสอน');
+    await expect(card1).toContainText('เปิดสื่อการสอน');
+    await expect(card1).toContainText('เฉลยก่อนเรียน');
+    await expect(card1).toContainText('เฉลยหลังเรียน');
+
+    await expect(page.locator('.topbar-nav [data-nav-route="unit"]')).toContainText('สื่อการสอน');
+    await expect(page.locator('.topbar-nav [data-nav-route="progress"]')).toContainText('ความก้าวหน้านักเรียน');
+    await expect(page.locator('[data-footer-progress]')).toContainText('ความก้าวหน้านักเรียน');
+
+    // 2. #/roadmap — zero personal completion badges, teacher CTAs
+    await page.goto(`${baseUrl}/index.html#/roadmap`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('roadmap-progress-w01')).toHaveCount(0);
+    await expect(page.locator('#app-main')).not.toContainText('✓ เรียนแล้ว');
+    await expect(page.locator('#app-main')).not.toContainText('ดูความก้าวหน้าการเรียนของฉัน');
+    await expect(page.locator('#app-main a[href="#/progress"]')).toContainText('ดูความก้าวหน้านักเรียน');
+
+    // 3. #/unit/w01/slides — neutral teacher mode badge, slide navigation still works
+    await page.goto(`${baseUrl}/index.html#/unit/w01/slides`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-mode-badge')).toBeVisible();
+    await expect(page.getByTestId('unit-progress-badge')).toHaveCount(0);
+
+    // 4. #/unit/w01/study — worksheet check works in-memory only (0 scoreInserts, 0 localStorage writes)
+    await page.goto(`${baseUrl}/index.html#/unit/w01/study`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('check-worksheet-btn').click();
+    await expect(page.getByTestId('worksheet-score-banner')).toBeVisible();
+
+    // 5. #/unit/w01/practice — read-only preview + rubric, zero %/progress/verify controls
+    await page.goto(`${baseUrl}/index.html#/unit/w01/practice`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-practice-preview-notice')).toBeVisible();
+    await expect(page.getByTestId('practice-progress')).toHaveCount(0);
+    await expect(page.locator('.practice-progress-track')).toHaveCount(0);
+    await expect(page.getByTestId('practice-reset-btn')).toHaveCount(0);
+    await expect(page.locator('[data-verify-submit]')).toHaveCount(0);
+    await expect(page.locator('#app-main')).not.toContainText('🔒 รอระบบตรวจสอบ');
+    await expect(page.locator('#app-main table')).toBeVisible();
+
+    // 6. #/unit/w01/pretest — read-only inspector
+    await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-assessment-inspector')).toBeVisible();
+    await expect(page.getByTestId('assessment-timer')).toHaveCount(0);
+    await expect(page.getByTestId('assessment-submit-btn')).toHaveCount(0);
+
+    // 7. #/glossary — zero personal mastery counters/status chips/rate buttons, flashcards & table still work
+    await page.goto(`${baseUrl}/index.html#/glossary`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#glossary-stats-row')).toHaveCount(0);
+    await expect(page.locator('[data-glossary-status]')).toHaveCount(0);
+    await expect(page.locator('.flashcard-rate-group')).toHaveCount(0);
+    await expect(page.locator('#app-main')).not.toContainText('ซิงก์สถานะกับบัญชีของคุณอัตโนมัติ');
+    await page.locator('#glossary-table-btn').click();
+    const tableHeaders = await page.locator('#app-main table thead th').allTextContents();
+    expect(tableHeaders).not.toContain('สถานะ');
+
+    // 8. #/progress — teacher student-progress inspector
+    await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-progress-view')).toBeVisible();
+
+    // 9. Mutator DevTools calls & direct mock RLS check
+    const isolationCheck = await page.evaluate(async () => {
+      const p = window.NetLab.progress;
+      const markAllRes = p.markAllComplete();
+      const overrideRes = p.setManualOverride('w01', true);
+      const resetChkRes = p.resetAllChecklists();
+      const resetAllRes = p.resetAllProgress();
+      p.markStudyVisited('w02');
+      p.setFlashcardStatus('lan', 'mastered');
+      await p.syncNow();
+
+      const directProgressErr = await window.NetLab.db
+        .from('progress')
+        .upsert({ user_id: 'uuid-teacher-test', data: { version: 1, lessons: {} } });
+      const directScoreErr = await window.NetLab.db
+        .from('scores')
+        .insert({ week: 'w01', kind: 'worksheet', score: 10, max_score: 10 });
+
+      return {
+        markAllRes,
+        overrideRes,
+        resetChkRes,
+        resetAllRes,
+        lsProgress: window.localStorage.getItem('netlab-progress-v1'),
+        lsOwner: window.localStorage.getItem('netlab-progress-owner'),
+        lsPending: window.localStorage.getItem('netlab-pending-scores'),
+        upsertsCount: window.__mockSupabaseState.progressUpserts.length,
+        insertsCount: window.__mockSupabaseState.scoreInserts.length,
+        teacherProgressRow: window.__mockSupabaseState.progressRows['uuid-teacher-test'] || null,
+        directProgressErr,
+        directScoreErr,
+      };
+    });
+
+    expect(isolationCheck.markAllRes).toBe(false);
+    expect(isolationCheck.overrideRes).toBe(false);
+    expect(isolationCheck.resetChkRes).toBe(false);
+    expect(isolationCheck.resetAllRes).toBe(false);
+    expect(isolationCheck.lsProgress).toBeNull();
+    expect(isolationCheck.lsOwner).toBeNull();
+    expect(isolationCheck.lsPending).toBeNull();
+    expect(isolationCheck.upsertsCount).toBe(0);
+    expect(isolationCheck.insertsCount).toBe(0);
+    expect(isolationCheck.teacherProgressRow).toBeNull();
+    expect(isolationCheck.directProgressErr.data).toBeNull();
+    expect(isolationCheck.directProgressErr.error && isolationCheck.directProgressErr.error.message).toMatch(/row-level security/i);
+    expect(isolationCheck.directScoreErr.data).toBeNull();
+    expect(isolationCheck.directScoreErr.error && isolationCheck.directScoreErr.error.message).toMatch(/row-level security/i);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('11. Teacher login purges legacy unowned localStorage immediately with zero merge prompt', async ({ page }) => {
+    const legacyLocal = {
+      version: 1,
+      lessons: { w01: { slidesRead: true, studyRead: true, worksheetPassed: true } },
+      flashcards: {},
+    };
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.addInitScript((data) => {
+      window.localStorage.setItem('netlab-progress-v1', JSON.stringify(data));
+      window.localStorage.removeItem('netlab-progress-owner');
+    }, legacyLocal);
+
+    await page.goto(`${baseUrl}/index.html#/home`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('home-teacher-badge')).toBeVisible();
+    await expect(page.getByTestId('progress-merge-prompt')).toHaveCount(0);
+
+    const stateAfter = await page.evaluate(() => ({
+      lsProgress: window.localStorage.getItem('netlab-progress-v1'),
+      lsOwner: window.localStorage.getItem('netlab-progress-owner'),
+      upserts: window.__mockSupabaseState.progressUpserts.length,
+    }));
+    expect(stateAfter.lsProgress).toBeNull();
+    expect(stateAfter.lsOwner).toBeNull();
+    expect(stateAfter.upserts).toBe(0);
+  });
 });

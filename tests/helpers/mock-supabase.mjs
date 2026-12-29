@@ -182,6 +182,14 @@ export async function mockSupabase(page, options = {}) {
 
   window.__mockSupabaseState = state;
 
+  function isTeacherCaller() {
+    return Boolean(
+      state.session &&
+      state.profiles[state.session.user.id] &&
+      state.profiles[state.session.user.id].role === 'teacher'
+    );
+  }
+
   function emit(event) {
     state.authListeners.forEach(function (fn) {
       try { fn(event, state.session); } catch (e) {}
@@ -288,15 +296,27 @@ export async function mockSupabase(page, options = {}) {
     }
 
     function execute() {
+      var callerIsTeacher = isTeacherCaller();
+      var callerUid = state.session && state.session.user ? state.session.user.id : null;
+
       if (mode === 'update' && table === 'profiles') {
+        if (!callerUid) {
+          return { data: null, error: { message: 'new row violates row-level security policy' } };
+        }
         var idFilter = filters.find(function (f) { return f.type === 'eq' && f.col === 'id'; });
-        if (idFilter && state.profiles[idFilter.val] && payload && payload.consent_at) {
+        if (!idFilter || idFilter.val !== callerUid) {
+          return { data: null, error: { message: 'new row violates row-level security policy' } };
+        }
+        if (state.profiles[idFilter.val] && payload && payload.consent_at) {
           state.profiles[idFilter.val].consent_at = payload.consent_at;
           state.lastConsentAt = payload.consent_at;
         }
         return { data: null, error: null };
       }
       if (mode === 'upsert' && table === 'progress') {
+        if (!callerUid || callerIsTeacher) {
+          return { data: null, error: { message: 'new row violates row-level security policy' } };
+        }
         if (state.failSync) {
           return { data: null, error: { message: 'Sync failed' } };
         }
@@ -306,20 +326,53 @@ export async function mockSupabase(page, options = {}) {
         }
         return { data: payload, error: null };
       }
+      if (table === 'progress' && (mode === 'insert' || mode === 'update' || mode === 'delete')) {
+        if (!callerUid || callerIsTeacher) {
+          return { data: null, error: { message: 'new row violates row-level security policy' } };
+        }
+        if (state.failSync) {
+          return { data: null, error: { message: 'Sync failed' } };
+        }
+        if (mode === 'delete') {
+          delete state.progressRows[callerUid];
+          return { data: null, error: null };
+        }
+        if (payload) {
+          state.progressUpserts.push(payload);
+          state.progressRows[callerUid] = payload;
+        }
+        return { data: payload, error: null };
+      }
       if (mode === 'insert' && table === 'scores') {
+        if (!callerUid || callerIsTeacher) {
+          return { data: null, error: { message: 'new row violates row-level security policy' } };
+        }
         if (state.failSync) {
           return { data: null, error: { message: 'Insert failed' } };
         }
         state.scoreInserts.push(payload);
-        state.scoreRows.unshift(payload);
+        state.scoreRows.unshift(Object.assign({ user_id: callerUid }, payload));
         return { data: payload, error: null };
       }
+      if (table === 'scores' && (mode === 'update' || mode === 'delete')) {
+        return { data: null, error: { message: 'new row violates row-level security policy' } };
+      }
       if (table === 'profiles') {
+        if (!callerUid) return formatSelectResult([]);
         var profileRows = Object.keys(state.profiles).map(function (k) { return state.profiles[k]; });
+        if (!callerIsTeacher) {
+          profileRows = profileRows.filter(function (p) { return p.id === callerUid; });
+        }
         return formatSelectResult(profileRows);
       }
       if (table === 'roster') {
         if (mode === 'insert') {
+          if (!callerIsTeacher) {
+            return { data: null, error: { message: 'forbidden' } };
+          }
+          if (payload && payload.role && payload.role !== 'student') {
+            return { data: null, error: { message: 'new row violates row-level security policy' } };
+          }
           if (state.roster.some(function (r) { return r.student_code === payload.student_code; })) {
             return { data: null, error: { message: 'duplicate' } };
           }
@@ -327,8 +380,14 @@ export async function mockSupabase(page, options = {}) {
           return { data: payload, error: null };
         }
         if (mode === 'update') {
+          if (!callerIsTeacher) {
+            return { data: null, error: { message: 'forbidden' } };
+          }
           var scUpd = filters.find(function (f) { return f.type === 'eq' && f.col === 'student_code'; });
           var rowUpd = state.roster.find(function (r) { return scUpd && r.student_code === scUpd.val; });
+          if (rowUpd && rowUpd.role !== 'student') {
+            return { data: null, error: { message: 'new row violates row-level security policy' } };
+          }
           if (rowUpd && payload) {
             if (payload.full_name != null) rowUpd.full_name = payload.full_name;
             if (payload.class_name != null) rowUpd.class_name = payload.class_name;
@@ -336,6 +395,9 @@ export async function mockSupabase(page, options = {}) {
           return { data: rowUpd || null, error: null };
         }
         if (mode === 'delete') {
+          if (!callerIsTeacher) {
+            return { data: null, error: { message: 'forbidden' } };
+          }
           var scDel = filters.find(function (f) { return f.type === 'eq' && f.col === 'student_code'; });
           var targetDel = state.roster.find(function (r) { return scDel && r.student_code === scDel.val; });
           if (targetDel && targetDel.claimed_by) {
@@ -347,17 +409,39 @@ export async function mockSupabase(page, options = {}) {
           state.roster = state.roster.filter(function (r) { return !(scDel && r.student_code === scDel.val); });
           return { data: null, error: null };
         }
-        return formatSelectResult(state.roster);
+        if (!callerUid) return formatSelectResult([]);
+        var visibleRoster = callerIsTeacher
+          ? state.roster
+          : state.roster.filter(function (r) { return r.claimed_by === callerUid; });
+        return formatSelectResult(visibleRoster);
       }
       if (table === 'class_codes') {
+        if (!callerIsTeacher) {
+          if (mode === 'insert' || mode === 'update' || mode === 'delete') {
+            return { data: null, error: { message: 'new row violates row-level security policy' } };
+          }
+          return formatSelectResult([]);
+        }
         if (mode === 'insert') {
-          state.classCodes[payload.code] = { code: payload.code, class_name: payload.class_name, active: Boolean(payload.active), created_at: new Date().toISOString() };
-          return { data: payload, error: null };
+          var insCode = String((payload && payload.code) || '').trim().toUpperCase();
+          if (state.classCodes[insCode]) {
+            return { data: null, error: { message: 'duplicate' } };
+          }
+          state.classCodes[insCode] = { code: insCode, class_name: payload.class_name, active: Boolean(payload.active), created_at: new Date().toISOString() };
+          return { data: state.classCodes[insCode], error: null };
         }
         if (mode === 'update') {
           var ccFilter = filters.find(function (f) { return f.type === 'eq' && f.col === 'code'; });
-          if (ccFilter && state.classCodes[ccFilter.val]) {
-            state.classCodes[ccFilter.val].active = Boolean(payload.active);
+          if (ccFilter && state.classCodes[ccFilter.val] && payload) {
+            if (payload.active !== undefined) state.classCodes[ccFilter.val].active = Boolean(payload.active);
+            if (payload.class_name !== undefined) state.classCodes[ccFilter.val].class_name = payload.class_name;
+          }
+          return { data: null, error: null };
+        }
+        if (mode === 'delete') {
+          var ccDelFilter = filters.find(function (f) { return f.type === 'eq' && f.col === 'code'; });
+          if (ccDelFilter && state.classCodes[ccDelFilter.val]) {
+            delete state.classCodes[ccDelFilter.val];
           }
           return { data: null, error: null };
         }
@@ -367,21 +451,23 @@ export async function mockSupabase(page, options = {}) {
         if (rowMode === 'maybeSingle' && state.failSync) {
           return { data: null, error: { message: 'Network error' } };
         }
-        return formatSelectResult(Object.keys(state.progressRows).map(function (k) { return state.progressRows[k]; }));
+        if (!callerUid) return formatSelectResult([]);
+        var progressList = Object.keys(state.progressRows).map(function (k) { return state.progressRows[k]; });
+        if (!callerIsTeacher) {
+          progressList = progressList.filter(function (p) { return p.user_id === callerUid; });
+        }
+        return formatSelectResult(progressList);
       }
       if (table === 'scores') {
-        return formatSelectResult(state.scoreRows);
+        if (!callerUid) return formatSelectResult([]);
+        var visibleScores = callerIsTeacher
+          ? state.scoreRows
+          : state.scoreRows.filter(function (s) { return s.user_id === callerUid; });
+        return formatSelectResult(visibleScores);
       }
       if (table === 'assessment_items') {
-        var isTeacherCaller = Boolean(
-          state.session &&
-          state.profiles[state.session.user.id] &&
-          state.profiles[state.session.user.id].role === 'teacher'
-        );
-        if (!isTeacherCaller) {
-          if (rowMode === 'single') return { data: null, error: { message: 'Not found' } };
-          if (rowMode === 'maybeSingle') return { data: null, error: null };
-          return { data: [], error: null };
+        if (!callerIsTeacher) {
+          return formatSelectResult([]);
         }
         var allItems = [];
         for (var aw = 1; aw <= 17; aw++) {
@@ -655,16 +741,87 @@ export async function mockSupabase(page, options = {}) {
             return { data: out, error: null };
           }
           if (fn === 'teacher_release_student') {
+            if (!isTeacherCaller()) {
+              return { data: null, error: { message: 'forbidden' } };
+            }
             var target = String((args && args.p_student_code) || '').toLowerCase();
-            var row = state.roster.find(function (r) { return r.student_code.toLowerCase() === target && r.role === 'student'; });
-            if (row) {
-              var oldUid = row.claimed_by;
-              row.claimed_by = null;
-              row.claimed_at = null;
+            var anyRow = state.roster.find(function (r) { return r.student_code.toLowerCase() === target; });
+            if (anyRow && anyRow.claimed_by === state.session.user.id) {
+              return { data: null, error: { message: 'cannot_release_self' } };
+            }
+            if (anyRow && anyRow.role !== 'student') {
+              return { data: null, error: { message: 'cannot_release_non_student' } };
+            }
+            if (anyRow) {
+              var oldUid = anyRow.claimed_by;
+              anyRow.claimed_by = null;
+              anyRow.claimed_at = null;
               if (oldUid) delete state.progressRows[oldUid];
-              state.releasedCodes.push(row.student_code);
+              state.releasedCodes.push(anyRow.student_code);
             }
             return { data: null, error: null };
+          }
+          if (fn === 'teacher_delete_class_code') {
+            if (!isTeacherCaller()) {
+              return { data: null, error: { message: 'forbidden' } };
+            }
+            var dCode = String((args && args.p_code) || '').trim().toUpperCase();
+            if (!dCode) {
+              return { data: null, error: { message: 'invalid_class_code' } };
+            }
+            var cc = state.classCodes[dCode];
+            if (!cc) {
+              return { data: null, error: { message: 'class_code_not_found' } };
+            }
+            var hasTeacherRoster = state.roster.some(function (r) {
+              return r.class_name === cc.class_name && r.role === 'teacher';
+            });
+            if (cc.active && hasTeacherRoster) {
+              return { data: null, error: { message: 'cannot_delete_active_teacher_class_code' } };
+            }
+            var classStudents = state.roster.filter(function (r) {
+              return r.class_name === cc.class_name && r.role === 'student';
+            });
+            var claimedCount = classStudents.filter(function (r) {
+              return Boolean(r.claimed_by);
+            }).length;
+            delete state.classCodes[dCode];
+            return {
+              data: {
+                ok: true,
+                deleted_code: cc.code,
+                class_name: cc.class_name,
+                was_active: Boolean(cc.active),
+                has_teacher_roster: hasTeacherRoster,
+                roster_student_count: classStudents.length,
+                claimed_student_count: claimedCount,
+              },
+              error: null,
+            };
+          }
+          if (fn === 'teacher_cleanup_inactive_class_codes') {
+            if (!isTeacherCaller()) {
+              return { data: null, error: { message: 'forbidden' } };
+            }
+            var deletedCodes = [];
+            Object.keys(state.classCodes).forEach(function (codeKey) {
+              var codeObj = state.classCodes[codeKey];
+              if (!codeObj || codeObj.active !== false) return;
+              var hasTeacher = state.roster.some(function (r) {
+                return r.class_name === codeObj.class_name && r.role === 'teacher';
+              });
+              if (hasTeacher) return;
+              deletedCodes.push(codeObj.code);
+              delete state.classCodes[codeKey];
+            });
+            return {
+              data: {
+                ok: true,
+                deleted_count: deletedCodes.length,
+                deleted_codes: deletedCodes,
+              },
+              error: null,
+            };
           }
           return { data: null, error: { message: 'Unknown RPC' } };
           });

@@ -131,16 +131,20 @@ test.describe('v3.0.0 Classroom Chaos, Responsive Matrix & Abuse Suite', () => {
       }
     }
 
-    // Teacher views (6 nav links including แดชบอร์ดครู)
+    // Teacher views (6 nav links including แดชบอร์ดครู) across all teacher routes
     await mockSupabase(page, { loggedIn: true, role: 'teacher', fullName: 'อาจารย์ทดสอบ สอง' });
     await page.goto('about:blank');
     await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
 
+    const teacherRoutes = ['#/teacher', '#/home', '#/roadmap', '#/glossary', '#/progress', '#/unit/w01/practice'];
     for (const w of widths) {
       await page.setViewportSize({ width: w, height: 844 });
-      await page.waitForTimeout(40);
-      await assertTopbarAndViewportClean(page, 'teacher:#/teacher', w);
+      for (const hash of teacherRoutes) {
+        await page.evaluate((h) => { window.location.hash = h; }, hash);
+        await page.waitForTimeout(35);
+        await assertTopbarAndViewportClean(page, `teacher:${hash}`, w);
+      }
       if (w >= 960) {
         await expect(page.getByTestId('signout-btn')).toBeVisible();
         await expect(page.locator('[data-theme-toggle]')).toBeVisible();
@@ -263,6 +267,22 @@ test.describe('v3.0.0 Classroom Chaos, Responsive Matrix & Abuse Suite', () => {
       pin: false,
       bypass: false,
       markAll: false,
+    });
+
+    // Student RPC abuse attempts on teacher delete/cleanup RPCs must fail with forbidden
+    const rpcAbuse = await page.evaluate(async () => {
+      const del = await window.NetLab.db.rpc('teacher_delete_class_code', { p_code: 'TEST-9K2M4' });
+      const cln = await window.NetLab.db.rpc('teacher_cleanup_inactive_class_codes');
+      return {
+        delErr: del.error && del.error.message,
+        clnErr: cln.error && cln.error.message,
+        codeIntact: Boolean(window.__mockSupabaseState.classCodes['TEST-9K2M4']),
+      };
+    });
+    expect(rpcAbuse).toEqual({
+      delErr: 'forbidden',
+      clnErr: 'forbidden',
+      codeIntact: true,
     });
 
     // Right-click on non-input is blocked, but right-click inside quiz input is allowed

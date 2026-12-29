@@ -25,6 +25,13 @@
     return NetLab.escapeHtml ? NetLab.escapeHtml(str) : String(str || '');
   }
 
+  function isTeacherSession() {
+    if (NetLab.auth && typeof NetLab.auth.isTeacher === 'function') {
+      return Boolean(NetLab.auth.isTeacher());
+    }
+    return Boolean(NetLab.auth && NetLab.auth.user && NetLab.auth.role === 'teacher');
+  }
+
   function cleanupActiveView() {
     if (activeController) {
       try {
@@ -459,6 +466,7 @@
 
     var firstLiveId = highlights.length ? highlights[0].id : 'w04';
     var firstLiveLabel = highlights.length ? highlights[0].weekLabel : 'สัปดาห์ที่ 4';
+    var isTeacher = isTeacherSession();
 
     function renderLessonGroupsHtml() {
       var activeUnits = homeUnitFilter === 'all'
@@ -471,6 +479,34 @@
           if (!unitCards.length) return '';
           var cardsHtml = unitCards
             .map(function (item) {
+              if (isTeacher) {
+                return (
+                  '<article class="lesson-card unit-accent-u' + esc(u.id) + '" data-testid="lesson-card-' + esc(item.id) + '">' +
+                  '  <div class="lesson-card-head">' +
+                  '    <div class="lesson-week-stamp">' +
+                  '      <span class="lesson-week-icon">' + icon(item.icon, 'nl-icon') + '</span>' +
+                  '      <span class="lesson-week-text">' + esc(item.shortWeek || item.weekLabel) + '</span>' +
+                  '    </div>' +
+                  '    <span class="lesson-status is-teacher">พร้อมสอน</span>' +
+                  '  </div>' +
+                  '  <div class="lesson-card-body">' +
+                  '    <h3 class="lesson-card-title"><a class="lesson-stretch" href="#/unit/' + esc(item.id) + '/slides">' + esc(item.title) + '</a></h3>' +
+                  '    <p class="lesson-card-desc">' + esc(item.desc) + '</p>' +
+                  '  </div>' +
+                  '  <div class="lesson-card-footer lesson-card-footer-teacher">' +
+                  '    <span class="lesson-progress-text">สไลด์ • ใบงาน • แล็บ • ปฏิบัติ</span>' +
+                  '    <span class="lesson-go">เปิดสื่อการสอน →</span>' +
+                  '  </div>' +
+                  '  <div class="lesson-quick">' +
+                  '    <a href="#/unit/' + esc(item.id) + '/pretest" class="lesson-sub-link">เฉลยก่อนเรียน</a>' +
+                  '    <a href="#/unit/' + esc(item.id) + '/slides" class="lesson-sub-link">สไลด์</a>' +
+                  '    <a href="#/unit/' + esc(item.id) + '/study" class="lesson-sub-link">ใบงาน</a>' +
+                  '    <a href="#/unit/' + esc(item.id) + '/lab" class="lesson-sub-link">แล็บ</a>' +
+                  '    <a href="#/unit/' + esc(item.id) + '/posttest" class="lesson-sub-link">เฉลยหลังเรียน</a>' +
+                  '  </div>' +
+                  '</article>'
+                );
+              }
               var status = NetLab.progress && typeof NetLab.progress.getLessonStatus === 'function'
                 ? NetLab.progress.getLessonStatus(item.id)
                 : 'not-started';
@@ -577,19 +613,18 @@
       })
       .join('');
 
-    var isTeacher = Boolean(
-      NetLab.auth &&
-      typeof NetLab.auth.isTeacher === 'function' &&
-      NetLab.auth.isTeacher()
-    );
-    var courseSummary = NetLab.progress && typeof NetLab.progress.getCourseSummary === 'function'
+    var courseSummary = (!isTeacher && NetLab.progress && typeof NetLab.progress.getCourseSummary === 'function')
       ? NetLab.progress.getCourseSummary()
       : { completedWeeks: 0, totalWeeks: 17, pct: 0 };
-    var lastActivity = NetLab.progress && NetLab.progress.getState().lastActivity;
+    var lastActivity = (!isTeacher && NetLab.progress) ? NetLab.progress.getState().lastActivity : null;
     var lastLesson = lastActivity && highlights.filter(function (h) { return h.id === lastActivity.unitId; })[0];
     var startId = lastLesson ? lastLesson.id : firstLiveId;
     var startMode = lastLesson ? lastActivity.mode : 'slides';
     var startLabel = lastLesson ? 'เรียนต่อ ' + lastLesson.weekLabel : 'เริ่มเรียน ' + firstLiveLabel;
+
+    var heroSecondBadgeText = isTeacher
+      ? 'คลังสื่อการสอนครบ ' + highlights.length + ' สัปดาห์'
+      : 'เปิดใช้งาน ' + highlights.length + ' บทเรียนแล้ว • ซิงก์ความก้าวหน้าอัตโนมัติ';
 
     var heroThirdBadgeHtml = isTeacher
       ? '<span class="badge badge-accent" data-testid="home-teacher-badge">' + icon('users', 'nl-icon-sm') + '<span>โหมดผู้สอน (สิทธิ์ครู)</span></span>'
@@ -620,7 +655,7 @@
       '      <div class="hero-copy">' +
       '        <div class="hero-badge-row">' +
       '          <span class="badge badge-primary">' + icon('compass', 'nl-icon-sm') + '<span>' + esc(meta.code) + ' • ' + esc(meta.level) + '</span></span>' +
-      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>เปิดใช้งาน ' + highlights.length + ' บทเรียนแล้ว • ซิงก์ความก้าวหน้าอัตโนมัติ</span></span>' +
+      '          <span class="badge badge-demo">' + icon('check-circle', 'nl-icon-sm') + '<span>' + esc(heroSecondBadgeText) + '</span></span>' +
       heroThirdBadgeHtml +
       '        </div>' +
       '        <h1 id="hero-heading" class="hero-heading">ห้องเรียนเครือข่ายคอมพิวเตอร์</h1>' +
@@ -724,6 +759,7 @@
     var units = NetLab.UNITS || [];
     var weeks = NetLab.WEEKS || [];
     var signal = ctx && ctx.signal;
+    var isTeacher = isTeacherSession();
 
     document.title = 'แผนการสอน 17 สัปดาห์ | ' + meta.code + ' ' + meta.titleTh;
 
@@ -771,7 +807,7 @@
       listEl.innerHTML = matched
         .map(function (w) {
           var isDemo = w.status === 'demo' && w.demoUnitId;
-          var isComplete = isDemo && NetLab.progress && typeof NetLab.progress.isLessonComplete === 'function'
+          var isComplete = !isTeacher && isDemo && NetLab.progress && typeof NetLab.progress.isLessonComplete === 'function'
             ? NetLab.progress.isLessonComplete(w.demoUnitId)
             : false;
           var progressBadge = isComplete
@@ -856,8 +892,11 @@
       '        <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-top: 4px;">ทฤษฎี 1 ชั่วโมง + ปฏิบัติ 3 ชั่วโมง ประเมินผลรวมหน่วยที่ 1 ถึง 6 (แบบทดสอบ Pre-test / Post-test 30 ข้อ เปิดใช้งานแล้วที่หน้าแบบทดสอบ ส่วนข้อสอบปลายภาค W18 จะเปิดในขั้นถัดไป)</p>' +
       '      </div>' +
       '      <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-      '        <a href="#/assessment" class="btn btn-primary btn-sm">ไปหน้าแบบทดสอบ Pre/Post</a>' +
-      '        <a href="#/progress" class="btn btn-secondary btn-sm">ดูความก้าวหน้าการเรียนของฉัน</a>' +
+      (isTeacher
+        ? '        <a href="#/teacher" class="btn btn-primary btn-sm">จัดการ Pre/Post รายสัปดาห์</a>' +
+          '        <a href="#/progress" class="btn btn-secondary btn-sm">ดูความก้าวหน้านักเรียน</a>'
+        : '        <a href="#/assessment" class="btn btn-primary btn-sm">ไปหน้าแบบทดสอบ Pre/Post</a>' +
+          '        <a href="#/progress" class="btn btn-secondary btn-sm">ดูความก้าวหน้าการเรียนของฉัน</a>') +
       '      </div>' +
       '    </div>' +
       '  </section>' +
@@ -971,7 +1010,7 @@
   function updateAuthChrome() {
     var auth = NetLab.auth || {};
     var isLoggedIn = Boolean(auth.user);
-    var isTeacher = Boolean(isLoggedIn && auth.role === 'teacher');
+    var isTeacher = isTeacherSession();
     var profile = auth.profile || {};
     var userLabel = profile.full_name || profile.student_code || (isTeacher ? 'ครูผู้สอน' : 'นักเรียน');
 
@@ -991,6 +1030,27 @@
     var teacherEls = document.querySelectorAll('[data-teacher-only]');
     for (var k = 0; k < teacherEls.length; k++) {
       teacherEls[k].hidden = !isTeacher;
+    }
+
+    var unitLinks = document.querySelectorAll('[data-nav-route="unit"]');
+    for (var u = 0; u < unitLinks.length; u++) {
+      var isDrawerUnit = unitLinks[u].hasAttribute('data-drawer-link');
+      unitLinks[u].textContent = isTeacher
+        ? (isDrawerUnit ? 'สื่อการสอน (เริ่มที่ ส.1)' : 'สื่อการสอน')
+        : (isDrawerUnit ? 'เข้าห้องเรียน (เริ่มที่ ส.1)' : 'เข้าห้องเรียน');
+    }
+
+    var progressLinks = document.querySelectorAll('[data-nav-route="progress"]');
+    for (var p = 0; p < progressLinks.length; p++) {
+      var isDrawerProg = progressLinks[p].hasAttribute('data-drawer-link');
+      progressLinks[p].textContent = isTeacher
+        ? 'ความก้าวหน้านักเรียน'
+        : (isDrawerProg ? 'ความก้าวหน้าการเรียน' : 'ความก้าวหน้า');
+    }
+
+    var footerProgLinks = document.querySelectorAll('[data-footer-progress]');
+    for (var f = 0; f < footerProgLinks.length; f++) {
+      footerProgLinks[f].textContent = isTeacher ? 'ความก้าวหน้านักเรียน' : 'ความก้าวหน้า';
     }
   }
 
@@ -1151,6 +1211,10 @@
 
   function renderMergePromptIfNeeded() {
     var existing = document.getElementById('nl-progress-merge-banner');
+    if (isTeacherSession()) {
+      if (existing) existing.remove();
+      return;
+    }
     var shouldShow = Boolean(
       NetLab.auth &&
       NetLab.auth.user &&
