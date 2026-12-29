@@ -6218,3 +6218,289 @@ body.app-auth-locked .footer-links {
     flex: 1 1 auto;
   }
 }
+
+/* ==========================================================================
+   Pre/Post Assessment Hub, Runner & Teacher Controls
+   ========================================================================== */
+
+@media (min-width: 1241px) {
+  .topbar-inner {
+    gap: var(--space-100);
+  }
+  .topbar-nav .nav-link {
+    padding: var(--space-75) 10px;
+    font-size: var(--text-xs);
+  }
+  .global-search-wrap {
+    flex: 0 1 180px;
+    min-width: 130px;
+  }
+}
+
+.assessment-page {
+  display: grid;
+  gap: var(--space-200);
+  padding-top: var(--space-200);
+  padding-bottom: var(--space-400);
+}
+
+.assessment-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-200);
+}
+
+.assessment-hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+}
+
+.assessment-hub-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.assessment-hub-meta {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.assessment-hub-card-foot {
+  margin-top: auto;
+  padding-top: var(--space-100);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.assessment-hub-score {
+  font-size: var(--text-sm);
+  color: var(--success-ink);
+}
+
+.assessment-runner-bar {
+  position: sticky;
+  top: calc(var(--topbar-height) + 8px);
+  z-index: 40;
+  display: grid;
+  gap: 12px;
+}
+
+.assessment-runner-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.assessment-runner-title {
+  font-size: var(--text-lg);
+}
+
+.assessment-runner-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.assessment-timer {
+  font-size: var(--text-sm);
+}
+
+.assessment-timer.is-low {
+  background-color: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger-ink);
+}
+
+.assessment-nav-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.assessment-pill {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 2px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assessment-pill.is-answered {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.assessment-questions-list {
+  display: grid;
+  gap: var(--space-200);
+}
+
+.assessment-q-card {
+  scroll-margin-top: calc(var(--topbar-height) + 170px);
+  display: grid;
+  gap: 12px;
+}
+
+.assessment-q-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.assessment-q-unit {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.assessment-q-stem {
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+
+.assessment-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.assessment-choice-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.assessment-choice-label:hover {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.assessment-choice-label.is-selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.assessment-choice-radio {
+  margin-top: 3px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+
+.assessment-choice-tag {
+  font-weight: 700;
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+.assessment-choice-text {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.assessment-submit-card {
+  display: grid;
+  gap: 12px;
+}
+
+.assessment-submit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.assessment-result-card {
+  display: grid;
+  gap: var(--space-200);
+}
+
+.assessment-score-hero {
+  padding: var(--space-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.assessment-score-num {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  color: var(--primary-ink);
+}
+
+.assessment-score-pct {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.assessment-score-meta {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.assessment-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.assessment-progress-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.teacher-assessment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.teacher-assessment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.teacher-assessment-info {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+@media (max-width: 768px) {
+  .assessment-runner-bar {
+    position: static;
+  }
+}
+

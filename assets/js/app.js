@@ -602,6 +602,8 @@
         icon('book', 'nl-icon-sm') + '<span>เปิดสื่อการสอน</span></a>'
       : '<a href="#/unit/' + esc(startId) + '/' + esc(startMode) + '" class="btn btn-primary hero-primary-cta" data-testid="continue-learning">' +
         icon('book', 'nl-icon-sm') + '<span>' + esc(startLabel) + '</span>' + icon('arrow-right', 'nl-icon-sm') + '</a>' +
+        '<a href="#/assessment" class="btn btn-secondary" data-testid="home-assessment-cta">' +
+        icon('award', 'nl-icon-sm') + '<span>แบบทดสอบก่อน/หลังเรียน</span></a>' +
         '<a href="#/glossary" class="btn btn-secondary">' +
         icon('book', 'nl-icon-sm') + '<span>คลังคำศัพท์ &amp; Flashcards</span></a>' +
         '<a href="#/progress" class="btn btn-ghost">' +
@@ -1090,6 +1092,20 @@
       } else {
         renderPlannedFallback(main, '');
       }
+    } else if (route === 'assessment') {
+      updateActiveNav('assessment');
+      var kindParam = parsed.parts && parsed.parts[1] ? parsed.parts[1] : '';
+      if (typeof NetLab.renderAssessmentView === 'function') {
+        activeController = new AbortController();
+        var assessUnmount = NetLab.renderAssessmentView(main, kindParam, {
+          signal: activeController.signal
+        });
+        if (typeof assessUnmount === 'function') {
+          activeUnmount = assessUnmount;
+        }
+      } else {
+        renderPlannedFallback(main, '');
+      }
     } else if (route === 'demo-guide') {
       global.history.replaceState(null, '', '#/home');
       updateActiveNav('home');
@@ -1249,6 +1265,9 @@
             roadmapState.unit = 'all';
             roadmapState.status = 'all';
             roadmapState.query = '';
+            if (typeof NetLab.clearAssessmentDrafts === 'function') {
+              NetLab.clearAssessmentDrafts();
+            }
             showSyncNotice('idle', '');
             var secToast = document.getElementById('nl-security-toast');
             if (secToast) {

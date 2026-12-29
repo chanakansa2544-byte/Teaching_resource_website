@@ -58,8 +58,9 @@
     }
   }
 
-  function renderStudentProgressView(container, meta) {
+  function renderStudentProgressView(container, meta, ctx) {
     document.title = 'ความก้าวหน้าการเรียน | ' + meta.code + ' ' + meta.titleTh;
+    var signal = ctx && ctx.signal ? ctx.signal : null;
 
     var weeks = Array.isArray(NetLab.WEEKS) ? NetLab.WEEKS : [];
     var termsCount = Array.isArray(NetLab.GLOSSARY_TERMS) ? NetLab.GLOSSARY_TERMS.length : 48;
@@ -113,6 +114,19 @@
       '      <span>บันทึกความก้าวหน้าและคะแนนใบงานผูกกับบัญชีของคุณผ่าน Supabase (ซิงก์ข้ามอุปกรณ์อัตโนมัติ)</span>' +
       '    </div>' +
       '  </section>' +
+      '  <section class="card" id="student-prepost-card" data-testid="student-prepost-card">' +
+      '    <div class="teacher-summary-head">' +
+      '      <div>' +
+      '        <h2 class="section-title">คะแนนแบบทดสอบก่อนเรียน และหลังเรียน (30 ข้อ)</h2>' +
+      '        <p class="section-subtitle">ผลคะแนนตรวจฝั่งเซิร์ฟเวอร์สำหรับเปรียบเทียบพัฒนาการก่อน–หลังเรียน</p>' +
+      '      </div>' +
+      '      <a href="#/assessment" class="btn btn-secondary btn-sm">ไปหน้าแบบทดสอบ</a>' +
+      '    </div>' +
+      '    <div class="assessment-progress-strip" id="student-prepost-strip">' +
+      '      <span class="badge">Pre-test: กำลังตรวจสอบ...</span>' +
+      '      <span class="badge">Post-test: กำลังตรวจสอบ...</span>' +
+      '    </div>' +
+      '  </section>' +
 
       '  <section class="card">' +
       '    <div class="teacher-summary-head">' +
@@ -144,6 +158,31 @@
       '    </div>' +
       '  </section>' +
       '</div>';
+
+    var stripEl = container.querySelector('#student-prepost-strip');
+    if (stripEl && NetLab.db && typeof NetLab.db.rpc === 'function') {
+      NetLab.db.rpc('get_my_prepost_status').then(function (res) {
+        if (signal && signal.aborted) return;
+        if (!res || res.error || !res.data) {
+          stripEl.innerHTML =
+            '<span class="badge" data-testid="student-pretest-score">Pre-test: ยังไม่ทำ</span>' +
+            '<span class="badge" data-testid="student-posttest-score">Post-test: ยังไม่ทำ</span>';
+          return;
+        }
+        var subs = res.data.submissions || {};
+        var pre = subs.pretest;
+        var post = subs.posttest;
+        stripEl.innerHTML =
+          '<span class="badge ' + (pre ? 'badge-success' : '') + '" data-testid="student-pretest-score">Pre-test: ' +
+          (pre ? (pre.score + ' / ' + pre.max_score + ' (' + (pre.pct || 0) + '%)') : 'ยังไม่ทำ') +
+          '</span>' +
+          '<span class="badge ' + (post ? 'badge-success' : '') + '" data-testid="student-posttest-score">Post-test: ' +
+          (post ? (post.score + ' / ' + post.max_score + ' (' + (post.pct || 0) + '%)') : 'ยังไม่ทำ') +
+          '</span>';
+      }).catch(function () {
+        /* ignore optional pre/post fetch failures */
+      });
+    }
 
     return function () {};
   }
@@ -305,11 +344,24 @@
       for (var i = 0; i < scores.length; i++) {
         var row = scores[i];
         if (!row || !row.week) continue;
+        if (row.kind && row.kind !== 'worksheet') continue;
         if (!map[row.week]) {
           map[row.week] = row;
         }
       }
       return map;
+    }
+
+    function extractPrePostFromScores(scores) {
+      var out = { pretest: null, posttest: null };
+      if (!Array.isArray(scores)) return out;
+      for (var i = 0; i < scores.length; i++) {
+        var r = scores[i];
+        if (!r || !r.kind) continue;
+        if (r.kind === 'pretest' && !out.pretest) out.pretest = r;
+        if (r.kind === 'posttest' && !out.posttest) out.posttest = r;
+      }
+      return out;
     }
 
     function computeFlashcardStats(progressData) {
@@ -365,6 +417,7 @@
         ? progressData.lessons
         : {};
       var latestScoreByWeek = buildLatestScoreByWeek(state.studentScores);
+      var prepostScores = extractPrePostFromScores(state.studentScores);
       var flashStats = computeFlashcardStats(progressData);
 
       var completedWeeks = 0;
@@ -453,6 +506,10 @@
             '      <div class="practice-progress-track" aria-hidden="true"><div class="practice-progress-fill" style="width: ' + overallPct + '%;"></div></div>' +
             '      <div style="font-size: var(--text-xs); color: var(--ink-muted);">Flashcards: จำได้แล้ว ' + flashStats.mastered + ' • ทบทวน ' + flashStats.review + ' • ยังไม่ระบุ ' + flashStats.unseen + '</div>' +
             '    </div>' +
+            '  </div>' +
+            '  <div class="assessment-progress-strip" style="margin-top: 12px;" data-testid="teacher-progress-prepost">' +
+            '    <span class="badge ' + (prepostScores.pretest ? 'badge-success' : '') + '">Pre-test: ' + (prepostScores.pretest ? (prepostScores.pretest.score + ' / ' + prepostScores.pretest.max_score) : 'ยังไม่ทำ') + '</span>' +
+            '    <span class="badge ' + (prepostScores.posttest ? 'badge-success' : '') + '">Post-test: ' + (prepostScores.posttest ? (prepostScores.posttest.score + ' / ' + prepostScores.posttest.max_score) : 'ยังไม่ทำ') + '</span>' +
             '  </div>' +
             '  <div class="table-scroll" style="margin-top: 16px;">' +
             '    <table class="data-table" data-testid="progress-table">' +
@@ -640,6 +697,6 @@
     if (isTeacher) {
       return renderTeacherProgressView(container, meta, ctx || {});
     }
-    return renderStudentProgressView(container, meta);
+    return renderStudentProgressView(container, meta, ctx || {});
   };
 })(window);

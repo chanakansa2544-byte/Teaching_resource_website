@@ -178,6 +178,11 @@
       classCodes: [],
       progressByUser: Object.create(null),
       latestScoreByUser: Object.create(null),
+      prepostByUser: Object.create(null),
+      assessmentSettings: {
+        pretest: { kind: 'pretest', is_open: false, time_limit_minutes: 30 },
+        posttest: { kind: 'posttest', is_open: false, time_limit_minutes: 30 }
+      },
       filterClass: 'all',
       filterStatus: 'all', // 'all' | 'claimed' | 'unclaimed'
       sortBy: 'code_asc',
@@ -277,14 +282,19 @@
       render();
 
       try {
-        var results = await Promise.all([
+        var rpcCalls = [
           db.from('roster').select('student_code, full_name, class_name, role, claimed_by, claimed_at').order('class_name', { ascending: true }).order('student_code', { ascending: true }),
           db.from('class_codes').select('code, class_name, active, created_at').order('class_name', { ascending: true }).order('code', { ascending: true }),
           db.from('progress').select('user_id, data, updated_at'),
           typeof db.rpc === 'function'
             ? db.rpc('teacher_latest_scores')
             : db.from('scores').select('user_id, week, kind, score, max_score, created_at').order('created_at', { ascending: false })
-        ]);
+        ];
+        if (typeof db.rpc === 'function') {
+          rpcCalls.push(db.rpc('get_my_prepost_status').catch(function () { return { data: null, error: null }; }));
+          rpcCalls.push(db.rpc('teacher_prepost_summary').catch(function () { return { data: null, error: null }; }));
+        }
+        var results = await Promise.all(rpcCalls);
         if ((signal && signal.aborted) || mySeq !== state.loadSeq) return;
 
         if (results[0] && results[0].error) throw new Error('ไม่สามารถโหลดรายชื่อนักเรียนได้');
@@ -318,6 +328,30 @@
           }
         }
         state.latestScoreByUser = scoreMap;
+
+        var ppSettings = {
+          pretest: { kind: 'pretest', is_open: false, time_limit_minutes: 30 },
+          posttest: { kind: 'posttest', is_open: false, time_limit_minutes: 30 }
+        };
+        if (results[4] && !results[4].error && results[4].data && Array.isArray(results[4].data.settings)) {
+          for (var si = 0; si < results[4].data.settings.length; si++) {
+            var stObj = results[4].data.settings[si];
+            if (stObj && (stObj.kind === 'pretest' || stObj.kind === 'posttest')) {
+              ppSettings[stObj.kind] = stObj;
+            }
+          }
+        }
+        state.assessmentSettings = ppSettings;
+
+        var ppMap = Object.create(null);
+        if (results[5] && !results[5].error && Array.isArray(results[5].data)) {
+          for (var pi = 0; pi < results[5].data.length; pi++) {
+            var pr = results[5].data[pi];
+            if (pr && pr.user_id) ppMap[pr.user_id] = pr;
+          }
+        }
+        state.prepostByUser = ppMap;
+
         if (partialWarnings.length > 0) {
           state.error = 'โหลดข้อมูลบางส่วนไม่สำเร็จ (' + partialWarnings.join(', ') + ') กรุณากดรีเฟรช';
         }
@@ -466,14 +500,23 @@
       return '';
     }
 
+    function formatPrePostText(ppRow, kind) {
+      if (!ppRow) return '-';
+      var sc = kind === 'pretest' ? ppRow.pretest_score : ppRow.posttest_score;
+      var mx = kind === 'pretest' ? ppRow.pretest_max : ppRow.posttest_max;
+      if (sc == null || mx == null) return '-';
+      return sc + '/' + mx;
+    }
+
     function buildRosterRowsHtml(filtered) {
       return filtered.length === 0
-        ? '<tr><td colspan="8" class="teacher-empty-cell">ไม่พบรายชื่อนักเรียนที่ตรงกับเงื่อนไข</td></tr>'
+        ? '<tr><td colspan="10" class="teacher-empty-cell">ไม่พบรายชื่อนักเรียนที่ตรงกับเงื่อนไข</td></tr>'
         : filtered.map(function (r) {
             var isClaimed = Boolean(r.claimed_by);
             var progRow = isClaimed ? state.progressByUser[r.claimed_by] : null;
             var weeksDone = progRow ? countCompletedWeeks(progRow.data) : 0;
             var scoreRow = isClaimed ? state.latestScoreByUser[r.claimed_by] : null;
+            var ppRow = isClaimed ? state.prepostByUser[r.claimed_by] : null;
             return (
               '<tr data-student-row="' + esc(r.student_code) + '">' +
               '  <td><code>' + esc(r.student_code) + '</code></td>' +
@@ -487,6 +530,8 @@
               '  <td>' + esc(isClaimed ? formatThaiDateTime(r.claimed_at) : '-') + '</td>' +
               '  <td>' + (isClaimed ? weeksDone + ' / ' + TOTAL_WEEKS : '-') + '</td>' +
               '  <td>' + esc(isClaimed ? formatScoreText(scoreRow) : '-') + '</td>' +
+              '  <td class="mono">' + esc(isClaimed ? formatPrePostText(ppRow, 'pretest') : '-') + '</td>' +
+              '  <td class="mono">' + esc(isClaimed ? formatPrePostText(ppRow, 'posttest') : '-') + '</td>' +
               '  <td>' +
               '    <div class="teacher-row-actions">' +
               '      <a href="#/progress/' + esc(encodeURIComponent(r.student_code)) + '" class="btn btn-ghost btn-sm" data-action="view-progress" data-code="' + esc(r.student_code) + '">ดู 17 สัปดาห์</a>' +
@@ -658,11 +703,42 @@
             '            <th>เวลาที่สมัคร</th>' +
             '            <th>สัปดาห์ที่เรียนแล้ว</th>' +
             '            <th>คะแนนล่าสุด</th>' +
+            '            <th>Pre-test</th>' +
+            '            <th>Post-test</th>' +
             '            <th>การจัดการ</th>' +
             '          </tr>' +
             '        </thead>' +
             '        <tbody id="teacher-roster-tbody">' + tableRowsHtml + '</tbody>' +
             '      </table>' +
+            '    </div>' +
+            '  </section>' +
+            '  <section class="card teacher-shell" data-testid="teacher-assessment-controls">' +
+            '    <div class="teacher-shell-head">' +
+            '      <div>' +
+            '        <h2 class="teacher-section-title">ควบคุมแบบทดสอบก่อนเรียน–หลังเรียน (Pre/Post 30 ข้อ)</h2>' +
+            '        <p style="color: var(--ink-muted); font-size: var(--text-xs); margin-top: 4px;">เปิดให้นักเรียนทำข้อสอบเมื่อถึงเวลา และปิดรับคำตอบหลังเสร็จสิ้น (จำกัดสิทธิ์คนละ 1 ครั้ง/ชุด)</p>' +
+            '      </div>' +
+            '      <a href="#/assessment" class="btn btn-secondary btn-sm" data-testid="teacher-assessment-preview-link">ทดสอบดูหน้าสอบ</a>' +
+            '    </div>' +
+            '    <div class="teacher-assessment-grid">' +
+            ['pretest', 'posttest'].map(function (k) {
+              var st = (state.assessmentSettings && state.assessmentSettings[k]) || { is_open: false, time_limit_minutes: 30 };
+              var openNow = Boolean(st.is_open);
+              var label = k === 'pretest' ? 'แบบทดสอบก่อนเรียน (Pre-test)' : 'แบบทดสอบหลังเรียน (Post-test)';
+              return (
+                '<div class="card-muted teacher-assessment-card" data-testid="teacher-assessment-card-' + k + '">' +
+                '  <div class="teacher-assessment-info">' +
+                '    <strong>' + label + '</strong>' +
+                '    <span class="badge ' + (openNow ? 'badge-success' : 'badge-planned') + '">' + (openNow ? 'กำลังเปิดรับคำตอบ' : 'ปิดรับคำตอบ') + '</span>' +
+                '  </div>' +
+                '  <button type="button" class="btn ' + (openNow ? 'btn-secondary' : 'btn-primary') + ' btn-sm" ' +
+                'data-action="toggle-assessment" data-kind="' + k + '" data-open="' + (openNow ? '1' : '0') + '" ' +
+                'data-testid="toggle-' + k + '-btn"' + (state.busy ? ' disabled' : '') + '>' +
+                (openNow ? 'ปิดระบบสอบ' : 'เปิดให้เข้าสอบ') +
+                '  </button>' +
+                '</div>'
+              );
+            }).join('') +
             '    </div>' +
             '  </section>' +
             '  <section class="card teacher-shell">' +
@@ -722,7 +798,7 @@
 
     function handleExportCsv() {
       var rows = getFilteredStudents();
-      var header = ['student_code', 'full_name', 'class_name', 'status', 'claimed_at', 'completed_weeks', 'latest_score'];
+      var header = ['student_code', 'full_name', 'class_name', 'status', 'claimed_at', 'completed_weeks', 'latest_score', 'pretest_score', 'posttest_score'];
       var lines = [header.map(csvCell).join(',')];
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
@@ -730,6 +806,7 @@
         var progRow = isClaimed ? state.progressByUser[r.claimed_by] : null;
         var weeksDone = progRow ? countCompletedWeeks(progRow.data) : 0;
         var scoreRow = isClaimed ? state.latestScoreByUser[r.claimed_by] : null;
+        var ppRow = isClaimed ? state.prepostByUser[r.claimed_by] : null;
         lines.push([
           r.student_code,
           r.full_name,
@@ -737,7 +814,9 @@
           isClaimed ? 'สมัครแล้ว' : 'ยังไม่สมัคร',
           isClaimed ? (r.claimed_at || '') : '',
           isClaimed ? weeksDone : 0,
-          (isClaimed && scoreRow) ? formatScoreText(scoreRow) : ''
+          (isClaimed && scoreRow) ? formatScoreText(scoreRow) : '',
+          (isClaimed && ppRow && ppRow.pretest_score != null) ? (ppRow.pretest_score + '/' + ppRow.pretest_max) : '',
+          (isClaimed && ppRow && ppRow.posttest_score != null) ? (ppRow.posttest_score + '/' + ppRow.posttest_max) : ''
         ].map(csvCell).join(','));
       }
       var dateTag = getLocalDateTag();
@@ -879,6 +958,33 @@
             if (signal && signal.aborted) return;
             state.busy = false;
             state.error = err.message || 'อัปเดตสถานะรหัสห้องไม่สำเร็จ';
+            render();
+          } finally {
+            state.busy = false;
+          }
+          return;
+        }
+        if (action === 'toggle-assessment') {
+          if (state.busy) return;
+          var targetKind = actionBtn.getAttribute('data-kind');
+          var currentlyOpen = actionBtn.getAttribute('data-open') === '1';
+          if (targetKind !== 'pretest' && targetKind !== 'posttest') return;
+          state.busy = true;
+          try {
+            var toggleRes = await NetLab.db.rpc('teacher_set_assessment_open', {
+              p_kind: targetKind,
+              p_is_open: !currentlyOpen
+            });
+            if (signal && signal.aborted) return;
+            if (toggleRes && toggleRes.error) throw new Error('เปลี่ยนสถานะแบบทดสอบไม่สำเร็จ');
+            var thKind = targetKind === 'pretest' ? 'แบบทดสอบก่อนเรียน (Pre-test)' : 'แบบทดสอบหลังเรียน (Post-test)';
+            flashNotice((currentlyOpen ? 'ปิด ' : 'เปิด ') + thKind + ' เรียบร้อยแล้ว');
+            state.busy = false;
+            await loadDashboardData(false);
+          } catch (err) {
+            if (signal && signal.aborted) return;
+            state.busy = false;
+            state.error = err.message || 'เปลี่ยนสถานะแบบทดสอบไม่สำเร็จ';
             render();
           } finally {
             state.busy = false;
