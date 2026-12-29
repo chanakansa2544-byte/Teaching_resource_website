@@ -56,10 +56,17 @@ test.afterAll(async () => {
 
 test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
   test('1. Shows per-class counters, progress weeks, latest score, and unclaimed filter', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
     await mockSupabase(page, { loggedIn: true, role: 'teacher' });
     await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByTestId('teacher-view')).toBeVisible();
+    await expect(page.getByTestId('teacher-error')).toHaveCount(0);
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+    await expect(page.getByTestId('teacher-roster-table')).toContainText('Pre-test (W01)');
+    await expect(page.getByTestId('teacher-roster-table')).toContainText('Post-test (W01)');
     await expect(page.getByTestId('class-stat-TEST')).toContainText('สมัครแล้ว 1 / ทั้งหมด 2');
     await expect(page.getByTestId('class-stat-TEST_B')).toContainText('สมัครแล้ว 0 / ทั้งหมด 1');
 
@@ -72,6 +79,7 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     await expect(page.locator('[data-student-row="TEST0001"]')).toHaveCount(0);
     await expect(page.locator('[data-student-row="TEST0002"]')).toBeVisible();
     await expect(page.locator('[data-student-row="TEST0003"]')).toBeVisible();
+    expect(pageErrors).toEqual([]);
   });
 
   test('2. Add, edit, and delete roster rows with confirmation modal', async ({ page }) => {
@@ -423,5 +431,43 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     await expect(page.getByLabel('ชื่อ-สกุล', { exact: true })).toBeVisible();
     await expect(page.getByLabel('ห้องเรียน', { exact: true })).toHaveAttribute('placeholder', /IT\.1101/);
     await expect(page.getByLabel('ชื่อห้องเรียน', { exact: true })).toHaveAttribute('placeholder', /IT\.1101/);
+  });
+
+  test('13. Strict thenable db.rpc mock loads roster, class stats, and Pre-test/Post-test columns with zero errors', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await mockSupabase(page, {
+      loggedIn: true,
+      role: 'teacher',
+      initialSubmissions: {
+        'uuid-student-test': {
+          w01: {
+            pretest: { week: 'w01', kind: 'pretest', score: 6, max_score: 10, pct: 60, submitted_at: '2026-12-29T02:00:00Z' },
+            posttest: { week: 'w01', kind: 'posttest', score: 9, max_score: 10, pct: 90, submitted_at: '2026-12-29T03:00:00Z' },
+          },
+        },
+      },
+    });
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByTestId('teacher-roster-table')).toBeVisible();
+    await expect(page.getByTestId('teacher-error')).toHaveCount(0);
+    await expect(page.getByTestId('class-stat-TEST')).toContainText('สมัครแล้ว 1 / ทั้งหมด 2');
+    await expect(page.getByTestId('class-stat-TEST_B')).toContainText('สมัครแล้ว 0 / ทั้งหมด 1');
+
+    const headers = await page.locator('[data-testid="teacher-roster-table"] thead th').allTextContents();
+    expect(headers).toContain('Pre-test (W01)');
+    expect(headers).toContain('Post-test (W01)');
+
+    const row1 = page.locator('[data-student-row="TEST0001"]');
+    const preCell = row1.locator('td').nth(7);
+    const postCell = row1.locator('td').nth(8);
+    await expect(preCell).toContainText('6/10');
+    await expect(postCell).toContainText('9/10');
+
+    const hasCatchOnRpc = await page.evaluate(() => typeof window.NetLab.db.rpc('teacher_weekly_prepost_summary').catch);
+    expect(hasCatchOnRpc).toBe('undefined');
+    expect(pageErrors).toEqual([]);
   });
 });

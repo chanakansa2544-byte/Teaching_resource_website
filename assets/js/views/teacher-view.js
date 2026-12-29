@@ -151,6 +151,20 @@
     }, 5000);
   }
 
+  async function safeOptionalRpc(db, fnName, params) {
+    if (!db || typeof db.rpc !== 'function') {
+      return { data: null, error: null };
+    }
+    try {
+      var res = params !== undefined
+        ? await db.rpc(fnName, params)
+        : await db.rpc(fnName);
+      return res || { data: null, error: null };
+    } catch (e) {
+      return { data: null, error: null };
+    }
+  }
+
   NetLab.renderTeacherView = function (container, ctx) {
     if (!container) return;
     var signal = ctx && ctx.signal;
@@ -294,8 +308,8 @@
             : db.from('scores').select('user_id, week, kind, score, max_score, created_at').order('created_at', { ascending: false })
         ];
         if (typeof db.rpc === 'function') {
-          rpcCalls.push(db.rpc('get_weekly_prepost_status', { p_week: null }).catch(function () { return { data: null, error: null }; }));
-          rpcCalls.push(db.rpc('teacher_weekly_prepost_summary').catch(function () { return { data: null, error: null }; }));
+          rpcCalls.push(safeOptionalRpc(db, 'get_weekly_prepost_status', { p_week: null }));
+          rpcCalls.push(safeOptionalRpc(db, 'teacher_weekly_prepost_summary'));
         }
         var results = await Promise.all(rpcCalls);
         if ((signal && signal.aborted) || mySeq !== state.loadSeq) return;

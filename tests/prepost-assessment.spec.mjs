@@ -142,7 +142,10 @@ test.describe('v3.0.0 Per-Week Pre-test / Post-test (Weeks 1–17)', () => {
     await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
   });
 
-  test('4. Teacher toggles weekly Pre/Post controls, previews w01 Pre-test without saving, and inspects student 17-week gain', async ({ page }) => {
+  test('4. Teacher inspects w01 Pre/Post questions & answer keys with no timer/submit, and student RLS blocks assessment_items', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
     await mockSupabase(page, {
       loggedIn: true,
       role: 'teacher',
@@ -178,20 +181,80 @@ test.describe('v3.0.0 Per-Week Pre-test / Post-test (Weeks 1–17)', () => {
     await expect(page.getByTestId('teacher-post-w01')).toContainText('9/10');
     await expect(page.getByTestId('teacher-gain-w01')).toContainText('+3');
 
-    // Teacher previews #/unit/w01/pretest without persisting teacher submission
+    // Click "เปิดดูข้อสอบ W01" on #/teacher -> #/unit/w01/pretest opens teacher inspector immediately
+    await page.goto(`${baseUrl}/index.html#/teacher`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-assessment-preview-link')).toContainText('เปิดดูข้อสอบ W01');
+    await page.getByTestId('teacher-assessment-preview-link').click();
+
+    await expect(page.getByTestId('teacher-assessment-inspector')).toBeVisible();
+    await expect(page.getByTestId('teacher-assessment-inspector')).toHaveAttribute('data-week', 'w01');
+    await expect(page.getByTestId('teacher-assessment-inspector')).toHaveAttribute('data-kind', 'pretest');
+    await expect(page.getByTestId('assessment-timer')).toHaveCount(0);
+    await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
+    await expect(page.getByTestId('assessment-submit-btn')).toHaveCount(0);
+
+    for (const [itemId, key, choiceText] of [
+      ['mock-w01-q01', 'ง', 'Correct Key D'],
+      ['mock-w01-q02', 'ข', 'Correct Key B'],
+      ['mock-w01-q03', 'ค', 'Correct Key C'],
+    ]) {
+      const qCard = page.getByTestId(`teacher-inspector-question-${itemId}`);
+      await expect(qCard).toBeVisible();
+      await expect(qCard.locator('.teacher-inspector-choice')).toHaveCount(4);
+      await expect(page.getByTestId(`teacher-answer-key-${itemId}`)).toContainText(`เฉลย: ${key}`);
+      await expect(page.getByTestId(`teacher-choice-correct-${itemId}`)).toContainText(choiceText);
+    }
+
+    // Switch to #/unit/w01/posttest -> also renders teacher inspector with zero timer/submit
+    await page.getByTestId('pillar-tab-posttest').click();
+    await expect(page.getByTestId('teacher-assessment-inspector')).toBeVisible();
+    await expect(page.getByTestId('teacher-assessment-inspector')).toHaveAttribute('data-kind', 'posttest');
+    await expect(page.getByTestId('assessment-timer')).toHaveCount(0);
+    await expect(page.getByTestId('assessment-runner')).toHaveCount(0);
+    await expect(page.getByTestId('assessment-submit-btn')).toHaveCount(0);
+    await expect(page.getByTestId('teacher-answer-key-mock-w01-q01')).toContainText('เฉลย: ง');
+
+    // Out-of-range weeks fail closed without querying assessment_items
+    await page.goto(`${baseUrl}/index.html#/unit/w99/pretest`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('teacher-assessment-inspector')).toHaveCount(0);
+
+    // Teacher submissions stay absent & mock builders are strict thenables (no .catch / .finally)
+    const teacherCheck = await page.evaluate(() => {
+      const subs = window.__mockSupabaseState.assessmentSubmissions['uuid-teacher-test'];
+      const rpcBuilder = window.NetLab.db.rpc('get_weekly_prepost_status', { p_week: null });
+      const queryBuilder = window.NetLab.db.from('assessment_items').select('*');
+      const singleBuilder = queryBuilder.single();
+      return {
+        teacherSubCount: subs ? Object.keys(subs).length : 0,
+        rpcCatchType: typeof rpcBuilder.catch,
+        rpcFinallyType: typeof rpcBuilder.finally,
+        queryCatchType: typeof queryBuilder.catch,
+        singleCatchType: typeof singleBuilder.catch,
+      };
+    });
+    expect(teacherCheck.teacherSubCount).toBe(0);
+    expect(teacherCheck.rpcCatchType).toBe('undefined');
+    expect(teacherCheck.rpcFinallyType).toBe('undefined');
+    expect(teacherCheck.queryCatchType).toBe('undefined');
+    expect(teacherCheck.singleCatchType).toBe('undefined');
+
+    // RLS isolation: student role querying assessment_items gets [] and still uses normal exam runner with timer
+    await mockSupabase(page, { loggedIn: true, role: 'student' });
+    await page.goto('about:blank');
     await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('assessment-runner')).toBeVisible();
-    await page.locator('input[data-item-id="mock-w01-q01"][value="ง"]').check();
-    await page.locator('input[data-item-id="mock-w01-q02"][value="ข"]').check();
-    await page.locator('input[data-item-id="mock-w01-q03"][value="ค"]').check();
-    await page.getByTestId('assessment-submit-btn').click();
-    await expect(page.getByTestId('assessment-result')).toContainText('โหมดครู');
+    await expect(page.getByTestId('assessment-timer')).toBeVisible();
+    await expect(page.getByTestId('teacher-assessment-inspector')).toHaveCount(0);
 
-    const teacherSubCount = await page.evaluate(() => {
-      const subs = window.__mockSupabaseState.assessmentSubmissions['uuid-teacher-test'];
-      return subs ? Object.keys(subs).length : 0;
+    const studentItemsRes = await page.evaluate(async () => {
+      return window.NetLab.db
+        .from('assessment_items')
+        .select('item_id, answer_key')
+        .eq('set_code', 'weekly')
+        .eq('week', 1);
     });
-    expect(teacherSubCount).toBe(0);
+    expect(studentItemsRes.data).toEqual([]);
+    expect(pageErrors).toEqual([]);
   });
 
   test('5. Navigation hygiene (no standalone assessment button or GitHub links) and 320–1440px responsive overflow check', async ({ page }) => {
@@ -212,17 +275,38 @@ test.describe('v3.0.0 Per-Week Pre-test / Post-test (Weeks 1–17)', () => {
     await page.goto(`${baseUrl}/index.html#/assessment`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('progress-panel')).toBeVisible();
 
-    for (const vp of [{ width: 320, height: 844 }, { width: 390, height: 844 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
+    const viewports = [
+      { width: 320, height: 844 },
+      { width: 390, height: 844 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+    ];
+
+    for (const vp of viewports) {
       await page.setViewportSize(vp);
       await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('assessment-runner')).toBeVisible();
       const runnerOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(runnerOverflow).toBeLessThanOrEqual(0);
+      expect(runnerOverflow, `Student runner overflow at ${vp.width}px`).toBeLessThanOrEqual(0);
 
       await page.goto(`${baseUrl}/index.html#/progress`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByTestId('progress-panel')).toBeVisible();
       const progOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(progOverflow).toBeLessThanOrEqual(0);
+      expect(progOverflow, `Progress overflow at ${vp.width}px`).toBeLessThanOrEqual(0);
+    }
+
+    // Teacher inspector responsive check (320px, 390px, 1024px, 1440px in Light & Dark themes)
+    await mockSupabase(page, { loggedIn: true, role: 'teacher' });
+    await page.goto('about:blank');
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      await page.goto(`${baseUrl}/index.html#/unit/w01/pretest`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByTestId('teacher-assessment-inspector')).toBeVisible();
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+        const inspectorOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(inspectorOverflow, `Teacher inspector overflow at ${vp.width}px (${theme})`).toBeLessThanOrEqual(0);
+      }
     }
   });
 });

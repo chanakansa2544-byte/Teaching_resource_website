@@ -154,53 +154,56 @@
       '</div>';
 
     if (NetLab.db && typeof NetLab.db.rpc === 'function') {
-      NetLab.db.rpc('get_weekly_prepost_status', { p_week: null }).then(function (res) {
-        if (signal && signal.aborted) return;
-        if (!res || res.error || !res.data) return;
-        var subs = Array.isArray(res.data.submissions) ? res.data.submissions : [];
-        var preMap = Object.create(null);
-        var postMap = Object.create(null);
-        for (var i = 0; i < subs.length; i++) {
-          var s = subs[i];
-          if (!s || !s.week) continue;
-          if (s.kind === 'pretest') preMap[s.week] = s;
-          if (s.kind === 'posttest') postMap[s.week] = s;
-        }
-        var preDone = 0;
-        var postDone = 0;
-        for (var w = 0; w < weeks.length; w++) {
-          var wkId = weeks[w].demoUnitId || padWeek(weeks[w].week);
-          var pre = preMap[wkId];
-          var post = postMap[wkId];
-          var preCell = container.querySelector('[data-testid="student-pre-' + wkId + '"]');
-          var postCell = container.querySelector('[data-testid="student-post-' + wkId + '"]');
-          var gainCell = container.querySelector('[data-testid="student-gain-' + wkId + '"]');
-          if (pre) {
-            preDone += 1;
-            if (preCell) {
-              preCell.innerHTML = '<a href="#/unit/' + esc(wkId) + '/pretest" class="table-inline-score"><strong>' + pre.score + '/' + pre.max_score + '</strong></a>';
+      (async function () {
+        try {
+          var res = await NetLab.db.rpc('get_weekly_prepost_status', { p_week: null });
+          if (signal && signal.aborted) return;
+          if (!res || res.error || !res.data) return;
+          var subs = Array.isArray(res.data.submissions) ? res.data.submissions : [];
+          var preMap = Object.create(null);
+          var postMap = Object.create(null);
+          for (var i = 0; i < subs.length; i++) {
+            var s = subs[i];
+            if (!s || !s.week) continue;
+            if (s.kind === 'pretest') preMap[s.week] = s;
+            if (s.kind === 'posttest') postMap[s.week] = s;
+          }
+          var preDone = 0;
+          var postDone = 0;
+          for (var w = 0; w < weeks.length; w++) {
+            var wkId = weeks[w].demoUnitId || padWeek(weeks[w].week);
+            var pre = preMap[wkId];
+            var post = postMap[wkId];
+            var preCell = container.querySelector('[data-testid="student-pre-' + wkId + '"]');
+            var postCell = container.querySelector('[data-testid="student-post-' + wkId + '"]');
+            var gainCell = container.querySelector('[data-testid="student-gain-' + wkId + '"]');
+            if (pre) {
+              preDone += 1;
+              if (preCell) {
+                preCell.innerHTML = '<a href="#/unit/' + esc(wkId) + '/pretest" class="table-inline-score"><strong>' + pre.score + '/' + pre.max_score + '</strong></a>';
+              }
+            }
+            if (post) {
+              postDone += 1;
+              if (postCell) {
+                postCell.innerHTML = '<a href="#/unit/' + esc(wkId) + '/posttest" class="table-inline-score"><strong>' + post.score + '/' + post.max_score + '</strong></a>';
+              }
+            }
+            if (pre && post && gainCell) {
+              var diff = Number(post.score) - Number(pre.score);
+              var cls = diff > 0 ? 'badge-success' : (diff === 0 ? 'badge-primary' : 'badge-amber');
+              var txt = diff > 0 ? '+' + diff : String(diff);
+              gainCell.innerHTML = '<span class="badge ' + cls + ' mono">' + esc(txt) + '</span>';
             }
           }
-          if (post) {
-            postDone += 1;
-            if (postCell) {
-              postCell.innerHTML = '<a href="#/unit/' + esc(wkId) + '/posttest" class="table-inline-score"><strong>' + post.score + '/' + post.max_score + '</strong></a>';
-            }
+          var sumEl = container.querySelector('#student-prepost-summary');
+          if (sumEl) {
+            sumEl.textContent = 'สอบก่อนเรียน: ' + preDone + ' / ' + weeks.length + ' • สอบหลังเรียน: ' + postDone + ' / ' + weeks.length;
           }
-          if (pre && post && gainCell) {
-            var diff = Number(post.score) - Number(pre.score);
-            var cls = diff > 0 ? 'badge-success' : (diff === 0 ? 'badge-primary' : 'badge-amber');
-            var txt = diff > 0 ? '+' + diff : String(diff);
-            gainCell.innerHTML = '<span class="badge ' + cls + ' mono">' + esc(txt) + '</span>';
-          }
+        } catch (e) {
+          /* ignore optional pre/post fetch failures */
         }
-        var sumEl = container.querySelector('#student-prepost-summary');
-        if (sumEl) {
-          sumEl.textContent = 'สอบก่อนเรียน: ' + preDone + ' / ' + weeks.length + ' • สอบหลังเรียน: ' + postDone + ' / ' + weeks.length;
-        }
-      }).catch(function () {
-        /* ignore optional pre/post fetch failures */
-      });
+      })();
     }
 
     return function () {};

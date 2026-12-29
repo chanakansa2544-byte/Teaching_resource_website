@@ -6591,6 +6591,98 @@ body.app-auth-locked .footer-links {
   text-decoration: underline;
 }
 
+/* Teacher Weekly Pre/Post Assessment Inspector */
+.teacher-inspector-header {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.teacher-inspector-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.teacher-inspector-badges .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.teacher-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.teacher-inspector-actions .btn {
+  min-height: 44px;
+}
+
+.teacher-inspector-q-card {
+  min-width: 0;
+}
+
+.teacher-inspector-q-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.teacher-answer-key-badge {
+  flex-shrink: 0;
+}
+
+.teacher-inspector-choice {
+  cursor: default;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.teacher-inspector-choice:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.teacher-inspector-choice.is-answer-key,
+.teacher-inspector-choice.is-answer-key:hover {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--ink);
+}
+
+.teacher-inspector-choice.is-answer-key .assessment-choice-tag {
+  color: var(--success-ink);
+}
+
+.teacher-inspector-choice .assessment-choice-text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.teacher-choice-key-pill {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .teacher-inspector-choice:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .teacher-inspector-choice.is-answer-key,
+[data-theme="dark"] .teacher-inspector-choice.is-answer-key:hover {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--ink);
+}
+
 @media (max-width: 768px) {
   .assessment-runner-bar {
     position: static;
@@ -6601,6 +6693,21 @@ body.app-auth-locked .footer-links {
   .teacher-assessment-week-bar .form-input {
     min-width: 0;
     width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .teacher-inspector-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .teacher-inspector-actions .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .teacher-choice-key-pill {
+    margin-left: 0;
   }
 }
 

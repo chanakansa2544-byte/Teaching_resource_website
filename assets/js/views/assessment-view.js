@@ -48,8 +48,24 @@
   }
 
   function parseWeekNumber(unitId) {
-    var m = /^w(\d{2})$/i.exec(String(unitId || '').trim());
-    return m ? parseInt(m[1], 10) : 1;
+    var m = /^w(0[1-9]|1[0-7])$/i.exec(String(unitId || '').trim());
+    if (!m) return null;
+    var n = parseInt(m[1], 10);
+    return (n >= 1 && n <= 17) ? n : null;
+  }
+
+  async function safeOptionalRpc(db, fnName, params) {
+    if (!db || typeof db.rpc !== 'function') {
+      return { data: null, error: null };
+    }
+    try {
+      var res = params !== undefined
+        ? await db.rpc(fnName, params)
+        : await db.rpc(fnName);
+      return res || { data: null, error: null };
+    } catch (e) {
+      return { data: null, error: null };
+    }
   }
 
   function padWeek(n) {
@@ -186,7 +202,7 @@
     var maxScore = Number(result.max_score || 10);
     var pct = result.pct != null ? Number(result.pct) : (maxScore > 0 ? Math.round((score / maxScore) * 100) : 0);
     var isPreview = Boolean(result.is_preview);
-    var weekNum = parseWeekNumber(unit.id);
+    var weekNum = parseWeekNumber(unit.id) || 1;
     var nextWeekId = weekNum < 17 ? padWeek(weekNum + 1) : '';
 
     var nextStepHtml = '';
@@ -236,19 +252,24 @@
     if (!container) return function () {};
     var unit = typeof unitObj === 'string'
       ? ((NetLab.DEMO_UNITS && NetLab.DEMO_UNITS[unitObj]) || { id: unitObj, weekLabel: unitObj.toUpperCase(), title: '' })
-      : unitObj;
+      : (unitObj || { id: '', weekLabel: '', title: '' });
+    var unitId = String((unit && unit.id) || '').trim().toLowerCase();
+    var weekNum = parseWeekNumber(unitId);
     var kind = parseKind(kindParam) || 'pretest';
     var signal = ctx && ctx.signal;
     var listenerOpts = signal ? { signal: signal } : false;
     var meta = KIND_META[kind];
     var auth = NetLab.auth || {};
     var userId = auth.user ? auth.user.id : 'anon';
-    var draftKey = getDraftKey(userId, unit.id, kind);
+    var draftKey = getDraftKey(userId, unitId, kind);
 
     var state = {
-      phase: 'loading', // 'loading' | 'closed' | 'already_submitted' | 'active' | 'submitting' | 'result' | 'error'
+      phase: 'loading', // 'loading' | 'teacher_inspector' | 'closed' | 'already_submitted' | 'active' | 'submitting' | 'result' | 'error'
+      isTeacher: false,
       isPreview: false,
       timeLimitMin: 15,
+      teacherItems: [],
+      teacherSetting: null,
       itemsById: Object.create(null),
       order: [],
       choiceOrders: Object.create(null),
@@ -267,6 +288,89 @@
         global.clearInterval(timerHandle);
         timerHandle = null;
       }
+    }
+
+    function renderTeacherInspectorHtml() {
+      var items = Array.isArray(state.teacherItems) ? state.teacherItems : [];
+      var setting = state.teacherSetting;
+      var peerKind = kind === 'pretest' ? 'posttest' : 'pretest';
+      var peerLabel = kind === 'pretest' ? 'ดูเฉลยหลังเรียน (Post-test)' : 'ดูเฉลยก่อนเรียน (Pre-test)';
+      var timeLimit = setting && setting.time_limit_minutes != null ? Number(setting.time_limit_minutes) : 15;
+      var statusBadgeHtml = '';
+      if (setting && typeof setting.is_open === 'boolean') {
+        statusBadgeHtml = setting.is_open
+          ? '<span class="badge badge-success">กำลังเปิดรับคำตอบ</span>'
+          : '<span class="badge badge-planned">ปิดรับคำตอบ</span>';
+      }
+
+      var headerHtml =
+        '  <section class="card teacher-inspector-header" data-testid="teacher-inspector-header">' +
+        '    <div class="teacher-inspector-badges">' +
+        '      <span class="badge badge-primary">' + icon('users', 'nl-icon-sm') + '<span>มุมมองครูผู้สอน • ตรวจข้อสอบและเฉลย</span></span>' +
+        statusBadgeHtml +
+        '      <span class="badge">เวลาสอบนักเรียน ' + esc(timeLimit) + ' นาที • สอบได้ 1 ครั้ง</span>' +
+        '    </div>' +
+        '    <h2 class="page-title" style="margin-top: 10px;">' + esc(meta.titlePrefix) + ' — ' + esc(unit.weekLabel || unitId.toUpperCase()) + ' (' + items.length + ' ข้อ)</h2>' +
+        '    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-top: 4px;">แสดงคำถาม ตัวเลือกตามลำดับ ก–ง และเฉลยคำตอบทั้งหมดทันทีโดยไม่มีการจับเวลาหรือบังคับส่งคำตอบ</p>' +
+        '    <div class="teacher-inspector-actions">' +
+        '      <a href="#/unit/' + esc(unitId) + '/' + esc(peerKind) + '" class="btn btn-secondary btn-sm" data-testid="teacher-inspector-switch-kind">' + esc(peerLabel) + '</a>' +
+        '      <a href="#/teacher" class="btn btn-secondary btn-sm">กลับแดชบอร์ดครู</a>' +
+        '    </div>' +
+        '  </section>';
+
+      if (items.length === 0) {
+        return (
+          '<div class="assessment-page" data-testid="teacher-assessment-inspector" data-week="' + esc(unitId) + '" data-kind="' + esc(kind) + '">' +
+          headerHtml +
+          '  <section class="card" data-testid="teacher-inspector-empty">' +
+          '    <p style="color: var(--ink-muted);">ยังไม่มีข้อมูลข้อสอบสำหรับสัปดาห์นี้ในระบบ</p>' +
+          '    <div class="teacher-inspector-actions" style="margin-top: 12px;">' +
+          '      <a href="#/teacher" class="btn btn-secondary btn-sm">กลับแดชบอร์ดครู</a>' +
+          '    </div>' +
+          '  </section>' +
+          '</div>'
+        );
+      }
+
+      var questionsHtml = items.map(function (item, idx) {
+        var itemId = item && item.item_id != null ? String(item.item_id) : ('item-' + (idx + 1));
+        var itemNo = item && item.item_no != null ? item.item_no : (idx + 1);
+        var choicesObj = item && item.choices && typeof item.choices === 'object' ? item.choices : {};
+        var answerKey = item && item.answer_key != null ? String(item.answer_key).trim() : '';
+
+        var choicesHtml = THAI_LABELS.map(function (k) {
+          var isCorrect = answerKey === k;
+          return (
+            '<div class="assessment-choice-label teacher-inspector-choice' + (isCorrect ? ' is-answer-key' : '') + '"' +
+            (isCorrect ? ' data-testid="teacher-choice-correct-' + esc(itemId) + '"' : '') + '>' +
+            '  <span class="assessment-choice-tag">' + esc(k) + '.</span>' +
+            '  <span class="assessment-choice-text">' + esc(choicesObj[k] || '') + '</span>' +
+            (isCorrect ? '  <span class="badge badge-success teacher-choice-key-pill">✓ เฉลย</span>' : '') +
+            '</div>'
+          );
+        }).join('');
+
+        return (
+          '<article class="card assessment-q-card teacher-inspector-q-card" data-testid="teacher-inspector-question-' + esc(itemId) + '">' +
+          '  <div class="assessment-q-head">' +
+          '    <div class="teacher-inspector-q-meta">' +
+          '      <span class="badge badge-primary">ข้อที่ ' + esc(itemNo) + ' / ' + items.length + '</span>' +
+          (item && item.obj_code ? '      <span class="badge mono">' + esc(item.obj_code) + '</span>' : '') +
+          '    </div>' +
+          '    <span class="badge badge-success mono teacher-answer-key-badge" data-testid="teacher-answer-key-' + esc(itemId) + '">เฉลย: ' + esc(answerKey || '-') + '</span>' +
+          '  </div>' +
+          '  <h3 class="assessment-q-stem">' + esc(item ? item.stem : '') + '</h3>' +
+          '  <div class="assessment-choices">' + choicesHtml + '</div>' +
+          '</article>'
+        );
+      }).join('');
+
+      return (
+        '<div class="assessment-page" data-testid="teacher-assessment-inspector" data-week="' + esc(unitId) + '" data-kind="' + esc(kind) + '">' +
+        headerHtml +
+        '  <div class="assessment-questions-list">' + questionsHtml + '</div>' +
+        '</div>'
+      );
     }
 
     function getRemainingSec() {
@@ -393,8 +497,13 @@
       if (state.phase === 'loading') {
         container.innerHTML =
           '<div class="assessment-page">' +
-          '  <div class="card"><p style="color: var(--ink-muted);">กำลังเตรียม' + esc(meta.titlePrefix) + ' ' + esc(unit.weekLabel) + '...</p></div>' +
+          '  <div class="card"><p style="color: var(--ink-muted);">กำลังเตรียม' + esc(meta.titlePrefix) + ' ' + esc(unit.weekLabel || unitId.toUpperCase()) + '...</p></div>' +
           '</div>';
+        return;
+      }
+
+      if (state.phase === 'teacher_inspector') {
+        container.innerHTML = renderTeacherInspectorHtml();
         return;
       }
 
@@ -423,11 +532,17 @@
       }
 
       if (state.phase === 'error' && state.order.length === 0) {
+        var backHref = state.isTeacher
+          ? '#/teacher'
+          : (weekNum !== null ? '#/unit/' + esc(unitId) + '/slides' : '#/home');
+        var backLabel = state.isTeacher
+          ? 'กลับแดชบอร์ดครู'
+          : (weekNum !== null ? 'ไปหน้าสไลด์บทเรียน' : 'กลับหน้าหลัก');
         container.innerHTML =
           '<div class="assessment-page">' +
           '  <section class="card">' +
           '    <div class="login-error" role="alert" data-testid="assessment-error">' + esc(state.errorMsg) + '</div>' +
-          '    <div style="margin-top: 12px;"><a href="#/unit/' + esc(unit.id) + '/slides" class="btn btn-secondary">ไปหน้าสไลด์บทเรียน</a></div>' +
+          '    <div style="margin-top: 12px;"><a href="' + backHref + '" class="btn btn-secondary">' + backLabel + '</a></div>' +
           '  </section>' +
           '</div>';
         return;
@@ -575,9 +690,91 @@
       }
     }, listenerOpts);
 
+    if (!unit || !unitId || !/^w(0[1-9]|1[0-7])$/i.test(unitId) || weekNum === null || weekNum < 1 || weekNum > 17) {
+      state.phase = 'error';
+      state.errorMsg = 'ไม่พบข้อมูลสัปดาห์ที่ระบุในระบบ (รองรับเฉพาะสัปดาห์ที่ 1–17)';
+      render();
+      return function () {
+        stopTimer();
+      };
+    }
+
     (async function loadItems() {
       render();
+      if (NetLab.auth && !NetLab.auth.initialized && typeof NetLab.auth.init === 'function') {
+        try {
+          await NetLab.auth.init();
+        } catch (e) {
+          /* ignore auth init error and fall through to role check */
+        }
+        if (signal && signal.aborted) return;
+      }
+
+      auth = NetLab.auth || {};
+      userId = auth.user ? auth.user.id : 'anon';
+      draftKey = getDraftKey(userId, unitId, kind);
+
+      var isTeacher = Boolean(
+        auth.user &&
+        (typeof auth.isTeacher === 'function' ? auth.isTeacher() : auth.role === 'teacher')
+      );
+      state.isTeacher = isTeacher;
+
       var db = NetLab.db;
+
+      if (isTeacher) {
+        if (!db || typeof db.from !== 'function') {
+          state.phase = 'error';
+          state.errorMsg = 'ระบบฐานข้อมูลยังไม่พร้อมใช้งาน';
+          render();
+          return;
+        }
+        try {
+          var itemsPromise = db
+            .from('assessment_items')
+            .select('item_no, item_id, unit, week, obj_code, stem, choices, answer_key')
+            .eq('set_code', 'weekly')
+            .eq('week', weekNum)
+            .order('item_no', { ascending: true });
+          var statusPromise = safeOptionalRpc(db, 'get_weekly_prepost_status', { p_week: unitId });
+          var teacherResults = await Promise.all([itemsPromise, statusPromise]);
+          if (signal && signal.aborted) return;
+
+          var itemsRes = teacherResults[0];
+          var statusRes = teacherResults[1];
+          if (!itemsRes || itemsRes.error) {
+            throw new Error((itemsRes && itemsRes.error && itemsRes.error.message) || 'ไม่สามารถโหลดข้อมูลข้อสอบและเฉลยได้');
+          }
+
+          var teacherItems = Array.isArray(itemsRes.data) ? itemsRes.data.slice() : [];
+          teacherItems.sort(function (a, b) {
+            return Number((a && a.item_no) || 0) - Number((b && b.item_no) || 0);
+          });
+
+          var matchedSetting = null;
+          if (statusRes && !statusRes.error && statusRes.data && Array.isArray(statusRes.data.settings)) {
+            for (var si = 0; si < statusRes.data.settings.length; si++) {
+              var s = statusRes.data.settings[si];
+              if (s && s.week === unitId && s.kind === kind) {
+                matchedSetting = s;
+                break;
+              }
+            }
+          }
+
+          state.teacherItems = teacherItems;
+          state.teacherSetting = matchedSetting;
+          state.phase = 'teacher_inspector';
+          render();
+        } catch (err) {
+          if (signal && signal.aborted) return;
+          state.phase = 'error';
+          state.errorMsg = (err && err.message) || 'ไม่สามารถโหลดข้อมูลข้อสอบและเฉลยได้';
+          render();
+        }
+        return;
+      }
+
       if (!db || typeof db.rpc !== 'function') {
         state.phase = 'error';
         state.errorMsg = 'ระบบฐานข้อมูลยังไม่พร้อมใช้งาน';
@@ -585,7 +782,7 @@
         return;
       }
       try {
-        var res = await db.rpc('get_weekly_prepost_items', { p_week: unit.id, p_kind: kind });
+        var res = await db.rpc('get_weekly_prepost_items', { p_week: unitId, p_kind: kind });
         if (signal && signal.aborted) return;
         if (res && res.error) throw new Error(res.error.message || 'ไม่สามารถโหลดข้อสอบได้');
 

@@ -122,12 +122,17 @@ export async function mockSupabase(page, options = {}) {
   };
 
   function getWeeklyMockItems(weekCode) {
-    var wNum = parseInt(String(weekCode || 'w01').slice(1), 10) || 1;
+    var m = /^w(0[1-9]|1[0-7])$/i.exec(String(weekCode || '').trim());
+    if (!m) return [];
+    var wCode = 'w' + m[1];
+    var wNum = parseInt(m[1], 10);
+    if (wNum < 1 || wNum > 17) return [];
     var uNum = Math.min(6, Math.ceil(wNum / 3));
+    var objCode = 'OBJ-MOCK-' + wCode.toUpperCase();
     return [
-      { item_no: 1, item_id: 'mock-' + weekCode + '-q01', unit: uNum, week: wNum, stem: 'Mock ' + weekCode + ' Q1: Protocol meaning?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Option C', 'ง': 'Correct Key D' }, answer_key: 'ง' },
-      { item_no: 2, item_id: 'mock-' + weekCode + '-q02', unit: uNum, week: wNum, stem: 'Mock ' + weekCode + ' Q2: Network concept?', choices: { 'ก': 'Option A', 'ข': 'Correct Key B', 'ค': 'Option C', 'ง': 'Option D' }, answer_key: 'ข' },
-      { item_no: 3, item_id: 'mock-' + weekCode + '-q03', unit: uNum, week: wNum, stem: 'Mock ' + weekCode + ' Q3: Standard rule?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Correct Key C', 'ง': 'Option D' }, answer_key: 'ค' },
+      { set_code: 'weekly', item_no: 1, item_id: 'mock-' + wCode + '-q01', unit: uNum, week: wNum, obj_code: objCode, stem: 'Mock ' + wCode + ' Q1: Protocol meaning?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Option C', 'ง': 'Correct Key D' }, answer_key: 'ง' },
+      { set_code: 'weekly', item_no: 2, item_id: 'mock-' + wCode + '-q02', unit: uNum, week: wNum, obj_code: objCode, stem: 'Mock ' + wCode + ' Q2: Network concept?', choices: { 'ก': 'Option A', 'ข': 'Correct Key B', 'ค': 'Option C', 'ง': 'Option D' }, answer_key: 'ข' },
+      { set_code: 'weekly', item_no: 3, item_id: 'mock-' + wCode + '-q03', unit: uNum, week: wNum, obj_code: objCode, stem: 'Mock ' + wCode + ' Q3: Standard rule?', choices: { 'ก': 'Option A', 'ข': 'Option B', 'ค': 'Correct Key C', 'ง': 'Option D' }, answer_key: 'ค' },
     ];
   }
 
@@ -183,136 +188,233 @@ export async function mockSupabase(page, options = {}) {
     });
   }
 
-  function makeQuery(table) {
-    var filters = [];
-    var mode = 'select';
-    var payload = null;
+  function makePostgrestThenable(executor) {
+    var shouldThrowOnError = false;
     var builder = {
       select: function () { return builder; },
-      eq: function (col, val) { filters.push([col, val]); return builder; },
+      eq: function () { return builder; },
       order: function () { return builder; },
+      limit: function () { return builder; },
+      ilike: function () { return builder; },
+      in: function () { return builder; },
+      single: function () { return builder; },
+      maybeSingle: function () { return builder; },
+      throwOnError: function () { shouldThrowOnError = true; return builder; },
+      setHeader: function () { return builder; },
+      then: function (resolve, reject) {
+        return Promise.resolve().then(executor).then(function (res) {
+          if (shouldThrowOnError && res && res.error) {
+            throw res.error;
+          }
+          return res;
+        }).then(resolve, reject);
+      }
+    };
+    return builder;
+  }
+
+  function makeQuery(table) {
+    var filters = [];
+    var orders = [];
+    var limitCount = null;
+    var mode = 'select';
+    var payload = null;
+    var rowMode = null;
+    var shouldThrowOnError = false;
+
+    function ilikeToRegex(pattern) {
+      var p = String(pattern || '');
+      var bs = String.fromCharCode(92);
+      var special = '^$.*+?()[]{}|' + bs;
+      var rx = '';
+      for (var i = 0; i < p.length; i++) {
+        var ch = p[i];
+        if (ch === '%') rx += '.*';
+        else if (ch === '_') rx += '.';
+        else if (special.indexOf(ch) !== -1) rx += bs + ch;
+        else rx += ch;
+      }
+      return new RegExp('^' + rx + '$', 'i');
+    }
+
+    function applyFilters(rows) {
+      return rows.filter(function (r) {
+        return filters.every(function (f) {
+          if (f.type === 'eq') return r[f.col] === f.val;
+          if (f.type === 'in') return f.vals.indexOf(r[f.col]) !== -1;
+          if (f.type === 'ilike') return r[f.col] != null && ilikeToRegex(f.pattern).test(String(r[f.col]));
+          return true;
+        });
+      });
+    }
+
+    function applyOrdersAndLimit(rows) {
+      var out = rows.slice();
+      if (orders.length > 0) {
+        out.sort(function (a, b) {
+          for (var i = 0; i < orders.length; i++) {
+            var o = orders[i];
+            var av = a ? a[o.col] : undefined;
+            var bv = b ? b[o.col] : undefined;
+            if (av === bv) continue;
+            if (av == null) return o.ascending ? 1 : -1;
+            if (bv == null) return o.ascending ? -1 : 1;
+            var cmp = 0;
+            if (typeof av === 'number' && typeof bv === 'number') {
+              cmp = av - bv;
+            } else {
+              cmp = String(av).localeCompare(String(bv));
+            }
+            if (cmp !== 0) return o.ascending ? cmp : -cmp;
+          }
+          return 0;
+        });
+      }
+      if (limitCount != null && Number.isFinite(limitCount) && limitCount >= 0) {
+        out = out.slice(0, limitCount);
+      }
+      return out;
+    }
+
+    function formatSelectResult(rows) {
+      var out = applyOrdersAndLimit(applyFilters(rows));
+      if (rowMode === 'single') {
+        return out.length > 0 ? { data: out[0], error: null } : { data: null, error: { message: 'Not found' } };
+      }
+      if (rowMode === 'maybeSingle') {
+        return { data: out[0] || null, error: null };
+      }
+      return { data: out, error: null };
+    }
+
+    function execute() {
+      if (mode === 'update' && table === 'profiles') {
+        var idFilter = filters.find(function (f) { return f.type === 'eq' && f.col === 'id'; });
+        if (idFilter && state.profiles[idFilter.val] && payload && payload.consent_at) {
+          state.profiles[idFilter.val].consent_at = payload.consent_at;
+          state.lastConsentAt = payload.consent_at;
+        }
+        return { data: null, error: null };
+      }
+      if (mode === 'upsert' && table === 'progress') {
+        if (state.failSync) {
+          return { data: null, error: { message: 'Sync failed' } };
+        }
+        state.progressUpserts.push(payload);
+        if (payload && payload.user_id) {
+          state.progressRows[payload.user_id] = payload;
+        }
+        return { data: payload, error: null };
+      }
+      if (mode === 'insert' && table === 'scores') {
+        if (state.failSync) {
+          return { data: null, error: { message: 'Insert failed' } };
+        }
+        state.scoreInserts.push(payload);
+        state.scoreRows.unshift(payload);
+        return { data: payload, error: null };
+      }
+      if (table === 'profiles') {
+        var profileRows = Object.keys(state.profiles).map(function (k) { return state.profiles[k]; });
+        return formatSelectResult(profileRows);
+      }
+      if (table === 'roster') {
+        if (mode === 'insert') {
+          if (state.roster.some(function (r) { return r.student_code === payload.student_code; })) {
+            return { data: null, error: { message: 'duplicate' } };
+          }
+          state.roster.push({ student_code: payload.student_code, full_name: payload.full_name, class_name: payload.class_name, role: payload.role || 'student', claimed_by: null, claimed_at: null });
+          return { data: payload, error: null };
+        }
+        if (mode === 'update') {
+          var scUpd = filters.find(function (f) { return f.type === 'eq' && f.col === 'student_code'; });
+          var rowUpd = state.roster.find(function (r) { return scUpd && r.student_code === scUpd.val; });
+          if (rowUpd && payload) {
+            if (payload.full_name != null) rowUpd.full_name = payload.full_name;
+            if (payload.class_name != null) rowUpd.class_name = payload.class_name;
+          }
+          return { data: rowUpd || null, error: null };
+        }
+        if (mode === 'delete') {
+          var scDel = filters.find(function (f) { return f.type === 'eq' && f.col === 'student_code'; });
+          var targetDel = state.roster.find(function (r) { return scDel && r.student_code === scDel.val; });
+          if (targetDel && targetDel.claimed_by) {
+            return { data: null, error: { message: 'Cannot delete claimed roster row' } };
+          }
+          if (targetDel && targetDel.role !== 'student') {
+            return { data: null, error: { message: 'Cannot delete teacher roster row' } };
+          }
+          state.roster = state.roster.filter(function (r) { return !(scDel && r.student_code === scDel.val); });
+          return { data: null, error: null };
+        }
+        return formatSelectResult(state.roster);
+      }
+      if (table === 'class_codes') {
+        if (mode === 'insert') {
+          state.classCodes[payload.code] = { code: payload.code, class_name: payload.class_name, active: Boolean(payload.active), created_at: new Date().toISOString() };
+          return { data: payload, error: null };
+        }
+        if (mode === 'update') {
+          var ccFilter = filters.find(function (f) { return f.type === 'eq' && f.col === 'code'; });
+          if (ccFilter && state.classCodes[ccFilter.val]) {
+            state.classCodes[ccFilter.val].active = Boolean(payload.active);
+          }
+          return { data: null, error: null };
+        }
+        return formatSelectResult(Object.keys(state.classCodes).map(function (k) { return state.classCodes[k]; }));
+      }
+      if (table === 'progress') {
+        if (rowMode === 'maybeSingle' && state.failSync) {
+          return { data: null, error: { message: 'Network error' } };
+        }
+        return formatSelectResult(Object.keys(state.progressRows).map(function (k) { return state.progressRows[k]; }));
+      }
+      if (table === 'scores') {
+        return formatSelectResult(state.scoreRows);
+      }
+      if (table === 'assessment_items') {
+        var isTeacherCaller = Boolean(
+          state.session &&
+          state.profiles[state.session.user.id] &&
+          state.profiles[state.session.user.id].role === 'teacher'
+        );
+        if (!isTeacherCaller) {
+          if (rowMode === 'single') return { data: null, error: { message: 'Not found' } };
+          if (rowMode === 'maybeSingle') return { data: null, error: null };
+          return { data: [], error: null };
+        }
+        var allItems = [];
+        for (var aw = 1; aw <= 17; aw++) {
+          var awCode = 'w' + (aw < 10 ? '0' + aw : String(aw));
+          allItems = allItems.concat(getWeeklyMockItems(awCode));
+        }
+        return formatSelectResult(allItems);
+      }
+      return formatSelectResult([]);
+    }
+
+    var builder = {
+      select: function () { return builder; },
+      eq: function (col, val) { filters.push({ type: 'eq', col: col, val: val }); return builder; },
+      in: function (col, vals) { filters.push({ type: 'in', col: col, vals: Array.isArray(vals) ? vals.slice() : [] }); return builder; },
+      ilike: function (col, pattern) { filters.push({ type: 'ilike', col: col, pattern: String(pattern || '') }); return builder; },
+      order: function (col, opts) { orders.push({ col: col, ascending: !opts || opts.ascending !== false }); return builder; },
+      limit: function (n) { limitCount = Number(n); return builder; },
       update: function (obj) { mode = 'update'; payload = obj; return builder; },
       insert: function (obj) { mode = 'insert'; payload = obj; return builder; },
       delete: function () { mode = 'delete'; return builder; },
       upsert: function (obj) { mode = 'upsert'; payload = obj; return builder; },
-      single: async function () {
-        if (table === 'profiles') {
-          var idFilter = filters.find(function (f) { return f[0] === 'id'; });
-          var row = idFilter ? state.profiles[idFilter[1]] : null;
-          return row ? { data: row, error: null } : { data: null, error: { message: 'Not found' } };
-        }
-        if (table === 'roster') {
-          var cbFilter = filters.find(function (f) { return f[0] === 'claimed_by'; });
-          var found = state.roster.find(function (r) {
-            return cbFilter ? r.claimed_by === cbFilter[1] : false;
-          });
-          return found ? { data: found, error: null } : { data: null, error: { message: 'Not found' } };
-        }
-        if (table === 'progress') {
-          var uidFilter = filters.find(function (f) { return f[0] === 'user_id'; });
-          var pRow = uidFilter ? state.progressRows[uidFilter[1]] : null;
-          return pRow ? { data: pRow, error: null } : { data: null, error: { message: 'Not found' } };
-        }
-        return { data: null, error: null };
-      },
-      maybeSingle: async function () {
-        if (table === 'progress') {
-          if (state.failSync) return { data: null, error: { message: 'Network error' } };
-          var uidFilter = filters.find(function (f) { return f[0] === 'user_id'; });
-          var pRow = uidFilter ? state.progressRows[uidFilter[1]] : null;
-          return { data: pRow || null, error: null };
-        }
-        return builder.single();
-      },
+      single: function () { rowMode = 'single'; return builder; },
+      maybeSingle: function () { rowMode = 'maybeSingle'; return builder; },
+      throwOnError: function () { shouldThrowOnError = true; return builder; },
+      setHeader: function () { return builder; },
       then: function (resolve, reject) {
-        if (mode === 'update' && table === 'profiles') {
-          var idFilter = filters.find(function (f) { return f[0] === 'id'; });
-          if (idFilter && state.profiles[idFilter[1]] && payload && payload.consent_at) {
-            state.profiles[idFilter[1]].consent_at = payload.consent_at;
-            state.lastConsentAt = payload.consent_at;
+        return Promise.resolve().then(execute).then(function (res) {
+          if (shouldThrowOnError && res && res.error) {
+            throw res.error;
           }
-          return Promise.resolve({ data: null, error: null }).then(resolve, reject);
-        }
-        if (mode === 'upsert' && table === 'progress') {
-          if (state.failSync) {
-            return Promise.resolve({ data: null, error: { message: 'Sync failed' } }).then(resolve, reject);
-          }
-          state.progressUpserts.push(payload);
-          if (payload && payload.user_id) {
-            state.progressRows[payload.user_id] = payload;
-          }
-          return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
-        }
-        if (mode === 'insert' && table === 'scores') {
-          if (state.failSync) {
-            return Promise.resolve({ data: null, error: { message: 'Insert failed' } }).then(resolve, reject);
-          }
-          state.scoreInserts.push(payload);
-          state.scoreRows.unshift(payload);
-          return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
-        }
-        if (table === 'roster') {
-          if (mode === 'insert') {
-            if (state.roster.some(function (r) { return r.student_code === payload.student_code; })) {
-              return Promise.resolve({ data: null, error: { message: 'duplicate' } }).then(resolve, reject);
-            }
-            state.roster.push({ student_code: payload.student_code, full_name: payload.full_name, class_name: payload.class_name, role: payload.role || 'student', claimed_by: null, claimed_at: null });
-            return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
-          }
-          if (mode === 'update') {
-            var scUpd = filters.find(function (f) { return f[0] === 'student_code'; });
-            var rowUpd = state.roster.find(function (r) { return scUpd && r.student_code === scUpd[1]; });
-            if (rowUpd && payload) {
-              if (payload.full_name != null) rowUpd.full_name = payload.full_name;
-              if (payload.class_name != null) rowUpd.class_name = payload.class_name;
-            }
-            return Promise.resolve({ data: rowUpd || null, error: null }).then(resolve, reject);
-          }
-          if (mode === 'delete') {
-            var scDel = filters.find(function (f) { return f[0] === 'student_code'; });
-            var targetDel = state.roster.find(function (r) { return scDel && r.student_code === scDel[1]; });
-            if (targetDel && targetDel.claimed_by) {
-              return Promise.resolve({ data: null, error: { message: 'Cannot delete claimed roster row' } }).then(resolve, reject);
-            }
-            if (targetDel && targetDel.role !== 'student') {
-              return Promise.resolve({ data: null, error: { message: 'Cannot delete teacher roster row' } }).then(resolve, reject);
-            }
-            state.roster = state.roster.filter(function (r) { return !(scDel && r.student_code === scDel[1]); });
-            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
-          }
-          return Promise.resolve({
-            data: state.roster.filter(function (r) {
-              return filters.every(function (f) { return r[f[0]] === f[1]; });
-            }),
-            error: null
-          }).then(resolve, reject);
-        }
-        if (table === 'class_codes') {
-          if (mode === 'insert') {
-            state.classCodes[payload.code] = { code: payload.code, class_name: payload.class_name, active: Boolean(payload.active), created_at: new Date().toISOString() };
-            return Promise.resolve({ data: payload, error: null }).then(resolve, reject);
-          }
-          if (mode === 'update') {
-            var ccFilter = filters.find(function (f) { return f[0] === 'code'; });
-            if (ccFilter && state.classCodes[ccFilter[1]]) {
-              state.classCodes[ccFilter[1]].active = Boolean(payload.active);
-            }
-            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
-          }
-          return Promise.resolve({ data: Object.keys(state.classCodes).map(function (k) { return state.classCodes[k]; }), error: null }).then(resolve, reject);
-        }
-        if (table === 'progress') {
-          return Promise.resolve({ data: Object.keys(state.progressRows).map(function (k) { return state.progressRows[k]; }), error: null }).then(resolve, reject);
-        }
-        if (table === 'scores') {
-          return Promise.resolve({
-            data: state.scoreRows.filter(function (r) {
-              return filters.every(function (f) { return r[f[0]] === f[1]; });
-            }),
-            error: null
-          }).then(resolve, reject);
-        }
-        return Promise.resolve({ data: [], error: null }).then(resolve, reject);
+          return res;
+        }).then(resolve, reject);
       },
     };
     return builder;
@@ -402,7 +504,8 @@ export async function mockSupabase(page, options = {}) {
             return { data: null, error: { message: 'Unknown function' } };
           }
         },
-        rpc: async function (fn, args) {
+        rpc: function (fn, args) {
+          return makePostgrestThenable(function () {
           if (fn === 'get_weekly_prepost_status') {
             if (!state.session) return { data: null, error: { message: 'unauthenticated' } };
             var filterWeek = (args && args.p_week) || null;
@@ -564,6 +667,7 @@ export async function mockSupabase(page, options = {}) {
             return { data: null, error: null };
           }
           return { data: null, error: { message: 'Unknown RPC' } };
+          });
         },
       };
     },
