@@ -354,16 +354,50 @@ test.describe('v3.0.0 Phase 5: Teacher Dashboard (#/teacher)', () => {
     await expect(firstCard.locator('.lesson-progress')).toBeVisible();
     await expect(firstCard.locator('.lesson-quick a')).toHaveCount(3);
 
-    // 1100px collapses nav into drawer toggle; 390px hides topbar signout (stays in drawer)
-    await page.setViewportSize({ width: 1100, height: 844 });
-    await expect(page.locator('.topbar-nav')).toBeHidden();
-    await expect(page.locator('[data-menu-toggle]')).toBeVisible();
+    // 1100px, 1024px & 960px show inline search and collapse nav into drawer toggle; 390px hides topbar signout (stays in drawer)
+    for (const tabletW of [1100, 1024, 960]) {
+      await page.setViewportSize({ width: tabletW, height: 844 });
+      await expect(page.locator('.topbar-nav')).toBeHidden();
+      await expect(page.locator('[data-menu-toggle]')).toBeVisible();
+      await expect(page.getByTestId('global-search-input')).toBeVisible();
+      await expect(page.getByTestId('global-search-toggle')).toBeHidden();
+      const tOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(tOverflow, `Tablet ${tabletW}px overflow`).toBeLessThanOrEqual(0);
+    }
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator('.topbar-actions [data-auth-signout]')).toBeHidden();
+    const tabHeight = await page.locator('.home-unit-tab').first().evaluate((el) => el.getBoundingClientRect().height);
+    expect(tabHeight).toBeGreaterThanOrEqual(44);
+    const quickBoxes = await firstCard.locator('.lesson-quick a').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      })
+    );
+    for (const b of quickBoxes) {
+      expect(b.w).toBeGreaterThanOrEqual(44);
+      expect(b.h).toBeGreaterThanOrEqual(44);
+    }
     await page.locator('[data-menu-toggle]').click();
     await expect(page.locator('#mobile-drawer [data-auth-signout]')).toBeVisible();
     await page.locator('#drawer-close-btn').click();
+
+    // Mobile 390px #/roadmap CTA stacks below body with >=44px height and 0 overflow
+    await page.goto(`${baseUrl}/index.html#/roadmap`, { waitUntil: 'domcontentloaded' });
+    const rmMetrics = await page.locator('.roadmap-card').first().evaluate((card) => {
+      const bodyRect = card.querySelector('.roadmap-body').getBoundingClientRect();
+      const btnRect = card.querySelector('.roadmap-actions .btn').getBoundingClientRect();
+      return {
+        bodyBottom: bodyRect.bottom,
+        btnTop: btnRect.top,
+        btnHeight: btnRect.height,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(rmMetrics.btnTop).toBeGreaterThanOrEqual(rmMetrics.bodyBottom - 2);
+    expect(rmMetrics.btnHeight).toBeGreaterThanOrEqual(44);
+    expect(rmMetrics.overflow).toBeLessThanOrEqual(0);
 
     // Sprint 2.2: w01 5-component tap chips + per-slot feedback
     await page.setViewportSize({ width: 1280, height: 844 });

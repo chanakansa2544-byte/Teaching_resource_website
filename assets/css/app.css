@@ -5789,9 +5789,9 @@ body.app-auth-locked .footer-links {
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1;
-  color: var(--ink-subtle);
+  color: var(--ink-muted);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--nl-color-border-control, var(--border-strong));
   border-bottom-width: 2px;
   border-radius: 5px;
   padding: 3px 6px;
@@ -5820,7 +5820,7 @@ body.app-auth-locked .footer-links {
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 959px) {
   .global-search-field::after {
     display: none;
   }
@@ -5863,15 +5863,22 @@ body.app-auth-locked .footer-links {
   }
 }
 
-@media (min-width: 1025px) and (max-width: 1240px) {
+@media (min-width: 960px) and (max-width: 1240px) {
   .global-search-wrap {
-    flex: 0 1 240px;
-    min-width: 200px;
+    display: block;
+    order: 0;
+    flex: 0 1 220px;
+    min-width: 170px;
+    width: auto;
     margin-left: auto;
   }
 
   .global-search-toggle {
     display: none;
+  }
+
+  .topbar-actions {
+    margin-left: 0;
   }
 }
 
@@ -5883,7 +5890,6 @@ body.app-auth-locked .footer-links {
   }
 
   .topbar-actions {
-    margin-left: auto;
     gap: 4px;
   }
 
@@ -5891,6 +5897,12 @@ body.app-auth-locked .footer-links {
     min-width: 44px;
     min-height: 44px;
     padding: 0 8px;
+  }
+}
+
+@media (max-width: 959px) {
+  .topbar-actions {
+    margin-left: auto;
   }
 }
 
@@ -5942,12 +5954,20 @@ body.app-auth-locked .footer-links {
 }
 
 .lesson-stretch:focus-visible {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
 }
 
-.lesson-card:has(.lesson-stretch:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+@supports selector(:has(*)) {
+  .lesson-stretch:focus-visible {
+    outline: none;
+  }
+
+  .lesson-card:has(.lesson-stretch:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 .lesson-status {
@@ -6033,11 +6053,61 @@ body.app-auth-locked .footer-links {
   text-decoration: underline;
 }
 
+@media (max-width: 900px) {
+  .roadmap-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .roadmap-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .roadmap-actions .btn {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 640px) {
+  .home-unit-tab,
+  .filter-chip {
+    min-height: 44px;
+  }
+
+  .lesson-quick {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
   .lesson-sub-link,
   .lesson-quick a {
     min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+    justify-content: center;
+    text-align: center;
     font-size: 0.8125rem;
+  }
+
+  .roadmap-card {
+    grid-template-columns: 1fr;
+  }
+
+  .roadmap-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .roadmap-actions .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
   }
 }
 
